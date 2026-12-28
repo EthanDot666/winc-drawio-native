@@ -81,7 +81,7 @@ func (s *Session) portOwner(m map[string]*Cell) *Cell {
 func (s *Session) startControl(q Pt, m map[string]*Cell) bool {
 	if c := m[s.only()]; c != nil && s.graph().editable(c.ID) {
 		if c.Vertex && !c.Relative && !group(c) {
-			for _, h := range resizeHandles(s.screenRect(absRect(c, m))) {
+			for _, h := range transformedHandles(c, s.screenRect(absRect(c, m))) {
 				if near(q, h.At, 6) {
 					s.DragMode = "resize"
 					s.ResizeSide = h.Name
@@ -97,7 +97,7 @@ func (s *Session) startControl(q Pt, m map[string]*Cell) bool {
 		}
 	}
 	if c := s.portOwner(m); c != nil {
-		for _, p := range ports(s.screenRect(absRect(c, m))) {
+		for _, p := range cellPorts(c, s.screenRect(absRect(c, m))) {
 			if near(q, p.At, 9) {
 				s.DragMode = "quicklink"
 				s.LinkFrom = c.ID
@@ -147,7 +147,7 @@ func (s *Session) finishQuickLink(q Pt) {
 		s.Message = s.tr("Drag a connector onto another shape", "将连接线拖到另一个图形")
 		return
 	}
-	dst := nearestPort(s.screenRect(absRect(b, m)), q)
+	dst := nearestCellPort(b, s.screenRect(absRect(b, m)), q)
 	s.change(func() {
 		id := s.addEdge(from, target)
 		if id == "" {
@@ -200,7 +200,7 @@ func drawInteraction(p Painter, s *Session) {
 	if s.DragMode == "quicklink" {
 		if c := m[s.LinkFrom]; c != nil {
 			r := s.screenRect(absRect(c, m))
-			a := Pt{r.X + r.W*s.LinkPort.X, r.Y + r.H*s.LinkPort.Y}
+			a := fixedAnchor(c, r, s.LinkPort.X, s.LinkPort.Y, 0, 0)
 			b := s.Pointer
 			mid := (a.X + b.X) / 2
 			p.stroke([]Pt{a, {mid, a.Y}, {mid, b.Y}, b}, 1.5, uiAccent, false, true)
@@ -219,7 +219,7 @@ func drawInteraction(p Painter, s *Session) {
 		if r.W < 18 || r.H < 18 {
 			return
 		}
-		for _, port := range ports(r) {
+		for _, port := range cellPorts(c, r) {
 			if !s.canvasRect().contains(port.At.X, port.At.Y) {
 				continue
 			}

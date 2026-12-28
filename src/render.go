@@ -363,8 +363,11 @@ func edgePoint(c *Cell, r Rect, t Pt, st map[string]string, prefix string, orth,
 	if x, ok := st[prefix+"X"]; ok {
 		if y, ok := st[prefix+"Y"]; ok {
 			fx, fy := math.Max(0, math.Min(1, num(x, .5))), math.Max(0, math.Min(1, num(y, .5)))
-			return Pt{r.X + fx*r.W + num(st[prefix+"Dx"], 0), r.Y + fy*r.H + num(st[prefix+"Dy"], 0)}
+			return fixedAnchor(c, r, fx, fy, num(st[prefix+"Dx"], 0), num(st[prefix+"Dy"], 0))
 		}
+	}
+	if hasTransformStyle(c.Style) {
+		return shapeRayIntersection(c, r, t)
 	}
 	dx, dy := t.X-cx, t.Y-cy
 	if dx == 0 && dy == 0 {
@@ -643,14 +646,28 @@ func drawGraph(p Painter, s *Session, logicalW, logicalH, minX, minY float64) {
 			continue
 		}
 		r := s.screenRect(absRect(c, m))
-		if r.W <= 0 || r.H <= 0 || r.X+r.W < minX || r.Y+r.H < minY || r.X > logicalW || r.Y > logicalH {
+		if r.W <= 0 || r.H <= 0 {
+			continue
+		}
+		if !hasTransformStyle(c.Style) && (r.X+r.W < minX || r.Y+r.H < minY || r.X > logicalW || r.Y > logicalH) {
 			continue
 		}
 		st := styleMap(c.Style)
 		sh, ok := shapeFromStyle(st)
-		pts := shapePts(r, sh)
-		rotation := num(st["rotation"], 0)
-		rotatePts(pts, r, rotation)
+		box := r
+		var pts []Pt
+		var details [][]Pt
+		if shapeTransformed(st) {
+			pts, details = transformedShape(r, sh, st)
+			box = polyBounds(pts)
+		}
+		if box.X+box.W < minX || box.Y+box.H < minY || box.X > logicalW || box.Y > logicalH {
+			continue
+		}
+		if pts == nil {
+			pts = shapePts(r, sh)
+			details = shapeDetails(r, sh)
+		}
 		fill := parseColor(st["fillColor"], white)
 		stroke := parseColor(st["strokeColor"], ink)
 		if sh == "text" {
@@ -667,8 +684,7 @@ func drawGraph(p Painter, s *Session, logicalW, logicalH, minX, minY float64) {
 		}
 		p.poly(pts, fill)
 		p.stroke(pts, math.Max(.9, math.Min(12, num(st["strokeWidth"], 1)*s.Zoom)), stroke, true, st["dashed"] == "1" || !ok)
-		for _, d := range shapeDetails(r, sh) {
-			rotatePts(d, r, rotation)
+		for _, d := range details {
 			p.stroke(d, math.Max(.9, math.Min(12, num(st["strokeWidth"], 1)*s.Zoom)), stroke, false, st["dashed"] == "1")
 		}
 		label := plain(c.Value)
@@ -677,11 +693,13 @@ func drawGraph(p Painter, s *Session, logicalW, logicalH, minX, minY float64) {
 		}
 		p.centered(Rect{r.X + 4, r.Y + 2, math.Max(1, r.W-8), math.Max(1, r.H-4)}, math.Max(7, math.Min(65, num(st["fontSize"], 12)*s.Zoom)), label, parseColor(st["fontColor"], ink))
 		if s.Selected[c.ID] && g.editable(c.ID) {
-			p.stroke(rectPts(r), 1.6, blue, true, true)
+			outline := rectPts(r)
+			rotatePts(outline, r, rotationAngle(st))
+			p.stroke(outline, 1.6, blue, true, true)
 			if group(c) {
 				continue
 			}
-			for _, h := range resizeHandles(r) {
+			for _, h := range transformedHandles(c, r) {
 				q := h.At
 				p.rect(Rect{q.X - 3.5, q.Y - 3.5, 7, 7}, white)
 				p.stroke(rectPts(Rect{q.X - 3.5, q.Y - 3.5, 7, 7}), 1, blue, true, false)

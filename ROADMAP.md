@@ -246,3 +246,30 @@ builds verified. This is not a Windows or overall Winc/DWM measurement.
 
 Next round: original editor rotation/flip and geometry constraints, with
 safe handling of selected/nested/locked shapes and export fidelity.
+
+## 0.9.0 milestone: basic shape transformations
+Round start delivered to Feishu 20:27 UTC+08. Actual original Classic
+Arrange interaction angled a parallelogram 30°, horizontally flipped it,
+fixed aspect and changed width 120→160 (height 60→80, position retained).
+Vertically flipped a document and used "rotate shape only by 90°"; angle
+stayed 0°, direction=south, dimensions swapped around center. Downloaded
+[actual transform fixture and acceptance](tests/TRANSFORM.md).
+Native basic layer-owned shapes follow those exact geometry/style changes:
+arbitrary angle, shape-only quarter-turn, flip H/V, fixed-aspect numeric and
+handle resizing, transformed hit testing, and rotation-aware connector
+anchors. A native stdio harness reproduces the official style map and
+geometry exactly; prior page stays unchanged. Text is currently drawn
+horizontal despite arbitrary angle; nested group transforms, rotation
+handle dragging and advanced perimeter routing are not equivalent yet.
+Transformed image export stays conservative; save source as .drawio.
+
+35 Go tests, vet, seven compiled stdio protocol harnesses, Winc 0.4.0
+check/pack and Windows/Linux x64 builds. Linux helper RSS transformation
+32,656 kB (1000×700); same-layout 1000-shape 1280×800 15x benchmark
+1,415,943 B/op and 5.06 ms/op, comparable to v0.8.0 (5.56 ms and 1,415,917
+B/op), not Windows Winc/DWM. Maintain the renderer low-memory improvement.
+
+Next round: text style/alignment and basic inline-format rendering while
+preserving document data, or native packaging/registry-safe CI groundwork if
+user prioritizes marketplace readiness; no public registration submission
+without specific authorization.

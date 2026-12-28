@@ -210,6 +210,9 @@ func (s *Server) ask(t *Session) {
 	if strings.HasPrefix(a.Kind, "geometry:") {
 		title = t.tr("Edit position / size (number)", "编辑位置 / 大小（数字）")
 	}
+	if a.Kind == "rotation" {
+		title = t.tr("Rotation angle (degrees)", "旋转角度（度）")
+	}
 	if a.Kind == "shapeSearch" {
 		title = t.tr("Search native shapes", "搜索原生图形")
 	}
@@ -244,19 +247,24 @@ func (s *Server) ask(t *Session) {
 					c.label(val)
 				}
 			} else if c := cellMap(t.page())[a.Target]; c != nil && indexGraph(t.page()).editable(c.ID) {
-				if strings.HasPrefix(a.Kind, "geometry:") {
+				if a.Kind == "rotation" {
+					if !t.transformable(c) {
+						return
+					}
+					n, e := strconv.ParseFloat(strings.TrimSpace(val), 64)
+					if e != nil || math.IsNaN(n) || math.IsInf(n, 0) || math.Abs(n) > 1e6 {
+						t.Message = t.tr("Invalid angle", "无效角度")
+						return
+					}
+					setRotation(c, n)
+				} else if strings.HasPrefix(a.Kind, "geometry:") {
 					k := strings.TrimPrefix(a.Kind, "geometry:")
 					n, e := strconv.ParseFloat(strings.TrimSpace(val), 64)
 					if e != nil || math.IsInf(n, 0) || math.IsNaN(n) || math.Abs(n) > 1e6 || !c.Vertex || c.Relative || c.G == nil {
 						t.Message = t.tr("Invalid number", "无效数字")
 						return
 					}
-					if k == "width" || k == "height" {
-						n = math.Max(12, n)
-					}
-					if k == "x" || k == "y" || k == "width" || k == "height" {
-						c.G.set(k, fmtNum(n))
-					}
+					setGeometryNumber(c, k, n)
 				} else {
 					c.label(val)
 					updateStyle(c, "html", "0")

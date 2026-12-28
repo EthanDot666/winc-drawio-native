@@ -131,7 +131,7 @@ func (s *Session) finishEndpoint(q Pt) {
 	var target *Cell
 	for i := len(g.order) - 1; i >= 0; i-- {
 		c := g.order[i]
-		if c.Vertex && !group(c) && g.visible[c.ID] && absRect(c, g.cells).contains(world.X, world.Y) {
+		if c.Vertex && !group(c) && g.visible[c.ID] && shapeHit(c, absRect(c, g.cells), world) {
 			if !g.editable(c.ID) || c.Node.get("connectable") == "0" {
 				return
 			}
@@ -155,7 +155,7 @@ func (s *Session) finishEndpoint(q Pt) {
 	r := absRect(target, g.cells)
 	// Near one of the four side midpoints, explicitly fix the anchor. Dropping
 	// in the body is a floating connection (no entry/exit constraint).
-	p := nearestPort(s.screenRect(r), q)
+	p := nearestCellPort(target, s.screenRect(r), q)
 	if near(q, p.Anchor, 12) {
 		updateStyle(edge, prefix+"X", fmtNum(p.Frac.X))
 		updateStyle(edge, prefix+"Y", fmtNum(p.Frac.Y))

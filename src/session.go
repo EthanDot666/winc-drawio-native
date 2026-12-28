@@ -254,7 +254,7 @@ func (s *Session) hit(x, y float64) string {
 		if !g.editable(c.ID) {
 			continue
 		}
-		if c.Vertex && absRect(c, g.cells).contains(q.X, q.Y) {
+		if c.Vertex && shapeHit(c, absRect(c, g.cells), q) {
 			return c.ID
 		}
 		if c.Edge {
@@ -295,7 +295,7 @@ func (s *Session) textAsk() {
 }
 func (s *Session) button(id string) {
 	s.sanitizeSelection()
-	if s.layerAction(id) || s.groupAction(id) || s.arrangeAction(id) || s.uiAction(id) {
+	if s.layerAction(id) || s.groupAction(id) || s.arrangeAction(id) || s.transformAction(id) || s.uiAction(id) {
 		return
 	}
 	switch id {
@@ -789,7 +789,7 @@ func (s *Session) applyDrag(q Pt) {
 		if c := g.cells[id]; c != nil && c.G != nil && g.editable(id) {
 			c.Rect = r
 			if s.DragMode == "resize" {
-				c.setRect(resized(r, s.ResizeSide, s.snap(dx), s.snap(dy)))
+				c.setRect(resizedTransformed(c, r, s.ResizeSide, s.snap(dx), s.snap(dy), false))
 			} else {
 				c.move(s.snap(dx), s.snap(dy))
 			}

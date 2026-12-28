@@ -268,6 +268,14 @@ func (s *Session) buttons(w, h float64) []Button {
 					b("arrange:front", s.tr("To front", "置顶"), x, 367, half, 28, false, !s.reorderable(g))
 					b("arrange:back", s.tr("To back", "置底"), x+half+4, 367, half, 28, false, !s.reorderable(g))
 					b("arrange:snap", s.tr("Snap to grid", "吸附网格"), x, 403, full, 27, false, len(lc) == 0)
+					allowed := s.transformable(c)
+					if c != nil && c.Vertex {
+						b("transform:aspect", s.tr("Fixed aspect", "锁定宽高比"), x, 438, full, 26, fixedAspect(c), !allowed)
+						b("transform:angle", fmtNum(num(styleValue(c.Style, "rotation"), 0))+"°", x, 469, half, 26, false, !allowed)
+						b("transform:rotateShape", s.tr("Shape 90°", "图形 90°"), x+half+4, 469, half, 26, false, !allowed)
+						b("transform:flipH", s.tr("Flip H", "水平翻转"), x, 501, half, 26, styleValue(c.Style, "flipH") == "1", !allowed)
+						b("transform:flipV", s.tr("Flip V", "垂直翻转"), x+half+4, 501, half, 26, styleValue(c.Style, "flipV") == "1", !allowed)
+					}
 					if c != nil && c.Vertex && !c.Relative && !group(c) {
 						for i, a := range []struct {
 							k, en, zh string
