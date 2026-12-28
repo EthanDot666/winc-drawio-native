@@ -426,3 +426,23 @@ validates the Registry candidate without submitting it, and runs real
 native archived helper protocols and Go/official Winc CLI checks on
 Linux/Windows x64 and ARM64. Full desktop GUI remains a separate validation.
 See BUILD.md. No marketplace submission, no nightly, no license change.
+
+## 0.15.0 milestone: seven additional General shapes
+Actual official Classic editor operation produced the synthetic
+[three-page fixture](tests/fixtures/official-general-seven.drawio).
+The seven added catalog items are Step, Tape, Card, Callout, Wedge
+Callout, UML Actor and Data Storage (24 total). Independent native
+outlines support fill/stroke opacity, rotation, outline hit and connector
+attachment; the actor uses a separate lower label and the wedge tail
+extends beyond its nominal rectangle. Source XML and unsupported
+shape-specific parameters remain intact. Adjustable shape handles and
+precise export for the new shapes are not yet implemented.
+
+49 Go tests and vet; 12 compiled archived helper protocol harnesses
+including search, insertion, rotation, opacity, actual connector and
+save against the official fixture. Linux extended General harness
+observed 33,524 kB RSS (1000×700). On the current host, 1280×800
+15-iteration 1000-shape ordinary frame reuse allocates 1,333,866 B/op
+and takes 7.09 ms; group opacity 1,479,636 B/op and 13.64 ms.
+Timing across different runs is not directly comparable. No Windows
+desktop or DWM measurement is claimed. See screenshots in README.

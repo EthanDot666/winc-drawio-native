@@ -4,7 +4,7 @@ Independent native diagram editor plugin for Winc 0.4.0, supporting basic .drawi
 ## Features
 Classic-inspired editor layout: top toolbar, scrollable searchable native shape library, gridded canvas, Style/Text/Arrange property panel and bottom page tabs. The right panel offers direct colors, independent custom fill/line colors, overall/fill/line opacity, solid/dashed/dotted line presets, rounded rectangle corners, font size and precise geometry inputs. Panes can be collapsed. Click a library shape to insert it, drag it to place it, use eight resize handles and drag a selected/hovered shape’s connection arrows. Existing explicit connector waypoints can be moved; selected layer-owned connectors show source/target and orthogonal segment handles. Drag an endpoint to another visible editable shape or empty canvas; drag a long segment perpendicular to its direction without moving fixed terminals. The Style panel has native start/end marker presets (none, classic, block, open, diamond, oval). Routing remains approximate. No additional runtime or browser.
 
-The bundled shape catalog has 17 items, including database/cylinder, data/parallelogram, document, trapezoid, cloud, cube, internal storage and predefined process. Search supports English and Chinese aliases through a native input, without network access. General primitives use recognizable native geometry; complex official shape attributes are retained in .drawio but exact image export is still limited.
+The bundled shape catalog has 24 items, including database/cylinder, data/parallelogram, document, trapezoid, cloud, cube, internal storage, predefined process, step, tape, card, callout, wedge callout, UML actor and data storage. Search supports English and Chinese aliases through a native input, without network access. General primitives use recognizable native geometry; complex official shape attributes are retained in .drawio but exact image export is still limited.
 
 The Layers button opens a native layer panel with visibility, lock, active-layer selection, creation, rename and stacking controls. Hidden attached endpoints suppress the cross-layer connector without losing its XML. Locked shapes stay visible but cannot be selected or modified. Arrange also supports basic direct-layer shape angle, 90° shape-only orientation, horizontal/vertical flip and fixed-aspect geometry. Rotated selection handles and fixed connector anchors follow the shape; basic rotated shape labels now follow the rotation, but nested group transformations and transformed image export remain limited. Arrange additionally offers six alignment axes, center-spacing/equal-gap horizontal and vertical distribution, snap, and layer-local front/back. Simple direct layer children can align in world space without changing parent, and group subtrees move as a block. Arrange → Group/Ungroup supports plain top-level sibling vertices; select a group normally, Alt-click to edit its unlocked child. Grouped children retain their original geometry and external references. Complex nested-group transforms and multi-layer image export are deliberately not supported yet.
 
@@ -77,7 +77,7 @@ limited round-trip test, not general file/image parity.
 ## Install
 
 For Winc stable 0.4.0 on x64 Windows or Linux, download the combined installable ZIP
-(winc-native-diagrams-0.14.0.zip) from [Releases](https://github.com/EthanDot666/winc-native-diagrams/releases), then in Winc 0.4.0 open Settings → Plugins → Add from ZIP. The old internal plugin ID is retained so updating an existing installation does not intentionally create a second plugin.
+(winc-native-diagrams-0.15.0.zip) from [Releases](https://github.com/EthanDot666/winc-native-diagrams/releases), then in Winc 0.4.0 open Settings → Plugins → Add from ZIP. The old internal plugin ID is retained so updating an existing installation does not intentionally create a second plugin.
 
 Future marketplace source layout is at [plugins/native-diagrams](plugins/native-diagrams/), with separately pinned Windows/Linux x64 and ARM64 runtime archives. These are prepared for registry review, not a marketplace listing. See [build and registry validation](BUILD.md) for reproducibility, scope and validation.
 
@@ -88,3 +88,9 @@ Author: Ethan Dot.
 ## License
 
 Starting with v0.2.1, this project uses [MIT + NO CLAUDE (MITNC-1.0)](LICENSE), a source-available license (not OSI-approved open source). Versions through v0.2.0 remain available under the MIT license supplied with those versions. Third-party code and fonts retain their original licenses in `licenses/`. The MITNC-1.0 text is from [the original version](https://github.com/the-shop/mitnc/blob/main/versions/MITNC-1.0/LICENSE); only the copyright holder line was adapted.
+
+### Extended General shape palette
+
+![Seven official synthetic General shapes rendered in the native helper](docs/screenshots/general-seven.png)
+
+The seven new outlines use independent native approximate geometry. Rotation, opacity, outline selection and connection anchors are supported. The UML actor has a separate lower label and the wedge callout extends beyond its nominal box. Original XML is retained, including unknown shape parameters. Adjustable shape-specific control points and exact image export are not yet supported; retain editable .drawio files. The screenshot is from the helper protocol, not a full Winc desktop window.

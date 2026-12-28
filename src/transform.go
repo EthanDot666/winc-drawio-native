@@ -91,7 +91,7 @@ func insidePoly(q Pt, pts []Pt) bool {
 	return inside
 }
 func shapeHit(c *Cell, r Rect, q Pt) bool {
-	if !hasTransformStyle(c.Style) {
+	if !hasTransformStyle(c.Style) && !isNewGeneralShapeStyle(c.Style) {
 		return r.contains(q.X, q.Y)
 	}
 	st := styleMap(c.Style)
@@ -99,7 +99,7 @@ func shapeHit(c *Cell, r Rect, q Pt) bool {
 	if !ok || group(c) || sh == "text" {
 		return r.contains(q.X, q.Y)
 	}
-	if !shapeTransformed(st) {
+	if !shapeTransformed(st) && !isNewGeneral(sh) {
 		return r.contains(q.X, q.Y)
 	}
 	pts, _ := transformedShape(r, sh, st)
@@ -130,7 +130,18 @@ func shapeRayIntersection(c *Cell, r Rect, t Pt) Pt {
 	}
 	return out
 }
+func isNewGeneralShapeStyle(style string) bool {
+	sh := styleValue(style, "shape")
+	return isNewGeneral(sh) || sh == "umlActor" || sh == "wedgeCallout"
+}
 func fixedAnchor(c *Cell, r Rect, fx, fy, dx, dy float64) Pt {
+	q := fixedAnchorRaw(c, r, fx, fy, dx, dy)
+	if isNewGeneralShapeStyle(c.Style) && dx == 0 && dy == 0 && (fx == 0 || fx == 1 || fy == 0 || fy == 1) {
+		return shapeRayIntersection(c, r, q)
+	}
+	return q
+}
+func fixedAnchorRaw(c *Cell, r Rect, fx, fy, dx, dy float64) Pt {
 	st := styleMap(c.Style)
 	if st["legacyAnchorPoints"] == "0" {
 		b := directionRect(r, directionAngle(st))

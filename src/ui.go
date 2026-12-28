@@ -16,14 +16,14 @@ var uiAccent = color.NRGBA{23, 104, 190, 255}
 var gridMinor = color.NRGBA{241, 243, 245, 255}
 var gridMajor = color.NRGBA{218, 222, 225, 255}
 
-var uiShapes = append([]string{"rect", "round", "text", "ellipse", "diamond", "note", "triangle", "hexagon", "connect"}, extraShapes...)
+var uiShapes = append(append([]string{"rect", "round", "text", "ellipse", "diamond", "note", "triangle", "hexagon", "connect"}, extraShapes...), newGeneralShapes...)
 var shapeNames = map[string][2]string{
 	"rect": {"Rectangle", "矩形"}, "round": {"Rounded", "圆角"}, "text": {"Text", "文本"}, "ellipse": {"Ellipse", "椭圆"},
 	"diamond": {"Diamond", "菱形"}, "note": {"Note", "便笺"}, "triangle": {"Triangle", "三角形"}, "hexagon": {"Hexagon", "六边形"}, "connect": {"Connector", "连接线"},
 }
 
 func init() {
-	for _, a := range [][3]string{{"parallelogram", "Data", "数据"}, {"cylinder", "Database", "数据库"}, {"document", "Document", "文档"}, {"trapezoid", "Trapezoid", "梯形"}, {"cloud", "Cloud", "云朵"}, {"cube", "Cube", "立方体"}, {"storage", "Storage", "存储"}, {"process", "Process", "子程序"}} {
+	for _, a := range [][3]string{{"parallelogram", "Data", "数据"}, {"cylinder", "Database", "数据库"}, {"document", "Document", "文档"}, {"trapezoid", "Trapezoid", "梯形"}, {"cloud", "Cloud", "云朵"}, {"cube", "Cube", "立方体"}, {"storage", "Storage", "存储"}, {"process", "Process", "子程序"}, {"step", "Step", "步骤"}, {"tape", "Tape", "纸带"}, {"card", "Card", "卡片"}, {"callout", "Callout", "标注"}, {"wedge", "Wedge callout", "尖角标注"}, {"actor", "Actor", "参与者"}, {"dataStorage", "Data storage", "数据存储"}} {
 		shapeNames[a[0]] = [2]string{a[1], a[2]}
 	}
 }
@@ -48,10 +48,18 @@ func shapeSize(id string) Rect {
 		return Rect{0, 0, 100, 90}
 	case "cylinder":
 		return Rect{0, 0, 60, 80}
-	case "document", "cloud", "cube":
+	case "document", "cloud", "cube", "step", "callout", "wedge":
 		return Rect{0, 0, 120, 80}
 	case "storage":
 		return Rect{0, 0, 80, 80}
+	case "tape":
+		return Rect{0, 0, 120, 100}
+	case "card":
+		return Rect{0, 0, 80, 100}
+	case "actor":
+		return Rect{0, 0, 30, 60}
+	case "dataStorage":
+		return Rect{0, 0, 100, 80}
 	}
 	return Rect{0, 0, 120, 60}
 }
@@ -614,13 +622,25 @@ func drawShapeGlyph(p Painter, r Rect, id string, col color.NRGBA) {
 	switch id {
 	case "text":
 		p.centered(a, 13, "Text", col)
+	case "actor":
+		a = Rect{a.X + a.W*.25, a.Y, a.W * .5, a.H}
+		head := actorHead(a)
+		p.poly(head, white)
+		p.stroke(head, 1, col, true, false)
+		for _, d := range actorDetails(a) {
+			p.stroke(d, 1, col, false, false)
+		}
 	case "connect":
 		start, end := Pt{a.X, a.Y + a.H*.8}, Pt{a.X + a.W, a.Y + a.H*.2}
 		p.line(start, end, 1.4, col)
 		arrow(p, start, end, col)
 	default:
-		p.poly(shapePts(a, id), white)
-		p.stroke(shapePts(a, id), 1.3, col, true, false)
+		if id == "wedge" {
+			a.H *= .67
+		}
+		pts := shapePts(a, id)
+		p.poly(pts, white)
+		p.stroke(pts, 1.3, col, true, false)
 		for _, detail := range shapeDetails(a, id) {
 			p.stroke(detail, 1, col, false, false)
 		}

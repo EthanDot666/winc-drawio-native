@@ -25,6 +25,13 @@ var shapeAliases = map[string]string{
 	"cube":          "cube box 3d 立方体 三维 方块",
 	"storage":       "internalStorage storage memory internal memory 内部存储 存储器 内存",
 	"process":       "process predefined subroutine subprocess 程序 子程序 预定义过程",
+	"step":          "step chevron 阶段 步骤 箭形",
+	"tape":          "tape paper ribbon wave 磁带 纸带 波带",
+	"card":          "card punched card 卡片 穿孔卡",
+	"callout":       "callout speech bubble speech 注释 标注 对话框 气泡",
+	"wedge":         "wedge callout wedge speech 尖角标注 楔形气泡",
+	"actor":         "actor uml actor person user 角色 参与者 演员 人形",
+	"dataStorage":   "data storage direct access storage 数据存储 直接存取 存储",
 }
 
 func (s *Session) catalog() []string {
@@ -72,10 +79,27 @@ func shapeStyle(id string) string {
 		return "shape=internalStorage;backgroundOutline=1;"
 	case "process":
 		return "shape=process;backgroundOutline=1;"
+	case "step":
+		return "shape=step;perimeter=stepPerimeter;shapeInside=1;fixedSize=1;"
+	case "tape":
+		return "shape=tape;"
+	case "card":
+		return "shape=card;"
+	case "callout":
+		return "shape=callout;perimeter=calloutPerimeter;"
+	case "wedge":
+		return "shape=wedgeCallout;"
+	case "actor":
+		return "shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;outlineConnect=0;labelPerimeter=1;"
+	case "dataStorage":
+		return "shape=dataStorage;shapeInside=1;fixedSize=1;"
 	}
 	return ""
 }
 func extendedOutline(r Rect, id string) ([]Pt, bool) {
+	if isNewGeneral(id) {
+		return generalOutline(r, id)
+	}
 	x, y, w, h := r.X, r.Y, r.W, r.H
 	pt := func(u, v float64) Pt { return Pt{x + w*u, y + h*v} }
 	switch id {
@@ -122,6 +146,8 @@ func extendedOutline(r Rect, id string) ([]Pt, bool) {
 func shapeDetails(r Rect, id string) [][]Pt {
 	pt := func(u, v float64) Pt { return Pt{r.X + r.W*u, r.Y + r.H*v} }
 	switch id {
+	case "actor":
+		return actorDetails(r)
 	case "cylinder":
 		a := make([]Pt, 29)
 		for i := range a {

@@ -317,8 +317,12 @@ func shapeFromStyle(s map[string]string) (string, bool) {
 		return "cylinder", true
 	case "internalStorage":
 		return "storage", true
-	case "parallelogram", "document", "trapezoid", "cloud", "cube", "process":
+	case "parallelogram", "document", "trapezoid", "cloud", "cube", "process", "step", "tape", "card", "callout", "dataStorage":
 		return s["shape"], true
+	case "wedgeCallout":
+		return "wedge", true
+	case "umlActor":
+		return "actor", true
 	}
 	if s["ellipse"] != "" || s["shape"] == "ellipse" {
 		return "ellipse", true
@@ -351,10 +355,14 @@ func edgePoint(c *Cell, r Rect, t Pt, st map[string]string, prefix string, orth,
 	if x, ok := st[prefix+"X"]; ok {
 		if y, ok := st[prefix+"Y"]; ok {
 			fx, fy := math.Max(0, math.Min(1, num(x, .5))), math.Max(0, math.Min(1, num(y, .5)))
-			return fixedAnchor(c, r, fx, fy, num(st[prefix+"Dx"], 0), num(st[prefix+"Dy"], 0))
+			dx, dy := num(st[prefix+"Dx"], 0), num(st[prefix+"Dy"], 0)
+			if st[prefix+"Perimeter"] == "0" {
+				return fixedAnchorRaw(c, r, fx, fy, dx, dy)
+			}
+			return fixedAnchor(c, r, fx, fy, dx, dy)
 		}
 	}
-	if hasTransformStyle(c.Style) {
+	if hasTransformStyle(c.Style) || isNewGeneralShapeStyle(c.Style) {
 		return shapeRayIntersection(c, r, t)
 	}
 	dx, dy := t.X-cx, t.Y-cy
@@ -617,16 +625,26 @@ func drawGraph(p Painter, s *Session, logicalW, logicalH, minX, minY float64) {
 			continue
 		}
 		if !hasTransformStyle(c.Style) && (r.X+r.W < minX || r.Y+r.H < minY || r.X > logicalW || r.Y > logicalH) {
-			continue
+			shape := styleValue(c.Style, "shape")
+			if shape != "wedgeCallout" && shape != "umlActor" {
+				continue
+			}
 		}
 		st := styleMap(c.Style)
 		sh, ok := shapeFromStyle(st)
 		box := r
 		var pts []Pt
 		var details [][]Pt
-		if shapeTransformed(st) {
+		if shapeTransformed(st) || isNewGeneral(sh) {
 			pts, details = transformedShape(r, sh, st)
 			box = polyBounds(pts)
+		}
+		if sh == "actor" && c.Value != "" {
+			// Labels extend below the nominal actor rectangle.
+			size := math.Max(7, math.Min(65, num(st["fontSize"], 12)*s.Zoom))
+			lb := generalLabelRect(r, sh, st, size)
+			x, y := math.Min(box.X, lb.X), math.Min(box.Y, lb.Y)
+			box = Rect{x, y, math.Max(box.X+box.W, lb.X+lb.W) - x, math.Max(box.Y+box.H, lb.Y+lb.H) - y}
 		}
 		if box.X+box.W < minX || box.Y+box.H < minY || box.X > logicalW || box.Y > logicalH {
 			continue
@@ -651,10 +669,14 @@ func drawGraph(p Painter, s *Session, logicalW, logicalH, minX, minY float64) {
 		}
 		overall, fillOpacity, lineOpacity := shapeOpacity(st)
 		sw := math.Max(.9, math.Min(12, num(st["strokeWidth"], 1)*s.Zoom))
+		inkPts := pts
+		if sh == "actor" {
+			inkPts = actorInk(r, st)
+		}
 		paint := func(q Painter, alpha float64) {
 			fc, sc := alphaColor(fill, fillOpacity*alpha), alphaColor(stroke, lineOpacity*alpha)
-			q.poly(pts, fc)
-			q.styleStroke(pts, sw, sc, true, st, !ok)
+			q.poly(inkPts, fc)
+			q.styleStroke(inkPts, sw, sc, true, st, !ok)
 			for _, d := range details {
 				q.styleStroke(d, sw, sc, false, st, false)
 			}
@@ -673,7 +695,8 @@ func drawGraph(p Painter, s *Session, logicalW, logicalH, minX, minY float64) {
 		if st["horizontal"] == "0" {
 			angle -= 90
 		}
-		p.cellLabel(Rect{r.X + 4, r.Y + 2, math.Max(1, r.W-8), math.Max(1, r.H-4)}, math.Max(7, math.Min(65, num(st["fontSize"], 12)*s.Zoom)), label, st, angle)
+		size := math.Max(7, math.Min(65, num(st["fontSize"], 12)*s.Zoom))
+		p.cellLabel(generalLabelRect(r, sh, st, size), size, label, st, angle)
 		if s.Selected[c.ID] && g.editable(c.ID) {
 			outline := rectPts(r)
 			rotatePts(outline, r, rotationAngle(st))

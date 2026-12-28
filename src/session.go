@@ -308,7 +308,7 @@ func (s *Session) button(id string) {
 		return
 	}
 	switch id {
-	case "select", "hand", "rect", "round", "ellipse", "diamond", "note", "text", "triangle", "hexagon", "connect", "parallelogram", "cylinder", "document", "trapezoid", "cloud", "cube", "storage", "process":
+	case "select", "hand", "rect", "round", "ellipse", "diamond", "note", "text", "triangle", "hexagon", "connect", "parallelogram", "cylinder", "document", "trapezoid", "cloud", "cube", "storage", "process", "step", "tape", "card", "callout", "wedge", "actor", "dataStorage":
 		if id != "select" && id != "hand" && !s.canInsert() {
 			return
 		}

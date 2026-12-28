@@ -74,7 +74,7 @@ func TestNativeCatalogSearchScrollInsertion(t *testing.T) {
 		t.Fatalf("no button %s", id)
 		return Button{}
 	}
-	if len(s.catalog()) != 17 {
+	if len(s.catalog()) != 24 {
 		t.Fatal("catalog missing shapes", len(s.catalog()))
 	}
 	s.button("shapeDown")
@@ -102,7 +102,7 @@ func TestNativeCatalogSearchScrollInsertion(t *testing.T) {
 		t.Fatal("unknown search")
 	}
 	s.button("shapeClear")
-	if len(s.catalog()) != 17 || s.ShapeScroll != 0 {
+	if len(s.catalog()) != 24 || s.ShapeScroll != 0 {
 		t.Fatal("clear search")
 	}
 	// All palette items map inserted XML back to the same native shape.

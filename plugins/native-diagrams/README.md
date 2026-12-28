@@ -6,7 +6,7 @@ editable .drawio.svg/.drawio.png model metadata. It is independently
 implemented and does not embed the diagrams.net web editor, Electron,
 WebView or an external browser. Not affiliated with draw.io Ltd or Winc.
 
-Features: searchable native shape palette, drawing and selection, basic
+Features: searchable native shape palette (24 items including step, tape, card, callout, wedge callout, UML actor and data storage), drawing and selection, basic
 connector endpoints and waypoints, layer/group controls, align/distribute,
 rotation/flip, text alignment and basic markup preview, custom colors and
 opacity, grid/paper/background, page lifecycle with undo/redo, and
