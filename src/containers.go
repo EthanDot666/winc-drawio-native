@@ -165,8 +165,11 @@ func simpleList(g *graphIndex, c *Cell) bool {
 		}
 		id = p.Parent
 	}
+	if _, _, ok := alternateBounds(c); !ok {
+		return false
+	}
 	for _, n := range c.G.Kids {
-		if n.Kind == 0 {
+		if n.Kind == 0 && !(n.Name.Local == "mxRectangle" && n.get("as") == "alternateBounds") {
 			return false
 		}
 	}

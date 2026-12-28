@@ -325,7 +325,7 @@ func (s *Session) textAsk() {
 }
 func (s *Session) button(id string) {
 	s.sanitizeSelection()
-	if s.pageManagement(id) || s.pageAction(id) || s.layerAction(id) || s.groupAction(id) || s.arrangeAction(id) || s.transformAction(id) || s.uiAction(id) {
+	if s.foldAction(id) || s.pageManagement(id) || s.pageAction(id) || s.layerAction(id) || s.groupAction(id) || s.arrangeAction(id) || s.transformAction(id) || s.uiAction(id) {
 		return
 	}
 	switch id {
@@ -607,6 +607,9 @@ func (s *Session) input(events []Event) {
 				continue
 			}
 			m := cellMap(s.page())
+			if s.foldControl(q) {
+				continue
+			}
 			if s.startControl(q, m) {
 				continue
 			}

@@ -465,8 +465,8 @@ func (c *Cell) move(dx, dy float64) {
 	if c.G == nil || c.Relative || !c.Vertex {
 		return
 	}
-	c.G.set("x", fmtNum(c.Rect.X+dx))
-	c.G.set("y", fmtNum(c.Rect.Y+dy))
+	c.setPosition("x", c.Rect.X+dx)
+	c.setPosition("y", c.Rect.Y+dy)
 }
 func (c *Cell) resize(w, h float64) {
 	if c.G == nil || !c.Vertex || c.Relative {

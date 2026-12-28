@@ -611,7 +611,7 @@ func drawGraph(p Painter, s *Session, logicalW, logicalH, minX, minY float64) {
 			continue
 		}
 		if c.Edge {
-			pts := edgePath(c, m)
+			pts := edgeDisplayPath(c, g)
 			if len(pts) < 2 {
 				continue
 			}
@@ -763,6 +763,9 @@ func drawGraph(p Painter, s *Session, logicalW, logicalH, minX, minY float64) {
 			}
 		}
 		p.cellLabel(lb, size, label, st, angle)
+		if lane(c) && foldable(g, c) && !s.ReadOnly {
+			drawFoldIcon(p, r, c)
+		}
 		if s.Selected[c.ID] && g.editable(c.ID) {
 			outline := rectPts(r)
 			rotatePts(outline, r, rotationAngle(st))

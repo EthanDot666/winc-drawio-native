@@ -12,6 +12,7 @@ type graphIndex struct {
 	children                 map[string][]*Cell
 	order, layers            []*Cell
 	visible, locked, blocked map[string]bool
+	projected                map[string][2]string
 }
 
 func styleValue(style, key string) string {
@@ -60,7 +61,7 @@ func indexGraph(p *Page) *graphIndex {
 			return
 		}
 		state[c.ID] = 1
-		v := c.Node.get("visible") != "0" && c.Node.get("visible") != "false" && c.Outer.get("visible") != "0" && c.Outer.get("visible") != "false"
+		v := !explicitlyHidden(c)
 		l := styleValue(c.Style, "locked") == "1" || c.Node.get("locked") == "1"
 		if parent := g.cells[c.Parent]; parent != nil {
 			resolve(parent, depth+1)
@@ -77,15 +78,29 @@ func indexGraph(p *Page) *graphIndex {
 	for _, c := range cs {
 		resolve(c, 0)
 	}
-	// Edge visibility also depends on its attached endpoints. Unresolved IDs
-	// are not hidden nodes; explicit dangling points still render.
+	// Hidden folded descendants can project their external basic edge to
+	// their visible folded ancestor. Explicitly hidden layers/cells and
+	// unverified routes remain hidden, with original source IDs intact.
 	for _, c := range cs {
-		if c.Edge {
-			for _, id := range []string{c.Source, c.Target} {
-				if g.cells[id] != nil && !g.visible[id] {
-					g.visible[c.ID] = false
-				}
+		if !c.Edge || !g.visible[c.ID] {
+			continue
+		}
+		hidden := false
+		for _, id := range []string{c.Source, c.Target} {
+			if g.cells[id] != nil && !g.visible[id] {
+				hidden = true
 			}
+		}
+		if !hidden {
+			continue
+		}
+		if pair, ok := foldEdgeProjection(g, c); ok {
+			if g.projected == nil {
+				g.projected = map[string][2]string{}
+			}
+			g.projected[c.ID] = pair
+		} else {
+			g.visible[c.ID] = false
 		}
 	}
 	// A group that contains a locked cell cannot be modified as a whole.
@@ -128,7 +143,8 @@ func indexGraph(p *Page) *graphIndex {
 }
 func (g *graphIndex) editable(id string) bool {
 	c := g.cells[id]
-	return c != nil && (c.Vertex || c.Edge) && g.visible[id] && !g.locked[id] && !g.blocked[id]
+	_, proxy := g.projected[id]
+	return c != nil && (c.Vertex || c.Edge) && g.visible[id] && !g.locked[id] && !g.blocked[id] && !proxy
 }
 func (g *graphIndex) layerEditable(id string) bool {
 	return layerCell(g.cells[id]) && g.visible[id] && !g.locked[id]

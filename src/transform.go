@@ -286,7 +286,9 @@ func setGeometryNumber(c *Cell, k string, n float64) {
 			}
 		}
 	}
-	if k == "x" || k == "y" || k == "width" || k == "height" {
+	if k == "x" || k == "y" {
+		c.setPosition(k, n)
+	} else if k == "width" || k == "height" {
 		c.G.set(k, fmtNum(n))
 	}
 }

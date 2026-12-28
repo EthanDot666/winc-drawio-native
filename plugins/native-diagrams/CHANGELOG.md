@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.20.0
+- Native compatible swimlane fold/expand icon and Arrange command, exact alternateBounds dimensions and position synchronization; first-fold caption size approximate.
+- Preserve hidden children and original links. Verified simple orthogonal external links display projected to the visible folded parent without mutating XML or permitting proxy endpoint edits; explicit hidden/complex routes remain hidden.
+- Actual official all-folded, moved-expanded and connected-folded fixtures; native save/reopen, undo/redo and geometry controls.
+
 ## 0.19.0
 - Same-list row drag reorder, per-row height and shared parent/all-row width handles with canonical stack geometry.
 - Guarded deletion compacts rows and updates total height; final row, linked/referenced rows and unverified layouts refuse deletion.

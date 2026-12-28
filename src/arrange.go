@@ -61,8 +61,8 @@ func (s *Session) arrangeAction(id string) bool {
 		step := gridSpacing(s.page())
 		s.change(func() {
 			for _, c := range cs {
-				c.G.set("x", fmtNum(math.Round(c.Rect.X/step)*step))
-				c.G.set("y", fmtNum(math.Round(c.Rect.Y/step)*step))
+				c.setPosition("x", math.Round(c.Rect.X/step)*step)
+				c.setPosition("y", math.Round(c.Rect.Y/step)*step)
 			}
 		})
 	case "left", "center", "right", "top", "middle", "bottom":
@@ -82,17 +82,17 @@ func (s *Session) arrangeAction(id string) bool {
 			for _, c := range cs {
 				switch key {
 				case "left":
-					c.G.set("x", fmtNum(l))
+					c.setPosition("x", l)
 				case "center":
-					c.G.set("x", fmtNum((l+r-c.Rect.W)/2))
+					c.setPosition("x", (l+r-c.Rect.W)/2)
 				case "right":
-					c.G.set("x", fmtNum(r-c.Rect.W))
+					c.setPosition("x", r-c.Rect.W)
 				case "top":
-					c.G.set("y", fmtNum(t))
+					c.setPosition("y", t)
 				case "middle":
-					c.G.set("y", fmtNum((t+b-c.Rect.H)/2))
+					c.setPosition("y", (t+b-c.Rect.H)/2)
 				case "bottom":
-					c.G.set("y", fmtNum(b-c.Rect.H))
+					c.setPosition("y", b-c.Rect.H)
 				}
 			}
 		})
@@ -120,7 +120,7 @@ func (s *Session) arrangeAction(id string) bool {
 			s.change(func() {
 				cur := pos(first) + size(first) + gap
 				for _, c := range cs[1 : len(cs)-1] {
-					c.G.set(axis, fmtNum(cur))
+					c.setPosition(axis, cur)
 					cur += size(c) + gap
 				}
 			})
@@ -130,7 +130,7 @@ func (s *Session) arrangeAction(id string) bool {
 			step := (last - first) / float64(len(cs)-1)
 			s.change(func() {
 				for i, c := range cs[1 : len(cs)-1] {
-					c.G.set(axis, fmtNum(first+float64(i+1)*step-size(c)/2))
+					c.setPosition(axis, first+float64(i+1)*step-size(c)/2)
 				}
 			})
 		}

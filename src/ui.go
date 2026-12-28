@@ -377,6 +377,13 @@ func (s *Session) buttons(w, h float64) []Button {
 					b("arrange:back", s.tr("To back", "置底"), x+half+4, 367, half, 28, false, !s.reorderable(g))
 					b("arrange:snap", s.tr("Snap to grid", "吸附网格"), x, 403, full, 27, false, len(lc) == 0)
 					allowed := s.transformable(c)
+					if lane(c) {
+						caption := s.tr("Collapse", "折叠")
+						if laneCollapsed(c) {
+							caption = s.tr("Expand", "展开")
+						}
+						b("toggleFold", caption, x, 536, full, 27, false, locked || !foldable(g, c))
+					}
 					if c != nil && c.Vertex {
 						b("transform:aspect", s.tr("Fixed aspect", "锁定宽高比"), x, 438, full, 26, fixedAspect(c), !allowed)
 						b("transform:angle", fmtNum(num(styleValue(c.Style, "rotation"), 0))+"°", x, 469, half, 26, false, !allowed)

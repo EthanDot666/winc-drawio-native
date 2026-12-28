@@ -544,3 +544,38 @@ Linux 1000×700 List edits observed 35,288 kB RSS; 1000-shape 1280×800
 reused frame 1,339,347 B/op and 5.28 ms; opacity 1,484,758 B/op and
 13.31 ms (15 iterations, uncontrolled timing comparison).
 No full desktop Winc or Windows DWM measurement.
+
+## 0.20.0 milestone: container fold/expand and display-only projection
+Official Classic UI controls actually folded all four General containers
+using their visible SVG hit target, producing
+[all-folded fixture](tests/fixtures/official-folded-containers.drawio).
+Original first-fold dimensions: plain 90×84; Vertical 137×26;
+Horizontal 32×147; List 54×30. Moving the folded List by 70×41 then
+expanding preserved the new origin 528,489, its 190×145 expanded
+dimensions, and alternate 54×30. Actual external Item 1→Horizontal
+Container connection was added before folding again; source ID and
+complete edge XML remain unchanged while its visible endpoint projects
+to the collapsed List. Compare [expanded](tests/fixtures/official-fold-moved-expanded.drawio)
+and [folded-with-link](tests/fixtures/official-fold-connected.drawio).
+
+Native +/- icon and Arrange command exchange valid alternateBounds
+dimensions using original exact numeric strings, preserve current
+position and unknown attributes, update alternate x/y on parent move
+or arrangement, and hide/restore existing descendants. First-fold
+caption size without stored alternate is an independent approximation.
+Visible folded ancestor projection is limited to verified simple
+orthogonal layer-direct links with no custom waypoints and compatible
+terminal constraints; explicitly hidden endpoint/layer, internal
+self-projection and unverified routes remain hidden. Proxy edges are
+read-only until expanded; no source/target XML mutation.
+Malformed/unsupported alternate geometry and locked containers refuse
+toggle. Expanded canonical lists remain editable with valid alternate
+geometry. No exact export, complicated nested fold routing or full
+automatic layout claimed.
+
+63 Go tests/vet and 17 actual archived helper stdio harnesses, including
+new actual connected-fold fixture move, repeated icon toggles, four
+container expansions, undo/redo, staged save and full protocol reopen.
+Linux helper 36,776 kB RSS; 1000-shape 1280×800 frame reuse 1,339,372
+B/op and 6.43ms, opacity 1,484,759 B/op and 11.04ms (15 iterations).
+Desktop Windows GUI/DWM not independently measured.
