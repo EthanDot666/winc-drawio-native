@@ -499,7 +499,7 @@ func (p *Page) layer() string {
 }
 func (p *Page) addVertex(shape, label string, r Rect) string {
 	id := p.id()
-	style := "whiteSpace=wrap;html=0;fillColor=#dae8fc;strokeColor=#6c8ebf;"
+	style := "whiteSpace=wrap;html=0;fillColor=#ffffff;strokeColor=#000000;"
 	switch shape {
 	case "ellipse":
 		style += "ellipse;"
@@ -511,6 +511,10 @@ func (p *Page) addVertex(shape, label string, r Rect) string {
 		style = "text;html=0;strokeColor=none;fillColor=none;whiteSpace=wrap;"
 	case "note":
 		style += "shape=note;"
+	case "triangle":
+		style += "triangle;"
+	case "hexagon":
+		style += "hexagon;"
 	}
 	n := elem("mxCell", map[string]string{"id": id, "parent": p.layer(), "vertex": "1", "style": style, "value": label})
 	g := elem("mxGeometry", map[string]string{"as": "geometry", "x": fmtNum(r.X), "y": fmtNum(r.Y), "width": fmtNum(r.W), "height": fmtNum(r.H)})

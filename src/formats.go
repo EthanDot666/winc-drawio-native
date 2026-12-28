@@ -248,7 +248,7 @@ func exportSVG(p *Page, data []byte, r Rect) ([]byte, error) {
 		}
 		if c.Value != "" {
 			v := q[len(q)/2]
-			label(v.X, v.Y-8, 12, c.Value, ink)
+			label(v.X, v.Y-8, num(st["fontSize"], 12), c.Value, parseColor(st["fontColor"], ink))
 		}
 	}
 	for _, c := range cs {

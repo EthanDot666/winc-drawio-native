@@ -3,11 +3,11 @@
   "manifestVersion": 1,
   "type": "code",
   "id": "dot.drawio-native",
-  "name": "Dot Draw.io Native",
-  "version": "0.1.0",
+  "name": "Draw.io Diagrams Native",
+  "version": "0.2.0",
   "winc": ">=0.4.0,<0.5.0",
   "license": "MIT",
-  "description": "Native interactive local diagram editor (no WebView)",
+  "description": "Native Draw.io-compatible diagram editor for Winc (no WebView)",
   "categories": [
     "viewers",
     "tools"

@@ -4,3 +4,10 @@
 - Linux & Windows x64 CGO-disabled native binaries, built with -trimpath -ldflags="-s -w".
 - Linux binary integration using Winc 0.4.0 documented JSON-RPC protocol: stage read, render 1000 x 700 RGBA, create two shapes, edit Chinese/English labels using simulated host input, connect, stage save, parse saved XML, confirm save, close and exit. Original file untouched until simulated host publishes. RSS after active canvas: 49472 kB (~48.3 MiB), not a Windows or whole Winc measurement.
 - Not tested in actual Winc GUI: no graphical display available in cloud environment. Verify on Windows with copied sample before editing important files.
+
+## 0.2.0 (2026-12-28)
+- 11 Go tests (including complex file format round-trip, native classic UI, responsive frames) and go vet passed.
+- Real Linux binary protocol test exercised palette click-draw and drag-drop, native input, direct fill swatch, font size, numeric geometry, connecting two shapes, staged saving, no direct original file mutation, and shutdown.
+- Active protocol frame at 1000x700: ~50 MiB VmRSS for helper only (Linux, not Windows/Winc combined).
+- Winc 0.4.0 Linux CLI check and pack; native Linux and Windows x64 builds.
+- Actual Windows GUI, upstream draw.io reopen, and pixel-identical complex diagrams remain unverified.

@@ -205,6 +205,9 @@ func (s *Server) ask(t *Session) {
 			title = "编辑图形文字（纯文本）"
 		}
 	}
+	if strings.HasPrefix(a.Kind, "geometry:") {
+		title = t.tr("Edit position / size (number)", "编辑位置 / 大小（数字）")
+	}
 	s.request("winc/showInput", Fields{"title": title, "value": a.Value}, func(v json.RawMessage, e error) {
 		if s.Tabs[t.Tab] != t || t.Version != a.Rev || t.Page != a.Page {
 			return
@@ -223,8 +226,23 @@ func (s *Server) ask(t *Session) {
 			if a.Kind == "page" && t.page().Outer != nil {
 				t.page().Outer.set("name", val)
 			} else if c := cellMap(t.page())[a.Target]; c != nil {
-				c.label(val)
-				updateStyle(c, "html", "0")
+				if strings.HasPrefix(a.Kind, "geometry:") {
+					k := strings.TrimPrefix(a.Kind, "geometry:")
+					n, e := strconv.ParseFloat(strings.TrimSpace(val), 64)
+					if e != nil || math.IsInf(n, 0) || math.IsNaN(n) || math.Abs(n) > 1e6 || !c.Vertex || c.Relative || c.G == nil {
+						t.Message = t.tr("Invalid number", "无效数字")
+						return
+					}
+					if k == "width" || k == "height" {
+						n = math.Max(12, n)
+					}
+					if k == "x" || k == "y" || k == "width" || k == "height" {
+						c.G.set(k, fmtNum(n))
+					}
+				} else {
+					c.label(val)
+					updateStyle(c, "html", "0")
+				}
 			}
 		})
 		s.dirty(t)

@@ -19,8 +19,10 @@ def recv():
 def note(method,params): send(dict(method=method,params=params))
 def req(id,method,params): send(dict(id=id,method=method,params=params))
 def get(method=None,id=None):
+    print("expect",method,id,flush=True)
     while True:
         r=recv()
+        print("got",r.get("method"),r.get("id"),flush=True)
         if r.get("error"): raise AssertionError(r)
         if (method is not None and r.get("method")==method) or (id is not None and r.get("id")==id): return r
         print("notification",r.get("method"),r.get("params",{}))
@@ -45,18 +47,28 @@ with tempfile.TemporaryDirectory() as dir:
     def click(x,y,clicks=1):return [dict(type="down",button="left",clicks=clicks,x=x,y=y,buttons=["left"],modifiers=[]),dict(type="up",button="left",x=x,y=y,buttons=[],modifiers=[])]
     def drag(x1,y1,x2,y2):return [dict(type="down",button="left",clicks=1,x=x1,y=y1,buttons=["left"],modifiers=[]),dict(type="move",x=x2,y=y2,buttons=["left"],modifiers=[]),dict(type="up",button="left",x=x2,y=y2,buttons=[],modifiers=[])]
     render([],True)
-    render(click(45,154)+drag(210,180,360,250))
+    render(click(34,140)+drag(250,180,380,250))
     r=get(method="winc/setDirty");v=r["params"]["version"];assert r["params"]["dirty"]
-    render(click(285,215,2))
+    render(click(315,215,2))
     r=get(method="winc/showInput");send(dict(id=r["id"],result={"value":"Input / 输入"}))
     r=get(method="winc/setDirty");v=r["params"]["version"]
     get(method="winc/redrawCanvas")
-    render(click(45,211)+drag(520,180,670,250))
+    render(drag(34,204,585,215))
     r=get(method="winc/setDirty");v=r["params"]["version"]
-    render(click(595,215,2))
+    render(click(585,215,2))
     r=get(method="winc/showInput");send(dict(id=r["id"],result={"value":"Output / 输出"}))
     r=get(method="winc/setDirty");v=r["params"]["version"];get(method="winc/redrawCanvas")
-    render(click(45,328)+click(285,215)+click(595,215))
+    # Right property panel: directly change fill and font size.
+    render(click(920,149))
+    r=get(method="winc/setDirty");v=r["params"]["version"]
+    render(click(883,80)+click(960,204))
+    r=get(method="winc/setDirty");v=r["params"]["version"]
+    # Arrange tab: exact numeric geometry through native host input.
+    render(click(960,80)+click(924,216))
+    r=get(method="winc/showInput");send(dict(id=r["id"],result={"value":"100"}))
+    # Setting width to its existing value may be a no-op; use the redraw confirmation.
+    get(method="winc/setDirty");get(method="winc/redrawCanvas")
+    render(click(140,268)+click(315,215)+click(585,215))
     r=get(method="winc/setDirty");v=r["params"]["version"]
     # Save into Winc-owned temporary output, never write original file directly.
     out=d/'stage';out.touch()
@@ -64,10 +76,13 @@ with tempfile.TemporaryDirectory() as dir:
     r=get(id=900)["result"];assert r["bytes"]==out.stat().st_size and orig.read_bytes()==b""
     graph=ET.parse(out).getroot();cells=graph.findall(".//mxCell");assert len([x for x in cells if x.get("vertex")=="1"])==2 and len([x for x in cells if x.get("edge")=="1"])==1
     assert sorted(x.get("value","") for x in cells if x.get("vertex")=="1")==["Input / 输入","Output / 输出"]
+    c=next(x for x in cells if x.get("value")=="Output / 输出")
+    assert "fillColor=#d5e8d4" in c.get("style") and "fontSize=13" in c.get("style")
+    assert c.find("mxGeometry").get("width")=="100"
     orig.write_bytes(out.read_bytes())
     note("winc/saveFinished",dict(page="diagram",tab=42,version=v,token=3,saved=True));get(method="winc/redrawCanvas")
     # Deselect export/preview.
-    r=render(click(800,470));im=Image.frombytes("RGBA",(r["width"],r["height"]),frame.read_bytes());im.save(root.parent/"native-canvas-test.png")
+    r=render(click(810,80)+click(585,215));im=Image.frombytes("RGBA",(r["width"],r["height"]),frame.read_bytes());im.save(root.parent/"native-canvas-test.png")
     (root.parent/"fixture.drawio").write_bytes(orig.read_bytes())
     print("RSS after active canvas:",next((x.strip() for x in pathlib.Path(f"/proc/{p.pid}/status").read_text().splitlines() if x.startswith("VmRSS:")),"unavailable"))
     note("winc/pageClosed",{"page":"diagram","tab":42})

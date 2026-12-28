@@ -1,7 +1,6 @@
 package main
 
 import (
-	"fmt"
 	"html"
 	"image"
 	"image/color"
@@ -427,53 +426,52 @@ func renderFrame(s *Session, w, h int, scale float64) *image.NRGBA {
 	s.LayoutW = logicalW
 	s.LayoutH = logicalH
 	s.initView()
+	r := s.canvasRect()
 	if s.Grid && s.Zoom >= .3 {
-		step := 20 * s.Zoom
-		for x := math.Mod(s.PanX, step); x < logicalW; x += step {
-			if x < paletteW {
+		step := 10 * s.Zoom
+		if step < 4 {
+			step *= 2
+		}
+		for i, x := int(math.Floor((r.X-s.PanX)/step)), 0.; ; i++ {
+			x = s.PanX + float64(i)*step
+			if x > r.X+r.W {
+				break
+			}
+			if x < r.X {
 				continue
 			}
-			for y := math.Mod(s.PanY, step); y < logicalH; y += step {
-				if y > toolbarH {
-					p.rect(Rect{x, y, 1, 1}, border)
-				}
+			c := gridMinor
+			if i%5 == 0 {
+				c = gridMajor
 			}
+			p.rect(Rect{x, r.Y, 1, r.H}, c)
+		}
+		for i, y := int(math.Floor((r.Y-s.PanY)/step)), 0.; ; i++ {
+			y = s.PanY + float64(i)*step
+			if y > r.Y+r.H {
+				break
+			}
+			if y < r.Y {
+				continue
+			}
+			c := gridMinor
+			if i%5 == 0 {
+				c = gridMajor
+			}
+			p.rect(Rect{r.X, y, r.W, 1}, c)
 		}
 	}
-	drawGraph(p, s, logicalW, logicalH, paletteW, toolbarH)
+	drawGraph(p, s, r.X+r.W, r.Y+r.H, r.X, r.Y)
 	if s.DragMode == "draw" || s.DragMode == "marquee" {
-		r := s.dragRect()
-		p.stroke(rectPts(s.screenRect(r)), 1.3, blue, true, true)
+		p.stroke(rectPts(s.screenRect(s.dragRect())), 1.3, uiAccent, true, true)
 	}
-	// Toolbar and palette are composited last so graphics cannot obscure controls.
-	p.rect(Rect{0, 0, logicalW, toolbarH}, panel)
-	p.rect(Rect{0, toolbarH, paletteW, math.Max(0, logicalH-toolbarH)}, panel)
-	p.line(Pt{0, toolbarH}, Pt{logicalW, toolbarH}, 1, border)
-	p.line(Pt{paletteW, toolbarH}, Pt{paletteW, logicalH}, 1, border)
-	for _, b := range s.buttons(logicalW, logicalH) {
-		bg := white
-		fg := ink
-		if b.Active {
-			bg = pale
-			fg = blue
-		}
-		if b.Disabled {
-			fg = muted
-			bg = panel
-		}
-		p.rect(b.R, bg)
-		p.stroke(rectPts(b.R), .8, border, true, false)
-		p.centered(b.R, 12, b.Label, fg)
+	if s.DragMode == "palette" && s.PaletteDrag != "" && r.contains(s.Pointer.X, s.Pointer.Y) {
+		size := shapeSize(s.PaletteDrag)
+		preview := Rect{s.Pointer.X - size.W*s.Zoom/2, s.Pointer.Y - size.H*s.Zoom/2, size.W * s.Zoom, size.H * s.Zoom}
+		p.stroke(shapePts(preview, s.PaletteDrag), 1.5, uiAccent, true, true)
 	}
-	status := fmt.Sprintf("%s  |  %d%%  |  %d selected", s.page().label(s.Page), int(s.Zoom*100), len(s.Selected))
-	if s.Dirty() {
-		status += "  |  Unsaved"
-	}
-	if s.Message != "" {
-		status = s.Message
-	}
-	p.rect(Rect{0, logicalH - 22, logicalW, 22}, panel)
-	p.text(8, logicalH-7, 11, status, muted)
+	drawChrome(p, s, logicalW, logicalH)
+
 	return im
 }
 
@@ -507,7 +505,8 @@ func drawGraph(p Painter, s *Session, logicalW, logicalH, minX, minY float64) {
 		}
 		if c.Value != "" {
 			q := pts[len(pts)/2]
-			p.centered(Rect{q.X - 80, q.Y - 20, 160, 20}, math.Max(9, 12*s.Zoom), plain(c.Value), ink)
+			size := math.Max(7, math.Min(65, num(st["fontSize"], 12)*s.Zoom))
+			p.centered(Rect{q.X - 80, q.Y - size*1.6, 160, size * 1.6}, size, plain(c.Value), parseColor(st["fontColor"], ink))
 		}
 	}
 	for _, c := range cs {
@@ -548,8 +547,9 @@ func drawGraph(p Painter, s *Session, logicalW, logicalH, minX, minY float64) {
 		p.centered(Rect{r.X + 4, r.Y + 2, math.Max(1, r.W-8), math.Max(1, r.H-4)}, math.Max(7, math.Min(65, num(st["fontSize"], 12)*s.Zoom)), label, parseColor(st["fontColor"], ink))
 		if s.Selected[c.ID] {
 			p.stroke(rectPts(r), 1.6, blue, true, true)
-			for _, q := range []Pt{{r.X, r.Y}, {r.X + r.W, r.Y}, {r.X, r.Y + r.H}, {r.X + r.W, r.Y + r.H}} {
-				p.rect(Rect{q.X - 3, q.Y - 3, 6, 6}, blue)
+			for _, q := range []Pt{{r.X + r.W, r.Y + r.H}} {
+				p.rect(Rect{q.X - 3.5, q.Y - 3.5, 7, 7}, white)
+				p.stroke(rectPts(Rect{q.X - 3.5, q.Y - 3.5, 7, 7}), 1, blue, true, false)
 			}
 		}
 	}

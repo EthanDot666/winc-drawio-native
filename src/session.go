@@ -8,8 +8,8 @@ import (
 	"strings"
 )
 
-const paletteW = 104.
-const toolbarH = 80.
+const toolbarH = 66.
+const footerH = 32.
 
 type Event struct {
 	Type, Button, Key    string
@@ -59,10 +59,13 @@ type Session struct {
 	Pending                            map[int64][]byte
 	Clipboard                          []*Node
 	InitialView                        bool
+	HideShapes, HideFormat             bool
+	PropertyTab, Hover, PaletteDrag    string
+	Pointer                            Pt
 }
 
 func newSession(tab int64, path string, remote any) *Session {
-	return &Session{Tab: tab, Path: path, Remote: remote, Zoom: 1, Grid: true, Tool: "select", Selected: map[string]bool{}, Pending: map[int64][]byte{}, Message: "Loading diagram…"}
+	return &Session{Tab: tab, Path: path, Remote: remote, Zoom: 1, Grid: true, Tool: "select", PropertyTab: "style", Selected: map[string]bool{}, Pending: map[int64][]byte{}, Message: "Loading diagram…"}
 }
 func (s *Session) load(data []byte) error {
 	data, e := extractModel(data)
@@ -136,70 +139,22 @@ func (s *Session) fit() {
 			maxy = math.Max(maxy, r.Y+r.H)
 		}
 	}
-	availW := math.Max(150, s.LayoutW-paletteW-70)
-	availH := math.Max(100, s.LayoutH-toolbarH-70)
-	s.Zoom = math.Max(.1, math.Min(1.4, math.Min(availW/math.Max(100, maxx-minx), availH/math.Max(100, maxy-miny))))
-	s.PanX = paletteW + 35 - minx*s.Zoom
-	s.PanY = toolbarH + 25 - miny*s.Zoom
+	c := s.canvasRect()
+	availW := math.Max(50, c.W-64)
+	availH := math.Max(50, c.H-60)
+	s.Zoom = math.Max(.1, math.Min(1.25, math.Min(availW/math.Max(100, maxx-minx), availH/math.Max(100, maxy-miny))))
+	s.PanX = c.X + (c.W-(maxx-minx)*s.Zoom)/2 - minx*s.Zoom
+	s.PanY = c.Y + (c.H-(maxy-miny)*s.Zoom)/2 - miny*s.Zoom
+
 }
 func (s *Session) zoomAt(f, x, y float64) {
-	if f <= 0 || math.IsNaN(f) {
+	if f <= 0 || math.IsNaN(f) || math.IsInf(f, 0) {
 		return
 	}
 	q := s.world(Pt{x, y})
 	s.Zoom = math.Max(.1, math.Min(5, s.Zoom*f))
 	s.PanX = x - q.X*s.Zoom
 	s.PanY = y - q.Y*s.Zoom
-}
-func (s *Session) buttons(w, h float64) []Button {
-	var out []Button
-	x := 8.
-	y := 6.
-	for _, a := range [][2]string{{"undo", "Undo"}, {"redo", "Redo"}, {"delete", "Delete"}, {"label", "Label"}, {"copy", "Copy"}, {"paste", "Paste"}, {"fill", "Fill"}, {"stroke", "Stroke"}, {"fit", "Fit"}, {"zoom-", "−"}, {"zoom+", "+"}, {"grid", "Grid"}} {
-		width := 54.
-		if a[0] == "zoom-" || a[0] == "zoom+" {
-			width = 33
-		}
-		if x+width > w-5 {
-			x = 8
-			y += 25
-		}
-		if y+22 > toolbarH-23 {
-			break
-		}
-		out = append(out, Button{a[0], a[1], Rect{x, y, width, 22}, a[0] == "grid" && s.Grid, a[0] == "undo" && len(s.Undo) == 0 || a[0] == "redo" && len(s.Redo) == 0})
-		x += width + 4
-	}
-	x = 8.
-	y = toolbarH - 25
-	for _, a := range [][2]string{{"prev", "‹"}, {"page", fmt.Sprintf("%d / %d", s.Page+1, len(s.Doc.Pages))}, {"next", "›"}, {"addPage", "+ Page"}, {"renamePage", "Rename"}, {"reload", "Reload"}} {
-		width := 56.
-		if a[0] == "prev" || a[0] == "next" {
-			width = 28
-		}
-		if x+width > w-4 {
-			break
-		}
-		out = append(out, Button{a[0], a[1], Rect{x, y, width, 21}, false, false})
-		x += width + 4
-	}
-	if w > x+145 {
-		out = append(out, Button{"saveHint", "Ctrl+S : Save", Rect{x, y, 130, 21}, false, true})
-	}
-	for i, a := range [][2]string{{"select", "Select"}, {"hand", "Pan"}, {"rect", "Rectangle"}, {"round", "Rounded"}, {"ellipse", "Ellipse"}, {"diamond", "Diamond"}, {"note", "Note"}, {"text", "Text"}, {"connect", "Connect"}} {
-		r := Rect{6, toolbarH + 8 + float64(i)*29, paletteW - 12, 24}
-		if r.Y+r.H < h-22 {
-			out = append(out, Button{a[0], a[1], r, s.Tool == a[0], false})
-		}
-	}
-	if s.Chinese {
-		for i := range out {
-			if v := chineseButtons[out[i].ID]; v != "" {
-				out[i].Label = v
-			}
-		}
-	}
-	return out
 }
 func (s *Session) push(before []byte, page int) {
 	if len(before) == 0 {
@@ -319,8 +274,11 @@ func (s *Session) textAsk() {
 	}
 }
 func (s *Session) button(id string) {
+	if s.uiAction(id) {
+		return
+	}
 	switch id {
-	case "select", "hand", "rect", "round", "ellipse", "diamond", "note", "text", "connect":
+	case "select", "hand", "rect", "round", "ellipse", "diamond", "note", "text", "triangle", "hexagon", "connect":
 		s.Tool = id
 		s.LinkFrom = ""
 		s.Message = ""
@@ -372,9 +330,11 @@ func (s *Session) button(id string) {
 	case "fit":
 		s.fit()
 	case "zoom-":
-		s.zoomAt(1/1.25, s.LayoutW/2, s.LayoutH/2)
+		r := s.canvasRect()
+		s.zoomAt(1/1.25, r.X+r.W/2, r.Y+r.H/2)
 	case "zoom+":
-		s.zoomAt(1.25, s.LayoutW/2, s.LayoutH/2)
+		r := s.canvasRect()
+		s.zoomAt(1.25, r.X+r.W/2, r.Y+r.H/2)
 	case "grid":
 		s.Grid = !s.Grid
 	case "prev", "next":
@@ -447,14 +407,19 @@ func (s *Session) input(events []Event) {
 		if s.Doc == nil {
 			continue
 		}
+		if math.IsNaN(e.X) || math.IsNaN(e.Y) || math.IsInf(e.X, 0) || math.IsInf(e.Y, 0) {
+			continue
+		}
 		q := Pt{e.X, e.Y}
 		world := s.world(q)
 		switch e.Type {
 		case "pinch":
 			s.zoomAt(e.Factor, e.X, e.Y)
 		case "wheel":
-			s.PanX -= e.Dx
-			s.PanY -= e.Dy
+			if s.canvasRect().contains(e.X, e.Y) {
+				s.PanX -= e.Dx
+				s.PanY -= e.Dy
+			}
 		case "cancel":
 			if len(s.Before) > 0 {
 				if d, err := loadDiagram(s.Before); err == nil {
@@ -464,6 +429,7 @@ func (s *Session) input(events []Event) {
 			}
 			s.Before = nil
 			s.DragMode = ""
+			s.PaletteDrag = ""
 		case "down":
 			if e.Button == "left" {
 				found := false
@@ -471,6 +437,11 @@ func (s *Session) input(events []Event) {
 					if b.R.contains(e.X, e.Y) {
 						if !b.Disabled {
 							s.button(b.ID)
+							if strings.HasPrefix(b.ID, "shape:") && b.ID != "shape:connect" && !s.ReadOnly {
+								s.PaletteDrag = strings.TrimPrefix(b.ID, "shape:")
+								s.DragMode = "palette"
+								s.Pointer = q
+							}
 						}
 						found = true
 						break
@@ -480,7 +451,7 @@ func (s *Session) input(events []Event) {
 					continue
 				}
 			}
-			if e.X < paletteW || e.Y < toolbarH || e.Y >= s.LayoutH-22 {
+			if !s.canvasRect().contains(e.X, e.Y) {
 				continue
 			}
 			if e.Button == "middle" || s.Tool == "hand" || e.Button == "right" {
@@ -570,6 +541,14 @@ func (s *Session) input(events []Event) {
 				}
 			}
 		case "move":
+			s.Pointer = q
+			s.Hover = ""
+			for _, b := range s.buttons(s.LayoutW, s.LayoutH) {
+				if b.R.contains(q.X, q.Y) {
+					s.Hover = b.ID
+					break
+				}
+			}
 			s.End = world
 			if s.DragMode == "pan" {
 				s.PanX += q.X - s.Last.X
@@ -580,14 +559,27 @@ func (s *Session) input(events []Event) {
 				s.applyDrag(world)
 			}
 		case "up":
+			if s.DragMode == "palette" {
+				shape := s.PaletteDrag
+				if shape != "" && s.canvasRect().contains(q.X, q.Y) && !s.ReadOnly {
+					size := shapeSize(shape)
+					r := Rect{world.X - size.W/2, world.Y - size.H/2, size.W, size.H}
+					s.change(func() { id := s.page().addVertex(shape, "", r); s.Selected = map[string]bool{id: true} })
+					s.Tool = "select"
+				}
+				s.PaletteDrag = ""
+				s.DragMode = ""
+				continue
+			}
 			if s.DragMode == "move" || s.DragMode == "resize" {
 				s.applyDrag(world)
 				s.push(s.Before, s.BeforePage)
-			} else if s.DragMode == "draw" {
+			} else if s.DragMode == "draw" && s.canvasRect().contains(q.X, q.Y) {
 				s.End = world
 				r := s.dragRect()
 				if r.W < 8 || r.H < 8 {
-					r = Rect{s.Start.X, s.Start.Y, 120, 60}
+					size := shapeSize(s.Tool)
+					r = Rect{s.Start.X, s.Start.Y, size.W, size.H}
 				}
 				shape := s.Tool
 				s.change(func() { id := s.page().addVertex(shape, "", r); s.Selected = map[string]bool{id: true} })
