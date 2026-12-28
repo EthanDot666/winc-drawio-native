@@ -126,7 +126,7 @@ func TestBoundedPaperBackdropAndFit(t *testing.T) {
 			t.Fatal("frame not opaque")
 		}
 	}
-	if canExport(s.page()) == nil {
-		t.Fatal("must reject unsupported background image export")
+	if canExport(s.page()) != nil {
+		t.Fatal("must allow verified plain background image export")
 	}
 }

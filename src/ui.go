@@ -178,13 +178,17 @@ func (s *Session) buttons(w, h float64) []Button {
 	if rw > 0 {
 		left := w - rw
 		tab := s.PropertyTab
-		if tab == "" || no && tab != "layers" && tab != "pages" {
+		if tab == "" || no && tab != "layers" && tab != "pages" && tab != "export" || !no && tab == "export" {
 			tab = "style"
 		}
 		for i, a := range [][3]string{{"style", "Style", "样式"}, {"text", "Text", "文本"}, {"arrange", "Arrange", "排列"}} {
 			label := s.tr(a[1], a[2])
 			if no && i == 0 {
 				label = s.tr("Diagram", "绘图")
+			}
+			if no && i == 1 {
+				a[0] = "export"
+				label = s.tr("Export", "导出")
 			}
 			b("tab:"+a[0], label, left+float64(i)*rw/3, toolbarH, rw/3, 33, tab == a[0], false)
 		}
@@ -244,6 +248,12 @@ func (s *Session) buttons(w, h float64) []Button {
 				b("layer:up:"+c.ID, "↑", left+rw-52, y, 22, 29, false, locked || i == len(g.layers)-1)
 				b("layer:down:"+c.ID, "↓", left+rw-28, y, 22, 29, false, locked || i == 0)
 			}
+		} else if tab == "export" && no {
+			half := (rw - 26) / 2
+			b("export:drawing", s.tr("Drawing", "图形范围"), left+12, 140, half, 29, !s.ExportPaper, false)
+			b("export:paper", s.tr("Paper", "整张纸"), left+14+half, 140, half, 29, s.ExportPaper, false)
+			b("export:transparent", s.tr("Transparent background", "透明背景"), left+12, 200, rw-24, 29, s.ExportTransparent, false)
+			b("export:border", s.tr("Border ", "边距 ")+strconv.Itoa(s.ExportBorder)+" px", left+12, 259, rw-24, 29, false, false)
 		} else if no {
 			half := (rw - 26) / 2
 			b("grid", s.tr("Grid", "网格"), left+12, 132, half, 29, s.Grid, locked)
@@ -721,6 +731,17 @@ func drawChrome(p Painter, s *Session, w, h float64) {
 			line(286, s.tr("Navigation", "页面导航"))
 		} else if s.PropertyTab == "layers" {
 			// Layer controls are drawn by the standard button renderer.
+		} else if len(s.Selected) == 0 && s.PropertyTab == "export" {
+			line(122, s.tr("Image crop", "导出范围"))
+			line(190, s.tr("Background (light)", "背景（浅色）"))
+			line(249, s.tr("Border width", "边距宽度"))
+			if r, e := s.exportRect(); e == nil {
+				p.centered(Rect{x + 12, 304, rw - 24, 28}, 12, fmt.Sprintf("%.0f × %.0f px", r.W, r.H), uiDark)
+			} else {
+				p.centered(Rect{x + 12, 304, rw - 24, 46}, 12, s.tr("Crop exceeds limit", "范围超限"), muted)
+			}
+			p.centered(Rect{x + 12, 350, rw - 24, 58}, 12, s.tr("Save as .drawio.svg or .drawio.png", "另存为 .drawio.svg 或 .drawio.png"), muted)
+			p.centered(Rect{x + 12, 416, rw - 24, 50}, 12, s.tr("All model pages stay embedded", "完整多页模型仍嵌入"), muted)
 		} else if len(s.Selected) == 0 {
 			line(122, s.tr("View", "视图"))
 			line(263, s.tr("Paper width × height", "纸张宽度 × 高度"))

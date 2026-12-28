@@ -148,7 +148,7 @@ func appendModelPNG(b, xmlData []byte) ([]byte, error) {
 	}
 	return out, nil
 }
-func bounds(p *Page) Rect {
+func drawingBounds(p *Page) Rect {
 	m := cellMap(p)
 	minX, minY, maxX, maxY := 0., 0., 0., 0.
 	first := true
@@ -168,9 +168,17 @@ func bounds(p *Page) Rect {
 			r := absRect(c, m)
 			st := styleMap(c.Style)
 			sh, _ := drawShape(c)
-			q, _ := transformedShape(r, sh, st)
+			q, details := transformedShape(r, sh, st)
+			pad := math.Max(.5, num(st["strokeWidth"], 1)/2)
 			for _, pt := range q {
-				add(pt.X, pt.Y)
+				add(pt.X-pad, pt.Y-pad)
+				add(pt.X+pad, pt.Y+pad)
+			}
+			for _, line := range details {
+				for _, pt := range line {
+					add(pt.X-pad, pt.Y-pad)
+					add(pt.X+pad, pt.Y+pad)
+				}
 			}
 			if c.Value != "" {
 				lb := generalLabelRect(r, sh, st, num(st["fontSize"], 12), 1)
@@ -182,17 +190,19 @@ func bounds(p *Page) Rect {
 		} else if c.Edge {
 			path := edgePath(c, m)
 			st := styleMap(c.Style)
+			pad := math.Max(.5, num(st["strokeWidth"], 1)/2)
+			addEdge := func(pt Pt) { add(pt.X-pad, pt.Y-pad); add(pt.X+pad, pt.Y+pad) }
 			for _, pt := range path {
-				add(pt.X, pt.Y)
+				addEdge(pt)
 			}
 			if flexCell(c) {
 				for _, pt := range flexOutline(path, st, 1) {
-					add(pt.X, pt.Y)
+					addEdge(pt)
 				}
 			} else {
 				for _, start := range []bool{true, false} {
 					for _, pt := range edgeMarker(path, st, start, 1).points {
-						add(pt.X, pt.Y)
+						addEdge(pt)
 					}
 				}
 			}
@@ -206,15 +216,43 @@ func bounds(p *Page) Rect {
 			}
 		}
 	}
-	return Rect{minX - 24, minY - 24, math.Max(100, maxX-minX+48), math.Max(100, maxY-minY+48)}
+	if first {
+		return Rect{0, 0, 1, 1}
+	}
+	minX, minY = math.Floor(minX), math.Floor(minY)
+	return Rect{minX, minY, math.Max(1, math.Ceil(maxX)-minX), math.Max(1, math.Ceil(maxY)-minY)}
+}
+func paddedExportRect(r Rect, border int) Rect {
+	b := float64(border)
+	return Rect{r.X - b, r.Y - b, math.Ceil(r.W) + 2*b, math.Ceil(r.H) + 2*b}
+}
+func bounds(p *Page) Rect { return paddedExportRect(drawingBounds(p), 24) }
+
+func exportBackground(p *Page) (color.NRGBA, error) {
+	b := strings.TrimSpace(p.Model.get("background"))
+	if p.Model.get("backgroundImage") != "" || p.Model.get("backgroundGradient") != "" || p.Model.get("backgroundGradientColor") != "" || p.Model.child("backgroundImage") != nil {
+		return white, errors.New("complex page background cannot be faithfully exported")
+	}
+	if b == "" || b == "none" {
+		return white, nil
+	}
+	if validHexColor(b) {
+		return parseColor(b, white), nil
+	}
+	if strings.HasPrefix(b, "light-dark(") && strings.HasSuffix(b, ")") {
+		q := strings.Split(strings.TrimSuffix(strings.TrimPrefix(b, "light-dark("), ")"), ",")
+		if len(q) == 2 && validHexColor(strings.TrimSpace(q[0])) && validHexColor(strings.TrimSpace(q[1])) {
+			return parseColor(strings.TrimSpace(q[0]), white), nil
+		}
+	}
+	return white, errors.New("unverified page background cannot be faithfully exported")
 }
 func canExport(p *Page) error {
-	b := p.Model.get("background")
 	if p.Model.get("shadow") == "1" || p.Model.get("math") == "1" {
 		return errors.New("page math/shadow effects cannot be faithfully image-exported")
 	}
-	if (b != "" && b != "none" && b != "#ffffff" && b != "#FFFFFF") || p.Model.get("backgroundImage") != "" || p.Model.get("backgroundGradient") != "" {
-		return errors.New("page backgrounds cannot be faithfully image-exported yet; save as .drawio")
+	if _, e := exportBackground(p); e != nil {
+		return e
 	}
 	g := indexGraph(p)
 	if len(g.layers) != 1 {
@@ -352,12 +390,14 @@ func colorSVG(v color.NRGBA) string {
 	}
 	return fmt.Sprintf("#%02x%02x%02x", v.R, v.G, v.B)
 }
-func exportSVG(p *Page, data []byte, r Rect) ([]byte, error) {
+func exportSVG(p *Page, data []byte, r Rect, bg color.NRGBA) ([]byte, error) {
 	var b bytes.Buffer
 	fmt.Fprintf(&b, "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"%s\" height=\"%s\" viewBox=\"%s %s %s %s\" content=\"", fmtNum(r.W), fmtNum(r.H), fmtNum(r.X), fmtNum(r.Y), fmtNum(r.W), fmtNum(r.H))
 	xml.EscapeText(&b, data)
 	b.WriteString("\">")
-	fmt.Fprintf(&b, "<rect x=\"%s\" y=\"%s\" width=\"%s\" height=\"%s\" fill=\"#ffffff\"/>", fmtNum(r.X), fmtNum(r.Y), fmtNum(r.W), fmtNum(r.H))
+	if bg.A != 0 {
+		fmt.Fprintf(&b, "<rect x=\"%s\" y=\"%s\" width=\"%s\" height=\"%s\" fill=\"%s\"/>", fmtNum(r.X), fmtNum(r.Y), fmtNum(r.W), fmtNum(r.H), colorSVG(bg))
+	}
 	points := func(q []Pt) {
 		for _, t := range q {
 			fmt.Fprintf(&b, "%s,%s ", fmtNum(t.X), fmtNum(t.Y))
@@ -454,11 +494,12 @@ func exportSVG(p *Page, data []byte, r Rect) ([]byte, error) {
 		}
 		points(outline)
 		fmt.Fprintf(&b, "\" fill=\"%s\" stroke=\"%s\" stroke-width=\"%s\"", colorSVG(fill), colorSVG(stroke), fmtNum(num(st["strokeWidth"], 1)))
+		b.WriteString(" stroke-linejoin=\"bevel\"")
 		if fo != 1 {
 			fmt.Fprintf(&b, " fill-opacity=\"%s\"", svgOpacity(fo))
 		}
 		if so != 1 {
-			fmt.Fprintf(&b, " stroke-opacity=\"%s\" stroke-linejoin=\"bevel\"", svgOpacity(so))
+			fmt.Fprintf(&b, " stroke-opacity=\"%s\"", svgOpacity(so))
 		}
 		if st["dashed"] == "1" {
 			b.WriteString(" stroke-dasharray=\"6 4\"")
@@ -503,21 +544,31 @@ func (s *Session) saveBytes(path string) ([]byte, []byte, error) {
 	if e = canExport(s.page()); e != nil {
 		return nil, nil, e
 	}
-	r := bounds(s.page())
+	r, e := s.exportRect()
+	if e != nil {
+		return nil, nil, e
+	}
+	bg, e := exportBackground(s.page())
+	if e != nil {
+		return nil, nil, e
+	}
+	if s.ExportTransparent {
+		bg = transparent
+	}
 	if r.W > 4000 || r.H > 4000 || r.W*r.H > 8000000 {
 		return nil, nil, errors.New("image export exceeds raster budget")
 	}
 	if strings.HasSuffix(name, ".svg") {
-		b, e := exportSVG(s.page(), model, r)
+		b, e := exportSVG(s.page(), model, r, bg)
 		return b, model, e
 	}
 	im := image.NewNRGBA(image.Rect(0, 0, int(math.Ceil(r.W)), int(math.Ceil(r.H))))
 	p := newPainter(im, 1)
-	p.rect(Rect{0, 0, r.W + 1, r.H + 1}, white)
+	p.rect(Rect{0, 0, r.W + 1, r.H + 1}, bg)
 	temp := &Session{Doc: s.Doc, Page: s.Page, Zoom: 1, PanX: -r.X, PanY: -r.Y, Selected: map[string]bool{}, ReadOnly: true}
 	drawGraph(p, temp, r.W, r.H, 0, 0)
 	var buf bytes.Buffer
-	if e = png.Encode(&buf, im); e != nil {
+	if e = png.Encode(&buf, p.rgba); e != nil {
 		return nil, nil, e
 	}
 	b, e := appendModelPNG(buf.Bytes(), model)

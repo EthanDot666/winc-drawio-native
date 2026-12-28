@@ -32,6 +32,8 @@ type Snapshot struct {
 }
 type Session struct {
 	EqualSpacing                        bool
+	ExportPaper, ExportTransparent      bool
+	ExportBorder                        int
 	ShapeSearch                         string
 	ShapeScroll                         int
 	Tab                                 int64
@@ -82,7 +84,7 @@ type Session struct {
 }
 
 func newSession(tab int64, path string, remote any) *Session {
-	return &Session{Tab: tab, Path: path, Remote: remote, Zoom: 1, Grid: true, Tool: "select", PropertyTab: "style", Selected: map[string]bool{}, Pending: map[int64][]byte{}, Message: "Loading diagram…"}
+	return &Session{ExportBorder: 24, Tab: tab, Path: path, Remote: remote, Zoom: 1, Grid: true, Tool: "select", PropertyTab: "style", Selected: map[string]bool{}, Pending: map[int64][]byte{}, Message: "Loading diagram…"}
 }
 func (s *Session) load(data []byte) error {
 	data, e := extractModel(data)
@@ -325,7 +327,7 @@ func (s *Session) textAsk() {
 }
 func (s *Session) button(id string) {
 	s.sanitizeSelection()
-	if s.foldAction(id) || s.pageManagement(id) || s.pageAction(id) || s.layerAction(id) || s.groupAction(id) || s.arrangeAction(id) || s.transformAction(id) || s.uiAction(id) {
+	if s.exportAction(id) || s.foldAction(id) || s.pageManagement(id) || s.pageAction(id) || s.layerAction(id) || s.groupAction(id) || s.arrangeAction(id) || s.transformAction(id) || s.uiAction(id) {
 		return
 	}
 	switch id {

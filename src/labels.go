@@ -439,7 +439,7 @@ func (p Painter) cellLabel(r Rect, size float64, value string, st map[string]str
 
 			b := p.rgba.RGBAAt(xx, yy)
 			k := uint32(255 - a.A)
-			p.rgba.SetRGBA(xx, yy, color.RGBA{a.R + uint8(uint32(b.R)*k/255), a.G + uint8(uint32(b.G)*k/255), a.B + uint8(uint32(b.B)*k/255), 255})
+			p.rgba.SetRGBA(xx, yy, color.RGBA{a.R + uint8(uint32(b.R)*k/255), a.G + uint8(uint32(b.G)*k/255), a.B + uint8(uint32(b.B)*k/255), a.A + uint8(uint32(b.A)*k/255)})
 		}
 	}
 }

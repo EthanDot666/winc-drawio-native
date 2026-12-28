@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.23.0
+- Native session-only Export panel: drawing or one paper sheet, transparent background, 0–512px border.
+- Verified solid/light member background and real transparent PNG with correct premultiplied alpha including rotated labels; transparent SVG omits background. Whole-paper and crop sizes bounded.
+- Actual official PNG/SVG fixtures, pixel and model comparisons, native staged save/reopen, finite 1.0 acceptance checklist.
+
 ## 0.22.0
 - Verified direct-vertex rotation, direction, mirrors and opacity in editable SVG/PNG, with separate rotated labels and full model.
 - Independent geometry opacity and bounded local group transparencies, translucent closed-stroke union coverage, rotated label bounds and conservative refusal of unverified or oversized export.

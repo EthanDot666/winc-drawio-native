@@ -240,6 +240,9 @@ func (s *Server) ask(t *Session) {
 	if a.Kind == "rotation" {
 		title = t.tr("Rotation angle (degrees)", "旋转角度（度）")
 	}
+	if a.Kind == "exportBorder" {
+		title = t.tr("Export border (0–512 px)", "导出边距（0–512像素）")
+	}
 	if a.Kind == "shapeSearch" {
 		title = t.tr("Search native shapes", "搜索原生图形")
 	}
@@ -301,6 +304,11 @@ func (s *Server) ask(t *Session) {
 		if strings.HasPrefix(a.Kind, "pageInput:") {
 			t.pageInput(strings.TrimPrefix(a.Kind, "pageInput:"), val, a.Value)
 			s.dirty(t)
+			s.redraw(t)
+			return
+		}
+		if a.Kind == "exportBorder" {
+			t.setExportBorder(val)
 			s.redraw(t)
 			return
 		}
