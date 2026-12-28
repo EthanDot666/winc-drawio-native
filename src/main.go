@@ -1,0 +1,431 @@
+package main
+
+import (
+	"bufio"
+	"bytes"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"math"
+	"os"
+	"strconv"
+	"strings"
+)
+
+type Message struct {
+	JSONRPC string          `json:"jsonrpc"`
+	ID      json.RawMessage `json:"id,omitempty"`
+	Method  string          `json:"method,omitempty"`
+	Params  json.RawMessage `json:"params,omitempty"`
+	Result  json.RawMessage `json:"result,omitempty"`
+	Error   json.RawMessage `json:"error,omitempty"`
+}
+type Fields map[string]any
+type Server struct {
+	Chinese  bool
+	Writer   *bufio.Writer
+	Tabs     map[int64]*Session
+	Requests map[int64]func(json.RawMessage, error)
+	Next     int64
+}
+
+func readMessage(r *bufio.Reader) (Message, error) {
+	var m Message
+	n := -1
+	for {
+		line, e := r.ReadString('\n')
+		if e != nil {
+			return m, e
+		}
+		line = strings.TrimRight(line, "\r\n")
+		if line == "" {
+			break
+		}
+		k, v, ok := strings.Cut(line, ":")
+		if ok && strings.EqualFold(k, "Content-Length") {
+			n, e = strconv.Atoi(strings.TrimSpace(v))
+			if e != nil {
+				return m, e
+			}
+		}
+		if len(line) > 4096 {
+			return m, errors.New("oversize header")
+		}
+	}
+	if n < 1 || n > 16<<20 {
+		return m, errors.New("invalid frame size")
+	}
+	b := make([]byte, n)
+	if _, e := io.ReadFull(r, b); e != nil {
+		return m, e
+	}
+	return m, json.Unmarshal(b, &m)
+}
+func (s *Server) write(m Fields) {
+	b, e := json.Marshal(m)
+	if e != nil {
+		fmt.Fprintln(os.Stderr, e)
+		return
+	}
+	fmt.Fprintf(s.Writer, "Content-Length: %d\r\n\r\n", len(b))
+	s.Writer.Write(b)
+	s.Writer.Flush()
+}
+func (s *Server) notify(method string, p Fields) {
+	s.write(Fields{"jsonrpc": "2.0", "method": method, "params": p})
+}
+func (s *Server) reply(id json.RawMessage, result any) {
+	if len(id) == 0 {
+		return
+	}
+	s.write(Fields{"jsonrpc": "2.0", "id": id, "result": result})
+}
+func (s *Server) fail(id json.RawMessage, msg string) {
+	if len(id) == 0 {
+		return
+	}
+	s.write(Fields{"jsonrpc": "2.0", "id": id, "error": Fields{"code": -32000, "message": msg}})
+}
+func (s *Server) request(method string, p Fields, f func(json.RawMessage, error)) {
+	s.Next++
+	id := s.Next
+	s.Requests[id] = f
+	s.write(Fields{"jsonrpc": "2.0", "id": id, "method": method, "params": p})
+}
+func decode(v json.RawMessage) Fields  { f := Fields{}; json.Unmarshal(v, &f); return f }
+func str(f Fields, k string) string    { v, _ := f[k].(string); return v }
+func integer(f Fields, k string) int64 { v, _ := f[k].(float64); return int64(v) }
+func obj(f Fields, k string) Fields    { v, _ := f[k].(map[string]any); return v }
+func tabFields(t *Session) Fields      { return Fields{"page": "diagram", "tab": t.Tab} }
+func (s *Server) redraw(t *Session) {
+	f := tabFields(t)
+	f["id"] = "canvas"
+	s.notify("winc/redrawCanvas", f)
+}
+func (s *Server) render(t *Session) {
+	f := tabFields(t)
+	f["nodes"] = []any{Fields{"type": "canvas", "id": "canvas", "version": 1, "formats": []string{"rgbaFile", "rgbaBase64"}, "label": "Native diagram editing canvas"}}
+	s.notify("winc/render", f)
+}
+func (s *Server) dirty(t *Session) {
+	f := tabFields(t)
+	f["dirty"] = t.Dirty()
+	f["version"] = t.Version
+	s.notify("winc/setDirty", f)
+}
+func (s *Server) read(t *Session, done func([]byte, error)) {
+	p := Fields{"tab": t.Tab, "staged": true}
+	if t.Path != "" {
+		p["path"] = t.Path
+	} else if t.Remote != nil {
+		p["remote"] = t.Remote
+	} else {
+		done(nil, errors.New("no file path"))
+		return
+	}
+	s.request("winc/readFile", p, func(v json.RawMessage, e error) {
+		if e != nil {
+			done(nil, e)
+			return
+		}
+		o := obj(decode(v), "content")
+		path := str(o, "path")
+		n := integer(o, "bytes")
+		if path == "" || n < 0 || n > maxFile {
+			done(nil, errors.New("invalid/oversize file snapshot"))
+			return
+		}
+		f, e := os.Open(path)
+		if e != nil {
+			done(nil, e)
+			return
+		}
+		b, e := io.ReadAll(io.LimitReader(f, maxFile+1))
+		f.Close()
+		if e != nil || int64(len(b)) != n {
+			done(nil, errors.New("snapshot size mismatch"))
+			return
+		}
+		done(b, nil)
+	})
+}
+func (s *Server) open(t *Session) {
+	s.read(t, func(b []byte, e error) {
+		if s.Tabs[t.Tab] != t {
+			return
+		}
+		if e == nil {
+			e = t.load(b)
+		}
+		if e != nil {
+			t.Message = "Cannot open: " + e.Error()
+			t.Doc = nil
+		}
+		if t.Doc != nil {
+			s.dirty(t)
+		}
+		s.render(t)
+	})
+}
+func (s *Server) ask(t *Session) {
+	a := t.Ask
+	t.Ask = nil
+	if a == nil {
+		return
+	}
+	if a.Kind == "reload" {
+		s.read(t, func(b []byte, e error) {
+			if s.Tabs[t.Tab] != t || t.Version != a.Rev {
+				return
+			}
+			if e == nil {
+				e = t.load(b)
+			}
+			if e != nil {
+				t.Message = e.Error()
+			} else {
+				t.Version++
+				s.dirty(t)
+			}
+			s.redraw(t)
+		})
+		return
+	}
+	title := "Edit shape label (plain text)"
+	if a.Kind == "page" {
+		title = "Rename page"
+	}
+	if t.Chinese {
+		if a.Kind == "page" {
+			title = "重命名页面"
+		} else {
+			title = "编辑图形文字（纯文本）"
+		}
+	}
+	s.request("winc/showInput", Fields{"title": title, "value": a.Value}, func(v json.RawMessage, e error) {
+		if s.Tabs[t.Tab] != t || t.Version != a.Rev || t.Page != a.Page {
+			return
+		}
+		if e != nil {
+			t.Message = e.Error()
+			s.redraw(t)
+			return
+		}
+		f := decode(v)
+		val, ok := f["value"].(string)
+		if !ok {
+			return
+		}
+		t.change(func() {
+			if a.Kind == "page" && t.page().Outer != nil {
+				t.page().Outer.set("name", val)
+			} else if c := cellMap(t.page())[a.Target]; c != nil {
+				c.label(val)
+				updateStyle(c, "html", "0")
+			}
+		})
+		s.dirty(t)
+		s.redraw(t)
+	})
+}
+func (s *Server) handle(m Message) bool {
+	if m.Method == "" {
+		var id int64
+		if json.Unmarshal(m.ID, &id) == nil {
+			if f := s.Requests[id]; f != nil {
+				delete(s.Requests, id)
+				var e error
+				if len(m.Error) > 0 && !bytes.Equal(m.Error, []byte("null")) {
+					e = errors.New(str(decode(m.Error), "message"))
+					if e.Error() == "" {
+						e = errors.New("Winc request failed")
+					}
+				}
+				f(m.Result, e)
+			}
+		}
+		return true
+	}
+	p := decode(m.Params)
+	tab := integer(p, "tab")
+	t := s.Tabs[tab]
+	switch m.Method {
+	case "winc/initialize":
+		s.Chinese = strings.HasPrefix(strings.ToLower(str(p, "locale")), "zh")
+		if len(m.ID) > 0 {
+			s.reply(m.ID, Fields{})
+		}
+	case "winc/pageOpened":
+		t = newSession(tab, str(p, "path"), p["remote"])
+		t.Chinese = s.Chinese
+		s.Tabs[tab] = t
+		s.open(t)
+	case "winc/pageMoved":
+		if t != nil {
+			t.Path = str(p, "path")
+			t.Remote = p["remote"]
+		}
+	case "winc/pageClosed":
+		delete(s.Tabs, tab)
+	case "winc/exit":
+		s.reply(m.ID, nil)
+		return false
+	case "winc/canvasFrame":
+		if t == nil {
+			s.fail(m.ID, "Unknown page")
+			break
+		}
+		var q struct {
+			Width, Height int
+			Scale         float64
+			Format        string
+			Initial       bool
+			Events        []Event
+			Target        struct {
+				Path  string
+				Token int64
+			}
+		}
+		if e := json.Unmarshal(m.Params, &q); e != nil || q.Width <= 0 || q.Height <= 0 || q.Width > 8192 || q.Height > 8192 || int64(q.Width)*int64(q.Height) > 16777216 || q.Scale <= 0 || math.IsNaN(q.Scale) || math.IsInf(q.Scale, 0) {
+			s.fail(m.ID, "Invalid canvas dimensions")
+			break
+		}
+		t.LayoutW = float64(q.Width) / q.Scale
+		t.LayoutH = float64(q.Height) / q.Scale
+		ver := t.Version
+		if t.Doc != nil {
+			t.initView()
+			t.input(q.Events)
+		}
+		im := renderFrame(t, q.Width, q.Height, q.Scale)
+		if q.Format == "rgbaBase64" && len(im.Pix) > 778240 {
+			factor := math.Sqrt(778240 / float64(q.Width*q.Height*4))
+			im = renderFrame(t, max(1, int(float64(q.Width)*factor)), max(1, int(float64(q.Height)*factor)), q.Scale*factor)
+		}
+		if q.Format == "rgbaFile" && q.Target.Path != "" {
+			f, e := os.OpenFile(q.Target.Path, os.O_WRONLY|os.O_TRUNC, 0)
+			if e == nil {
+				_, e = f.Write(im.Pix)
+				ce := f.Close()
+				if e == nil {
+					e = ce
+				}
+			}
+			if e != nil {
+				s.fail(m.ID, e.Error())
+				break
+			}
+			s.reply(m.ID, Fields{"token": q.Target.Token, "bytes": len(im.Pix), "width": im.Bounds().Dx(), "height": im.Bounds().Dy()})
+		} else if q.Format == "rgbaBase64" && len(im.Pix) <= 778240 {
+			s.reply(m.ID, Fields{"data": base64.StdEncoding.EncodeToString(im.Pix), "width": im.Bounds().Dx(), "height": im.Bounds().Dy()})
+		} else {
+			s.fail(m.ID, "rgbaFile required for large canvas")
+			break
+		}
+		if t.Version != ver {
+			s.dirty(t)
+		}
+		s.ask(t)
+	case "winc/save":
+		if t == nil || t.Doc == nil {
+			s.fail(m.ID, "Diagram not loaded")
+			break
+		}
+		if t.DragMode == "move" || t.DragMode == "resize" {
+			s.fail(m.ID, "Finish dragging before saving")
+			break
+		}
+		o := obj(p, "output")
+		path := str(o, "path")
+		version := int(integer(p, "version"))
+		if path == "" || version != t.Version {
+			s.fail(m.ID, "Stale save or missing staging lease")
+			break
+		}
+		dest := str(p, "path")
+		if dest == "" {
+			dest = t.Path
+		}
+		if dest == "" {
+			if r := obj(p, "remote"); r != nil {
+				dest = str(r, "path")
+			}
+		}
+		b, model, e := t.saveBytes(dest)
+		if e != nil {
+			s.fail(m.ID, e.Error())
+			break
+		}
+		if int64(len(b)) > integer(o, "maxBytes") {
+			s.fail(m.ID, "Oversized diagram")
+			break
+		}
+		f, e := os.OpenFile(path, os.O_WRONLY|os.O_TRUNC, 0)
+		if e == nil {
+			_, e = f.Write(b)
+			ce := f.Close()
+			if e == nil {
+				e = ce
+			}
+		}
+		if e != nil {
+			s.fail(m.ID, e.Error())
+			break
+		}
+		token := integer(o, "token")
+		t.Pending[token] = append([]byte(nil), model...)
+		s.reply(m.ID, Fields{"version": version, "token": token, "bytes": len(b)})
+	case "winc/saveFinished":
+		if t != nil {
+			token := integer(p, "token")
+			b := t.Pending[token]
+			delete(t.Pending, token)
+			if saved, _ := p["saved"].(bool); saved && b != nil {
+				t.Saved = b
+				t.SavedHash = sha256.Sum256(b)
+				t.Message = "Saved"
+				s.redraw(t)
+			} else if !saved {
+				t.Message = "Save failed; changes remain unsaved"
+				s.redraw(t)
+			}
+		}
+	case "winc/revert":
+		if t == nil || t.Doc == nil {
+			s.fail(m.ID, "Unknown document")
+			break
+		}
+		b := append([]byte(nil), t.Saved...)
+		if e := t.load(b); e != nil {
+			s.fail(m.ID, e.Error())
+		} else {
+			t.Version = int(integer(p, "version"))
+			s.reply(m.ID, Fields{})
+			s.redraw(t)
+		}
+	default:
+		if len(m.ID) > 0 {
+			s.fail(m.ID, "Unsupported method "+m.Method)
+		}
+	}
+	return true
+}
+func main() {
+	r := bufio.NewReaderSize(os.Stdin, 64<<10)
+	s := &Server{Writer: bufio.NewWriter(os.Stdout), Tabs: map[int64]*Session{}, Requests: map[int64]func(json.RawMessage, error){}, Next: 10000}
+	for {
+		m, e := readMessage(r)
+		if e != nil {
+			if e != io.EOF {
+				fmt.Fprintln(os.Stderr, e)
+			}
+			return
+		}
+		if !s.handle(m) {
+			return
+		}
+	}
+}

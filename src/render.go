@@ -1,0 +1,556 @@
+package main
+
+import (
+	"fmt"
+	"html"
+	"image"
+	"image/color"
+	"image/draw"
+	"math"
+	"os"
+	"path/filepath"
+	"regexp"
+	"runtime"
+	"strconv"
+	"strings"
+
+	"golang.org/x/image/font"
+	"golang.org/x/image/font/gofont/goregular"
+	"golang.org/x/image/font/opentype"
+	"golang.org/x/image/math/fixed"
+	"golang.org/x/image/vector"
+)
+
+var (
+	white       = color.NRGBA{255, 255, 255, 255}
+	ink         = color.NRGBA{30, 41, 59, 255}
+	muted       = color.NRGBA{100, 116, 139, 255}
+	border      = color.NRGBA{203, 213, 225, 255}
+	panel       = color.NRGBA{248, 250, 252, 255}
+	blue        = color.NRGBA{37, 99, 235, 255}
+	pale        = color.NRGBA{225, 236, 255, 255}
+	transparent = color.NRGBA{}
+)
+
+type Painter struct {
+	im    *image.NRGBA
+	scale float64
+}
+
+func (p Painter) point(x, y float64) (int, int) {
+	return int(math.Round(x * p.scale)), int(math.Round(y * p.scale))
+}
+func (p Painter) rect(r Rect, c color.NRGBA) {
+	if c.A == 0 {
+		return
+	}
+	x, y := p.point(r.X, r.Y)
+	x2, y2 := p.point(r.X+r.W, r.Y+r.H)
+	draw.Draw(p.im, image.Rect(x, y, x2, y2).Intersect(p.im.Bounds()), image.NewUniform(c), image.Point{}, draw.Src)
+}
+func (p Painter) line(a, b Pt, w float64, c color.NRGBA) {
+	if c.A == 0 {
+		return
+	}
+	l := math.Hypot(b.X-a.X, b.Y-a.Y)
+	if l < 0.001 {
+		p.rect(Rect{a.X - w/2, a.Y - w/2, w, w}, c)
+		return
+	}
+	dx := (b.Y - a.Y) * w / (2 * l)
+	dy := (a.X - b.X) * w / (2 * l)
+	p.poly([]Pt{{a.X + dx, a.Y + dy}, {b.X + dx, b.Y + dy}, {b.X - dx, b.Y - dy}, {a.X - dx, a.Y - dy}}, c)
+}
+func (p Painter) poly(pts []Pt, c color.NRGBA) {
+	if len(pts) < 3 || c.A == 0 {
+		return
+	}
+	minX, minY, maxX, maxY := pts[0].X, pts[0].Y, pts[0].X, pts[0].Y
+	for _, q := range pts {
+		minX = math.Min(minX, q.X)
+		minY = math.Min(minY, q.Y)
+		maxX = math.Max(maxX, q.X)
+		maxY = math.Max(maxY, q.Y)
+	}
+	x0 := int(math.Max(0, math.Floor(minX*p.scale)))
+	y0 := int(math.Max(0, math.Floor(minY*p.scale)))
+	x1 := int(math.Min(float64(p.im.Bounds().Dx()), math.Ceil(maxX*p.scale)+1))
+	y1 := int(math.Min(float64(p.im.Bounds().Dy()), math.Ceil(maxY*p.scale)+1))
+	if x1 <= x0 || y1 <= y0 {
+		return
+	}
+	z := vector.NewRasterizer(x1-x0, y1-y0)
+	for i, q := range pts {
+		x, y := float32(q.X*p.scale-float64(x0)), float32(q.Y*p.scale-float64(y0))
+		if i == 0 {
+			z.MoveTo(x, y)
+		} else {
+			z.LineTo(x, y)
+		}
+	}
+	z.ClosePath()
+	z.Draw(p.im, image.Rect(x0, y0, x1, y1), image.NewUniform(c), image.Point{})
+}
+func (p Painter) stroke(pts []Pt, w float64, c color.NRGBA, close, dash bool) {
+	if len(pts) < 2 {
+		return
+	}
+	n := len(pts) - 1
+	if close {
+		n++
+	}
+	for i := 0; i < n; i++ {
+		a, b := pts[i], pts[(i+1)%len(pts)]
+		if !dash {
+			p.line(a, b, w, c)
+			continue
+		}
+		length := math.Hypot(b.X-a.X, b.Y-a.Y)
+		if length > 15000 {
+			length = 15000
+		}
+		if length <= 0 {
+			continue
+		}
+		for d := 0.; d < length; d += 10 {
+			t, u := d/length, math.Min(1, (d+6)/length)
+			p.line(Pt{a.X + (b.X-a.X)*t, a.Y + (b.Y-a.Y)*t}, Pt{a.X + (b.X-a.X)*u, a.Y + (b.Y-a.Y)*u}, w, c)
+		}
+	}
+}
+func rectPts(r Rect) []Pt {
+	return []Pt{{r.X, r.Y}, {r.X + r.W, r.Y}, {r.X + r.W, r.Y + r.H}, {r.X, r.Y + r.H}}
+}
+func shapePts(r Rect, shape string) []Pt {
+	switch shape {
+	case "ellipse":
+		var a []Pt
+		for i := 0; i < 48; i++ {
+			t := float64(i) * math.Pi / 24
+			a = append(a, Pt{r.X + r.W/2*(1+math.Cos(t)), r.Y + r.H/2*(1+math.Sin(t))})
+		}
+		return a
+	case "diamond":
+		return []Pt{{r.X + r.W/2, r.Y}, {r.X + r.W, r.Y + r.H/2}, {r.X + r.W/2, r.Y + r.H}, {r.X, r.Y + r.H/2}}
+	case "triangle":
+		return []Pt{{r.X, r.Y}, {r.X + r.W, r.Y + r.H/2}, {r.X, r.Y + r.H}}
+	case "hexagon":
+		return []Pt{{r.X + r.W*.2, r.Y}, {r.X + r.W*.8, r.Y}, {r.X + r.W, r.Y + r.H/2}, {r.X + r.W*.8, r.Y + r.H}, {r.X + r.W*.2, r.Y + r.H}, {r.X, r.Y + r.H/2}}
+	case "note":
+		s := math.Min(16, math.Min(r.W, r.H)/3)
+		return []Pt{{r.X, r.Y}, {r.X + r.W - s, r.Y}, {r.X + r.W, r.Y + s}, {r.X + r.W, r.Y + r.H}, {r.X, r.Y + r.H}}
+	case "round":
+		v := math.Min(10, math.Min(r.W, r.H)/4)
+		if v < 0 {
+			return rectPts(r)
+		}
+		var pts []Pt
+		for k, cent := range []Pt{{r.X + r.W - v, r.Y + v}, {r.X + r.W - v, r.Y + r.H - v}, {r.X + v, r.Y + r.H - v}, {r.X + v, r.Y + v}} {
+			for i := 0; i <= 6; i++ {
+				t := (float64(k)-1)*math.Pi/2 + float64(i)*math.Pi/12
+				pts = append(pts, Pt{cent.X + math.Cos(t)*v, cent.Y + math.Sin(t)*v})
+			}
+		}
+		return pts
+	}
+	return rectPts(r)
+}
+func parseColor(s string, def color.NRGBA) color.NRGBA {
+	if s == "none" {
+		return transparent
+	}
+	if len(s) == 7 && s[0] == '#' {
+		if v, e := strconv.ParseUint(s[1:], 16, 24); e == nil {
+			return color.NRGBA{uint8(v >> 16), uint8(v >> 8), uint8(v), 255}
+		}
+	}
+	return def
+}
+
+var fonts []*opentype.Font
+var faces = map[int][]font.Face{}
+
+func initFonts() {
+	if len(fonts) > 0 {
+		return
+	}
+	paths := []string{}
+	if runtime.GOOS == "windows" {
+		w := os.Getenv("WINDIR")
+		if w == "" {
+			w = "C:\\Windows"
+		}
+		paths = []string{filepath.Join(w, "Fonts", "msyh.ttc"), filepath.Join(w, "Fonts", "simsun.ttc"), filepath.Join(w, "Fonts", "segoeui.ttf")}
+	} else {
+		paths = []string{"/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"}
+	}
+	for _, path := range paths {
+		if b, e := os.ReadFile(path); e == nil && len(b) < 40<<20 {
+			if f, e := opentype.Parse(b); e == nil {
+				fonts = append(fonts, f)
+			} else if c, e := opentype.ParseCollection(b); e == nil {
+				if f, e := c.Font(0); e == nil {
+					fonts = append(fonts, f)
+				}
+			}
+		}
+	}
+	if f, e := opentype.Parse(goregular.TTF); e == nil {
+		fonts = append(fonts, f)
+	}
+}
+func getFaces(size int) []font.Face {
+	initFonts()
+	size = max(7, min(128, size))
+	if a := faces[size]; len(a) > 0 {
+		return a
+	}
+	if len(faces) > 32 {
+		for k, a := range faces {
+			for _, f := range a {
+				f.Close()
+			}
+			delete(faces, k)
+		}
+	}
+	var a []font.Face
+	for _, f := range fonts {
+		if q, e := opentype.NewFace(f, &opentype.FaceOptions{Size: float64(size), DPI: 72, Hinting: font.HintingFull}); e == nil {
+			a = append(a, q)
+		}
+	}
+	faces[size] = a
+	return a
+}
+func glyphFace(a []font.Face, r rune) font.Face {
+	for _, f := range a {
+		if _, ok := f.GlyphAdvance(r); ok {
+			return f
+		}
+	}
+	return a[len(a)-1]
+}
+func measure(t string, sz int) float64 {
+	f := getFaces(sz)
+	if len(f) == 0 {
+		return 0
+	}
+	n := fixed.Int26_6(0)
+	for _, r := range t {
+		a, _ := glyphFace(f, r).GlyphAdvance(r)
+		n += a
+	}
+	return float64(n) / 64
+}
+func (p Painter) text(x, y, size float64, t string, c color.NRGBA) {
+	sz := int(math.Round(size * p.scale))
+	a := getFaces(sz)
+	if len(a) == 0 {
+		return
+	}
+	px, py := p.point(x, y)
+	d := font.Drawer{Dst: p.im, Src: image.NewUniform(c), Dot: fixed.P(px, py)}
+	for _, r := range t {
+		d.Face = glyphFace(a, r)
+		d.DrawString(string(r))
+	}
+}
+func (p Painter) centered(r Rect, size float64, t string, c color.NRGBA) {
+	if r.W <= 0 || r.H <= 0 {
+		return
+	}
+	s := int(math.Round(size * p.scale))
+	maxw := r.W * p.scale
+	var lines []string
+	for _, line := range strings.Split(t, "\n") {
+		var b strings.Builder
+		w := 0.
+		for _, ch := range line {
+			cw := measure(string(ch), s)
+			if w+cw > maxw && b.Len() > 0 {
+				lines = append(lines, b.String())
+				b.Reset()
+				w = 0
+			}
+			b.WriteRune(ch)
+			w += cw
+		}
+		lines = append(lines, b.String())
+	}
+	lim := max(1, min(8, int(r.H/(size*1.25))))
+	if len(lines) > lim {
+		lines = lines[:lim]
+		lines[lim-1] += "…"
+	}
+	y := r.Y + r.H/2 - float64(len(lines)-1)*size*.62 + size*.34
+	for _, l := range lines {
+		p.text(r.X+(r.W-measure(l, s)/p.scale)/2, y, size, l, c)
+		y += size * 1.25
+	}
+}
+
+var tags = regexp.MustCompile("<[^>]*>")
+var br = regexp.MustCompile("(?i)<(?:br\\s*/?|/div|/p)>")
+
+func plain(s string) string {
+	s = br.ReplaceAllString(s, "\n")
+	s = html.UnescapeString(tags.ReplaceAllString(s, ""))
+	a := []rune(s)
+	if len(a) > 500 {
+		s = string(a[:500]) + "…"
+	}
+	return s
+}
+func drawShape(c *Cell) (string, bool) {
+	s := styleMap(c.Style)
+	if s["ellipse"] != "" || s["shape"] == "ellipse" {
+		return "ellipse", true
+	}
+	if s["rhombus"] != "" || s["shape"] == "rhombus" {
+		return "diamond", true
+	}
+	if s["triangle"] != "" || s["shape"] == "triangle" {
+		return "triangle", true
+	}
+	if s["hexagon"] != "" || s["shape"] == "hexagon" {
+		return "hexagon", true
+	}
+	if s["shape"] == "note" {
+		return "note", true
+	}
+	if s["text"] != "" || s["shape"] == "text" {
+		return "text", true
+	}
+	if s["shape"] != "" && s["shape"] != "rectangle" {
+		return "unknown", false
+	}
+	if s["rounded"] == "1" {
+		return "round", true
+	}
+	return "rect", true
+}
+func edgePoint(r Rect, t Pt) Pt {
+	cx, cy := r.X+r.W/2, r.Y+r.H/2
+	dx, dy := t.X-cx, t.Y-cy
+	if dx == 0 && dy == 0 {
+		return Pt{cx, cy}
+	}
+	k := 1. / math.Max(math.Abs(dx)/math.Max(r.W/2, 1), math.Abs(dy)/math.Max(r.H/2, 1))
+	return Pt{cx + dx*k, cy + dy*k}
+}
+func pointFrom(n *Node) Pt { return Pt{num(n.get("x"), 0), num(n.get("y"), 0)} }
+func edgePath(c *Cell, m map[string]*Cell) []Pt {
+	var a, b Pt
+	hasA, hasB := false, false
+	if c.G != nil {
+		for _, k := range c.G.Kids {
+			if k.Name.Local == "mxPoint" {
+				if k.get("as") == "sourcePoint" {
+					a = pointFrom(k)
+					hasA = true
+				}
+				if k.get("as") == "targetPoint" {
+					b = pointFrom(k)
+					hasB = true
+				}
+			}
+		}
+	}
+	src, dst := m[c.Source], m[c.Target]
+	if src != nil {
+		r := absRect(src, m)
+		a = Pt{r.X + r.W/2, r.Y + r.H/2}
+		hasA = true
+	}
+	if dst != nil {
+		r := absRect(dst, m)
+		b = Pt{r.X + r.W/2, r.Y + r.H/2}
+		hasB = true
+	}
+	if !hasA || !hasB {
+		return nil
+	}
+	var way []Pt
+	if c.G != nil {
+		for _, k := range c.G.Kids {
+			if k.Name.Local == "Array" && k.get("as") == "points" {
+				for _, q := range k.Kids {
+					if q.Name.Local == "mxPoint" {
+						way = append(way, pointFrom(q))
+					}
+				}
+			}
+		}
+	}
+	aTo, bTo := b, a
+	if len(way) > 0 {
+		aTo = way[0]
+		bTo = way[len(way)-1]
+	}
+	if src != nil {
+		a = edgePoint(absRect(src, m), aTo)
+	}
+	if dst != nil {
+		b = edgePoint(absRect(dst, m), bTo)
+	}
+	if len(way) == 0 && strings.Contains(c.Style, "orthogonalEdgeStyle") && math.Abs(a.X-b.X) > 1 && math.Abs(a.Y-b.Y) > 1 {
+		mid := (a.X + b.X) / 2
+		way = []Pt{{mid, a.Y}, {mid, b.Y}}
+	}
+	return append(append([]Pt{a}, way...), b)
+}
+func arrow(p Painter, a, b Pt, c color.NRGBA) {
+	d := math.Hypot(b.X-a.X, b.Y-a.Y)
+	if d < 1 {
+		return
+	}
+	ux, uy := (b.X-a.X)/d, (b.Y-a.Y)/d
+	p.poly([]Pt{b, {b.X - 10*ux + 4*uy, b.Y - 10*uy - 4*ux}, {b.X - 10*ux - 4*uy, b.Y - 10*uy + 4*ux}}, c)
+}
+func renderFrame(s *Session, w, h int, scale float64) *image.NRGBA {
+	// Logical sizing remains constant when limiting the raster memory budget.
+	if scale <= 0 {
+		scale = 1
+	}
+	logicalW, logicalH := float64(w)/scale, float64(h)/scale
+	factor := math.Min(1, math.Sqrt(2400000/float64(w*h)))
+	factor = math.Min(factor, math.Min(1920/float64(w), 1440/float64(h)))
+	w = max(1, int(float64(w)*factor))
+	h = max(1, int(float64(h)*factor))
+	im := image.NewNRGBA(image.Rect(0, 0, w, h))
+	p := Painter{im, float64(w) / logicalW}
+	p.rect(Rect{0, 0, logicalW, logicalH}, white)
+	if s.Doc == nil {
+		p.text(20, 45, 14, s.Message, ink)
+		return im
+	}
+	s.LayoutW = logicalW
+	s.LayoutH = logicalH
+	s.initView()
+	if s.Grid && s.Zoom >= .3 {
+		step := 20 * s.Zoom
+		for x := math.Mod(s.PanX, step); x < logicalW; x += step {
+			if x < paletteW {
+				continue
+			}
+			for y := math.Mod(s.PanY, step); y < logicalH; y += step {
+				if y > toolbarH {
+					p.rect(Rect{x, y, 1, 1}, border)
+				}
+			}
+		}
+	}
+	drawGraph(p, s, logicalW, logicalH, paletteW, toolbarH)
+	if s.DragMode == "draw" || s.DragMode == "marquee" {
+		r := s.dragRect()
+		p.stroke(rectPts(s.screenRect(r)), 1.3, blue, true, true)
+	}
+	// Toolbar and palette are composited last so graphics cannot obscure controls.
+	p.rect(Rect{0, 0, logicalW, toolbarH}, panel)
+	p.rect(Rect{0, toolbarH, paletteW, math.Max(0, logicalH-toolbarH)}, panel)
+	p.line(Pt{0, toolbarH}, Pt{logicalW, toolbarH}, 1, border)
+	p.line(Pt{paletteW, toolbarH}, Pt{paletteW, logicalH}, 1, border)
+	for _, b := range s.buttons(logicalW, logicalH) {
+		bg := white
+		fg := ink
+		if b.Active {
+			bg = pale
+			fg = blue
+		}
+		if b.Disabled {
+			fg = muted
+			bg = panel
+		}
+		p.rect(b.R, bg)
+		p.stroke(rectPts(b.R), .8, border, true, false)
+		p.centered(b.R, 12, b.Label, fg)
+	}
+	status := fmt.Sprintf("%s  |  %d%%  |  %d selected", s.page().label(s.Page), int(s.Zoom*100), len(s.Selected))
+	if s.Dirty() {
+		status += "  |  Unsaved"
+	}
+	if s.Message != "" {
+		status = s.Message
+	}
+	p.rect(Rect{0, logicalH - 22, logicalW, 22}, panel)
+	p.text(8, logicalH-7, 11, status, muted)
+	return im
+}
+
+func drawGraph(p Painter, s *Session, logicalW, logicalH, minX, minY float64) {
+	cs := cells(s.page())
+	m := map[string]*Cell{}
+	for _, c := range cs {
+		m[c.ID] = c
+	}
+	// Edges first, then nodes. Shapes are drawn using the same geometry used for hit-testing.
+	for _, c := range cs {
+		if !c.Edge {
+			continue
+		}
+		pts := edgePath(c, m)
+		if len(pts) < 2 {
+			continue
+		}
+		for i, q := range pts {
+			pts[i] = s.screen(q)
+		}
+		st := styleMap(c.Style)
+		col := parseColor(st["strokeColor"], ink)
+		if s.Selected[c.ID] {
+			col = blue
+		}
+		sw := math.Max(1, math.Min(12, num(st["strokeWidth"], 1)*s.Zoom))
+		p.stroke(pts, sw, col, false, st["dashed"] == "1")
+		if st["endArrow"] != "none" {
+			arrow(p, pts[len(pts)-2], pts[len(pts)-1], col)
+		}
+		if c.Value != "" {
+			q := pts[len(pts)/2]
+			p.centered(Rect{q.X - 80, q.Y - 20, 160, 20}, math.Max(9, 12*s.Zoom), plain(c.Value), ink)
+		}
+	}
+	for _, c := range cs {
+		if !c.Vertex {
+			continue
+		}
+		r := s.screenRect(absRect(c, m))
+		if r.W <= 0 || r.H <= 0 || r.X+r.W < minX || r.Y+r.H < minY || r.X > logicalW || r.Y > logicalH {
+			continue
+		}
+		st := styleMap(c.Style)
+		sh, ok := drawShape(c)
+		pts := shapePts(r, sh)
+		if rot := num(st["rotation"], 0); rot != 0 {
+			a := rot * math.Pi / 180
+			cx, cy := r.X+r.W/2, r.Y+r.H/2
+			for i, q := range pts {
+				dx, dy := q.X-cx, q.Y-cy
+				pts[i] = Pt{cx + dx*math.Cos(a) - dy*math.Sin(a), cy + dx*math.Sin(a) + dy*math.Cos(a)}
+			}
+		}
+		fill := parseColor(st["fillColor"], white)
+		stroke := parseColor(st["strokeColor"], ink)
+		if sh == "text" {
+			fill = parseColor(st["fillColor"], transparent)
+			stroke = parseColor(st["strokeColor"], transparent)
+		}
+		if !ok {
+			fill = color.NRGBA{255, 247, 237, 255}
+			stroke = color.NRGBA{234, 88, 12, 255}
+		}
+		p.poly(pts, fill)
+		p.stroke(pts, math.Max(.9, math.Min(12, num(st["strokeWidth"], 1)*s.Zoom)), stroke, true, st["dashed"] == "1" || !ok)
+		label := plain(c.Value)
+		if !ok {
+			label = "[" + st["shape"] + "] " + label
+		}
+		p.centered(Rect{r.X + 4, r.Y + 2, math.Max(1, r.W-8), math.Max(1, r.H-4)}, math.Max(7, math.Min(65, num(st["fontSize"], 12)*s.Zoom)), label, parseColor(st["fontColor"], ink))
+		if s.Selected[c.ID] {
+			p.stroke(rectPts(r), 1.6, blue, true, true)
+			for _, q := range []Pt{{r.X, r.Y}, {r.X + r.W, r.Y}, {r.X, r.Y + r.H}, {r.X + r.W, r.Y + r.H}} {
+				p.rect(Rect{q.X - 3, q.Y - 3, 6, 6}, blue)
+			}
+		}
+	}
+}

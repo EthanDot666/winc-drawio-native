@@ -1,5 +1,57 @@
 {
- "$schema":"https://winc.si/schema/plugin.schema.json", "manifestVersion":1, "type":"code", "id":"dot.drawio-native", "name":"Dot Draw.io Native", "version":"0.1.0", "winc":">=0.4.0,<0.5.0", "license":"MIT", "description":"Native interactive local diagram editor (no WebView)", "categories":["viewers","tools"], "platforms":["windows","linux"], "permissions":["process","file"],
- "main":{"command":{"windows":"\"${plugin:dir}/bin/drawio-native.exe\"","linux":"\"${plugin:dir}/bin/drawio-native\""}},
- "contributes":{"pages":[{"id":"diagram","title":"Draw.io","opens":["*.drawio","*.dio","*.drawio.xml"]}]}
+  "$schema": "https://winc.si/schema/plugin.schema.json",
+  "manifestVersion": 1,
+  "type": "code",
+  "id": "dot.drawio-native",
+  "name": "Dot Draw.io Native",
+  "version": "0.1.0",
+  "winc": ">=0.4.0,<0.5.0",
+  "license": "MIT",
+  "description": "Native interactive local diagram editor (no WebView)",
+  "categories": [
+    "viewers",
+    "tools"
+  ],
+  "platforms": [
+    "windows",
+    "linux"
+  ],
+  "permissions": [
+    {
+      "kind": "process",
+      "command": "${plugin:dir}/bin/drawio-native.exe"
+    },
+    {
+      "kind": "process",
+      "command": "${plugin:dir}/bin/drawio-native"
+    },
+    "file"
+  ],
+  "main": {
+    "command": {
+      "windows": "\"${plugin:dir}/bin/drawio-native.exe\"",
+      "linux": "\"${plugin:dir}/bin/drawio-native\""
+    },
+    "files": [
+      "licenses/go.txt",
+      "licenses/x-image.txt",
+      "licenses/x-text.txt",
+      "licenses/go-fonts.txt"
+    ]
+  },
+  "contributes": {
+    "pages": [
+      {
+        "id": "diagram",
+        "title": "Draw.io",
+        "opens": [
+          "*.drawio",
+          "*.dio",
+          "*.drawio.xml",
+          "*.drawio.svg",
+          "*.drawio.png"
+        ]
+      }
+    ]
+  }
 }

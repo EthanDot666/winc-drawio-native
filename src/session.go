@@ -1,0 +1,677 @@
+package main
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"fmt"
+	"math"
+	"strings"
+)
+
+const paletteW = 104.
+const toolbarH = 80.
+
+type Event struct {
+	Type, Button, Key    string
+	Clicks               int
+	X, Y, Dx, Dy, Factor float64
+	Modifiers, Buttons   []string
+}
+type Button struct {
+	ID, Label        string
+	R                Rect
+	Active, Disabled bool
+}
+type Ask struct {
+	Kind, Value, Target string
+	Page, Rev           int
+}
+type Snapshot struct {
+	Bytes []byte
+	Page  int
+}
+type Session struct {
+	Tab                                int64
+	Path                               string
+	Remote                             any
+	Doc                                *Diagram
+	Page                               int
+	Version                            int
+	Saved                              []byte
+	Message                            string
+	Selected                           map[string]bool
+	Undo, Redo                         []Snapshot
+	HistoryBytes                       int
+	SavedHash                          [32]byte
+	CurrentHash                        [32]byte
+	ReadOnly                           bool
+	Chinese                            bool
+	Zoom, PanX, PanY, LayoutW, LayoutH float64
+	Grid                               bool
+	Tool                               string
+	DragMode                           string
+	Start, End, Last                   Pt
+	Before                             []byte
+	BeforePage                         int
+	StartRects                         map[string]Rect
+	LinkFrom                           string
+	Ask                                *Ask
+	Pending                            map[int64][]byte
+	Clipboard                          []*Node
+	InitialView                        bool
+}
+
+func newSession(tab int64, path string, remote any) *Session {
+	return &Session{Tab: tab, Path: path, Remote: remote, Zoom: 1, Grid: true, Tool: "select", Selected: map[string]bool{}, Pending: map[int64][]byte{}, Message: "Loading diagram…"}
+}
+func (s *Session) load(data []byte) error {
+	data, e := extractModel(data)
+	if e != nil {
+		return e
+	}
+	d, e := loadDiagram(data)
+	if e != nil {
+		return e
+	}
+	s.Doc = d
+	s.Page = 0
+	s.Selected = map[string]bool{}
+	s.Undo = nil
+	s.Redo = nil
+	s.HistoryBytes = 0
+	b, e := d.marshal()
+	if e != nil {
+		return e
+	}
+	s.Saved = append([]byte(nil), b...)
+	s.SavedHash = sha256.Sum256(b)
+	s.CurrentHash = s.SavedHash
+	s.ReadOnly = d.Root.get("locked") == "true" || d.Root.get("locked") == "1"
+	s.Message = ""
+	s.InitialView = false
+	return nil
+}
+func (s *Session) page() *Page { return s.Doc.Pages[max(0, min(s.Page, len(s.Doc.Pages)-1))] }
+func (s *Session) data() []byte {
+	if s.Doc == nil {
+		return nil
+	}
+	b, e := s.Doc.marshal()
+	if e != nil {
+		s.Message = e.Error()
+		return nil
+	}
+	return b
+}
+func (s *Session) Dirty() bool    { return s.CurrentHash != s.SavedHash }
+func (s *Session) screen(q Pt) Pt { return Pt{q.X*s.Zoom + s.PanX, q.Y*s.Zoom + s.PanY} }
+func (s *Session) world(q Pt) Pt  { return Pt{(q.X - s.PanX) / s.Zoom, (q.Y - s.PanY) / s.Zoom} }
+func (s *Session) screenRect(r Rect) Rect {
+	return Rect{r.X*s.Zoom + s.PanX, r.Y*s.Zoom + s.PanY, r.W * s.Zoom, r.H * s.Zoom}
+}
+func (s *Session) initView() {
+	if s.InitialView {
+		return
+	}
+	s.fit()
+	s.InitialView = true
+}
+func (s *Session) fit() {
+	cs := cells(s.page())
+	m := cellMap(s.page())
+	minx, miny, maxx, maxy := 0., 0., 600., 360.
+	first := true
+	for _, c := range cs {
+		if !c.Vertex {
+			continue
+		}
+		r := absRect(c, m)
+		if first {
+			minx, miny, maxx, maxy = r.X, r.Y, r.X+r.W, r.Y+r.H
+			first = false
+		} else {
+			minx = math.Min(minx, r.X)
+			miny = math.Min(miny, r.Y)
+			maxx = math.Max(maxx, r.X+r.W)
+			maxy = math.Max(maxy, r.Y+r.H)
+		}
+	}
+	availW := math.Max(150, s.LayoutW-paletteW-70)
+	availH := math.Max(100, s.LayoutH-toolbarH-70)
+	s.Zoom = math.Max(.1, math.Min(1.4, math.Min(availW/math.Max(100, maxx-minx), availH/math.Max(100, maxy-miny))))
+	s.PanX = paletteW + 35 - minx*s.Zoom
+	s.PanY = toolbarH + 25 - miny*s.Zoom
+}
+func (s *Session) zoomAt(f, x, y float64) {
+	if f <= 0 || math.IsNaN(f) {
+		return
+	}
+	q := s.world(Pt{x, y})
+	s.Zoom = math.Max(.1, math.Min(5, s.Zoom*f))
+	s.PanX = x - q.X*s.Zoom
+	s.PanY = y - q.Y*s.Zoom
+}
+func (s *Session) buttons(w, h float64) []Button {
+	var out []Button
+	x := 8.
+	y := 6.
+	for _, a := range [][2]string{{"undo", "Undo"}, {"redo", "Redo"}, {"delete", "Delete"}, {"label", "Label"}, {"copy", "Copy"}, {"paste", "Paste"}, {"fill", "Fill"}, {"stroke", "Stroke"}, {"fit", "Fit"}, {"zoom-", "−"}, {"zoom+", "+"}, {"grid", "Grid"}} {
+		width := 54.
+		if a[0] == "zoom-" || a[0] == "zoom+" {
+			width = 33
+		}
+		if x+width > w-5 {
+			x = 8
+			y += 25
+		}
+		if y+22 > toolbarH-23 {
+			break
+		}
+		out = append(out, Button{a[0], a[1], Rect{x, y, width, 22}, a[0] == "grid" && s.Grid, a[0] == "undo" && len(s.Undo) == 0 || a[0] == "redo" && len(s.Redo) == 0})
+		x += width + 4
+	}
+	x = 8.
+	y = toolbarH - 25
+	for _, a := range [][2]string{{"prev", "‹"}, {"page", fmt.Sprintf("%d / %d", s.Page+1, len(s.Doc.Pages))}, {"next", "›"}, {"addPage", "+ Page"}, {"renamePage", "Rename"}, {"reload", "Reload"}} {
+		width := 56.
+		if a[0] == "prev" || a[0] == "next" {
+			width = 28
+		}
+		if x+width > w-4 {
+			break
+		}
+		out = append(out, Button{a[0], a[1], Rect{x, y, width, 21}, false, false})
+		x += width + 4
+	}
+	if w > x+145 {
+		out = append(out, Button{"saveHint", "Ctrl+S : Save", Rect{x, y, 130, 21}, false, true})
+	}
+	for i, a := range [][2]string{{"select", "Select"}, {"hand", "Pan"}, {"rect", "Rectangle"}, {"round", "Rounded"}, {"ellipse", "Ellipse"}, {"diamond", "Diamond"}, {"note", "Note"}, {"text", "Text"}, {"connect", "Connect"}} {
+		r := Rect{6, toolbarH + 8 + float64(i)*29, paletteW - 12, 24}
+		if r.Y+r.H < h-22 {
+			out = append(out, Button{a[0], a[1], r, s.Tool == a[0], false})
+		}
+	}
+	if s.Chinese {
+		for i := range out {
+			if v := chineseButtons[out[i].ID]; v != "" {
+				out[i].Label = v
+			}
+		}
+	}
+	return out
+}
+func (s *Session) push(before []byte, page int) {
+	if len(before) == 0 {
+		return
+	}
+	after := s.data()
+	if after == nil || bytes.Equal(before, after) {
+		return
+	}
+	s.Undo = append(s.Undo, Snapshot{before, page})
+	s.HistoryBytes += len(before)
+	for _, r := range s.Redo {
+		s.HistoryBytes -= len(r.Bytes)
+	}
+	s.Redo = nil
+	for len(s.Undo) > 50 || s.HistoryBytes > maxHistory {
+		if len(s.Undo) == 0 {
+			break
+		}
+		s.HistoryBytes -= len(s.Undo[0].Bytes)
+		s.Undo = s.Undo[1:]
+	}
+	s.CurrentHash = sha256.Sum256(after)
+	s.Version++
+	s.Message = ""
+}
+func (s *Session) change(f func()) {
+	if s.ReadOnly {
+		s.Message = "Diagram is locked"
+		return
+	}
+	b := s.data()
+	page := s.Page
+	f()
+	s.push(b, page)
+}
+func (s *Session) history(redo bool) {
+	src, dst := &s.Undo, &s.Redo
+	if redo {
+		src, dst = dst, src
+	}
+	if len(*src) == 0 {
+		return
+	}
+	last := (*src)[len(*src)-1]
+	current := s.data()
+	d, e := loadDiagram(last.Bytes)
+	if e != nil {
+		s.Message = e.Error()
+		return
+	}
+	*src = (*src)[:len(*src)-1]
+	*dst = append(*dst, Snapshot{current, s.Page})
+	s.HistoryBytes += len(current) - len(last.Bytes)
+	s.Doc = d
+	s.Page = min(last.Page, len(d.Pages)-1)
+	s.Selected = map[string]bool{}
+	s.CurrentHash = sha256.Sum256(last.Bytes)
+	s.Version++
+	s.Message = ""
+}
+func mods(e Event, k string) bool {
+	for _, v := range e.Modifiers {
+		if v == k {
+			return true
+		}
+	}
+	return false
+}
+func (s *Session) hit(x, y float64) string {
+	q := s.world(Pt{x, y})
+	cs := cells(s.page())
+	m := cellMap(s.page())
+	for i := len(cs) - 1; i >= 0; i-- {
+		c := cs[i]
+		if c.Vertex && absRect(c, m).contains(q.X, q.Y) {
+			return c.ID
+		}
+	}
+	for i := len(cs) - 1; i >= 0; i-- {
+		c := cs[i]
+		if !c.Edge {
+			continue
+		}
+		a := edgePath(c, m)
+		for j := 1; j < len(a); j++ {
+			if distance(q, a[j-1], a[j]) < 6/s.Zoom {
+				return c.ID
+			}
+		}
+	}
+	return ""
+}
+func distance(q, a, b Pt) float64 {
+	dx, dy := b.X-a.X, b.Y-a.Y
+	t := 0.
+	if dx != 0 || dy != 0 {
+		t = math.Max(0, math.Min(1, ((q.X-a.X)*dx+(q.Y-a.Y)*dy)/(dx*dx+dy*dy)))
+	}
+	return math.Hypot(q.X-a.X-t*dx, q.Y-a.Y-t*dy)
+}
+func (s *Session) only() string {
+	if len(s.Selected) != 1 {
+		return ""
+	}
+	for id := range s.Selected {
+		return id
+	}
+	return ""
+}
+func (s *Session) dragRect() Rect {
+	return Rect{math.Min(s.Start.X, s.End.X), math.Min(s.Start.Y, s.End.Y), math.Abs(s.Start.X - s.End.X), math.Abs(s.Start.Y - s.End.Y)}
+}
+func (s *Session) textAsk() {
+	if c := cellMap(s.page())[s.only()]; c != nil {
+		s.Ask = &Ask{Kind: "label", Value: plain(c.Value), Target: c.ID, Page: s.Page, Rev: s.Version}
+	}
+}
+func (s *Session) button(id string) {
+	switch id {
+	case "select", "hand", "rect", "round", "ellipse", "diamond", "note", "text", "connect":
+		s.Tool = id
+		s.LinkFrom = ""
+		s.Message = ""
+		if id == "connect" {
+			s.Message = "Select source shape, then target shape"
+		}
+		return
+	case "undo":
+		if !s.ReadOnly {
+			s.history(false)
+		}
+	case "redo":
+		if !s.ReadOnly {
+			s.history(true)
+		}
+	case "delete":
+		if len(s.Selected) > 0 {
+			s.change(func() { s.page().remove(s.Selected); s.Selected = map[string]bool{} })
+		}
+	case "label":
+		s.textAsk()
+	case "copy":
+		s.copyCells()
+	case "paste":
+		s.pasteCells()
+	case "fill", "stroke":
+		if len(s.Selected) > 0 {
+			key := id + "Color"
+			s.change(func() {
+				for _, c := range cells(s.page()) {
+					if !s.Selected[c.ID] {
+						continue
+					}
+					palette := []string{"#dae8fc", "#d5e8d4", "#fff2cc", "#f8cecc", "#e1d5e7", "#ffffff", "none"}
+					if id == "stroke" {
+						palette = []string{"#6c8ebf", "#82b366", "#d6b656", "#b85450", "#9673a6", "#000000", "none"}
+					}
+					old := styleMap(c.Style)[key]
+					i := -1
+					for k, v := range palette {
+						if old == v {
+							i = k
+						}
+					}
+					updateStyle(c, key, palette[(i+1)%len(palette)])
+				}
+			})
+		}
+	case "fit":
+		s.fit()
+	case "zoom-":
+		s.zoomAt(1/1.25, s.LayoutW/2, s.LayoutH/2)
+	case "zoom+":
+		s.zoomAt(1.25, s.LayoutW/2, s.LayoutH/2)
+	case "grid":
+		s.Grid = !s.Grid
+	case "prev", "next":
+		if id == "prev" {
+			s.Page = max(0, s.Page-1)
+		} else {
+			s.Page = min(len(s.Doc.Pages)-1, s.Page+1)
+		}
+		s.Selected = map[string]bool{}
+		s.LinkFrom = ""
+		s.fit()
+	case "addPage":
+		if len(s.Doc.Pages) < 200 {
+			s.change(func() { s.Doc.addPage(); s.Page = len(s.Doc.Pages) - 1; s.Selected = map[string]bool{}; s.fit() })
+		}
+	case "renamePage":
+		if s.page().Outer != nil {
+			s.Ask = &Ask{Kind: "page", Value: s.page().label(s.Page), Page: s.Page, Rev: s.Version}
+		}
+	case "reload":
+		if s.Dirty() {
+			s.Message = "Save or undo changes before reloading."
+		} else {
+			s.Ask = &Ask{Kind: "reload", Rev: s.Version, Page: s.Page}
+		}
+	}
+}
+func (s *Session) copyCells() {
+	s.Clipboard = nil
+	for _, c := range cells(s.page()) {
+		if s.Selected[c.ID] && c.Vertex && !c.Relative && c.Parent == "1" {
+			s.Clipboard = append(s.Clipboard, cloneNode(c.Outer))
+		}
+	}
+	s.Message = fmt.Sprintf("Copied %d top-level shapes internally", len(s.Clipboard))
+}
+func (s *Session) pasteCells() {
+	if len(s.Clipboard) == 0 {
+		return
+	}
+	s.change(func() {
+		s.Selected = map[string]bool{}
+		for _, n := range s.Clipboard {
+			c := cloneNode(n)
+			id := s.page().id()
+			c.set("id", id)
+			inner := c
+			if c.Name.Local != "mxCell" {
+				inner = c.child("mxCell")
+			}
+			if inner == nil {
+				continue
+			}
+			if inner != c && inner.get("id") != "" {
+				inner.set("id", id)
+			}
+			g := inner.child("mxGeometry")
+			if g != nil {
+				g.set("x", fmtNum(num(g.get("x"), 0)+20))
+				g.set("y", fmtNum(num(g.get("y"), 0)+20))
+			}
+			r := s.page().Model.child("root")
+			r.Kids = append(r.Kids, c)
+			s.Selected[id] = true
+		}
+	})
+}
+func (s *Session) input(events []Event) {
+	for _, e := range events {
+		if s.Doc == nil {
+			continue
+		}
+		q := Pt{e.X, e.Y}
+		world := s.world(q)
+		switch e.Type {
+		case "pinch":
+			s.zoomAt(e.Factor, e.X, e.Y)
+		case "wheel":
+			s.PanX -= e.Dx
+			s.PanY -= e.Dy
+		case "cancel":
+			if len(s.Before) > 0 {
+				if d, err := loadDiagram(s.Before); err == nil {
+					s.Doc = d
+					s.Page = s.BeforePage
+				}
+			}
+			s.Before = nil
+			s.DragMode = ""
+		case "down":
+			if e.Button == "left" {
+				found := false
+				for _, b := range s.buttons(s.LayoutW, s.LayoutH) {
+					if b.R.contains(e.X, e.Y) {
+						if !b.Disabled {
+							s.button(b.ID)
+						}
+						found = true
+						break
+					}
+				}
+				if found {
+					continue
+				}
+			}
+			if e.X < paletteW || e.Y < toolbarH || e.Y >= s.LayoutH-22 {
+				continue
+			}
+			if e.Button == "middle" || s.Tool == "hand" || e.Button == "right" {
+				s.DragMode = "pan"
+				s.Last = q
+				continue
+			}
+			if e.Button != "left" {
+				continue
+			}
+			s.Start = world
+			s.End = world
+			s.Before = nil
+			s.DragMode = ""
+			if s.ReadOnly {
+				s.Message = "Diagram is locked"
+				continue
+			}
+			if s.Tool == "connect" {
+				id := s.hit(e.X, e.Y)
+				if c := cellMap(s.page())[id]; c != nil && c.Vertex {
+					if s.LinkFrom == "" {
+						s.LinkFrom = id
+						s.Selected = map[string]bool{id: true}
+						s.Message = "Choose the target shape"
+					} else {
+						from := s.LinkFrom
+						s.change(func() {
+							id := s.page().addEdge(from, id)
+							if id != "" {
+								s.Selected = map[string]bool{id: true}
+							}
+						})
+						s.LinkFrom = ""
+						s.Tool = "select"
+					}
+				}
+				continue
+			}
+			if s.Tool != "select" {
+				s.DragMode = "draw"
+				continue
+			}
+			m := cellMap(s.page())
+			if id := s.only(); id != "" {
+				if c := m[id]; c != nil && c.Vertex && !c.Relative {
+					r := s.screenRect(absRect(c, m))
+					if math.Abs(e.X-r.X-r.W) < 8 && math.Abs(e.Y-r.Y-r.H) < 8 {
+						s.DragMode = "resize"
+						s.Before = s.data()
+						s.BeforePage = s.Page
+						s.StartRects = map[string]Rect{id: c.Rect}
+						continue
+					}
+				}
+			}
+			id := s.hit(e.X, e.Y)
+			if id == "" {
+				if !mods(e, "shift") {
+					s.Selected = map[string]bool{}
+				}
+				s.DragMode = "marquee"
+				continue
+			}
+			if mods(e, "shift") {
+				if s.Selected[id] {
+					delete(s.Selected, id)
+					continue
+				}
+				s.Selected[id] = true
+			} else if !s.Selected[id] {
+				s.Selected = map[string]bool{id: true}
+			}
+			if e.Clicks >= 2 {
+				s.textAsk()
+				continue
+			}
+			if c := m[id]; c != nil && c.Vertex && !c.Relative {
+				s.DragMode = "move"
+				s.Before = s.data()
+				s.BeforePage = s.Page
+				s.StartRects = map[string]Rect{}
+				for sid := range s.Selected {
+					if c := m[sid]; c != nil && c.Vertex && !c.Relative && !s.Selected[c.Parent] {
+						s.StartRects[sid] = c.Rect
+					}
+				}
+			}
+		case "move":
+			s.End = world
+			if s.DragMode == "pan" {
+				s.PanX += q.X - s.Last.X
+				s.PanY += q.Y - s.Last.Y
+				s.Last = q
+			}
+			if s.DragMode == "move" || s.DragMode == "resize" {
+				s.applyDrag(world)
+			}
+		case "up":
+			if s.DragMode == "move" || s.DragMode == "resize" {
+				s.applyDrag(world)
+				s.push(s.Before, s.BeforePage)
+			} else if s.DragMode == "draw" {
+				s.End = world
+				r := s.dragRect()
+				if r.W < 8 || r.H < 8 {
+					r = Rect{s.Start.X, s.Start.Y, 120, 60}
+				}
+				shape := s.Tool
+				s.change(func() { id := s.page().addVertex(shape, "", r); s.Selected = map[string]bool{id: true} })
+				s.Tool = "select"
+			} else if s.DragMode == "marquee" {
+				r := s.dragRect()
+				m := cellMap(s.page())
+				for _, c := range m {
+					if c.Vertex {
+						a := absRect(c, m)
+						if r.contains(a.X, a.Y) && r.contains(a.X+a.W, a.Y+a.H) {
+							s.Selected[c.ID] = true
+						}
+					}
+				}
+			}
+			s.DragMode = ""
+			s.Before = nil
+		case "key":
+			switch strings.ToLower(e.Key) {
+			case "delete", "backspace":
+				s.button("delete")
+			case "enter", "f2":
+				s.textAsk()
+			case "v":
+				s.button("select")
+			case "h":
+				s.button("hand")
+			case "r":
+				s.button("rect")
+			case "o":
+				s.button("ellipse")
+			case "d":
+				s.button("diamond")
+			case "t":
+				s.button("text")
+			case "a":
+				s.button("connect")
+			case "+", "=":
+				s.button("zoom+")
+			case "-":
+				s.button("zoom-")
+			case "arrowleft", "arrowright", "arrowup", "arrowdown":
+				dx, dy := 0., 0.
+				switch strings.ToLower(e.Key) {
+				case "arrowleft":
+					dx = -1
+				case "arrowright":
+					dx = 1
+				case "arrowup":
+					dy = -1
+				case "arrowdown":
+					dy = 1
+				}
+				if mods(e, "shift") {
+					dx *= 10
+					dy *= 10
+				}
+				if len(s.Selected) > 0 {
+					s.change(func() {
+						for _, c := range cells(s.page()) {
+							if s.Selected[c.ID] && !s.Selected[c.Parent] {
+								c.move(dx, dy)
+							}
+						}
+					})
+				}
+			}
+		}
+	}
+}
+func (s *Session) applyDrag(q Pt) {
+	dx, dy := q.X-s.Start.X, q.Y-s.Start.Y
+	m := cellMap(s.page())
+	for id, r := range s.StartRects {
+		if c := m[id]; c != nil && c.G != nil {
+			c.Rect = r
+			if s.DragMode == "resize" {
+				c.resize(r.W+dx, r.H+dy)
+			} else {
+				c.move(dx, dy)
+			}
+		}
+	}
+}
+
+var chineseButtons = map[string]string{"undo": "撤销", "redo": "重做", "delete": "删除", "label": "文字", "copy": "复制", "paste": "粘贴", "fill": "填充色", "stroke": "线条色", "fit": "适应", "grid": "网格", "addPage": "+ 页面", "renamePage": "重命名", "reload": "重载", "saveHint": "Ctrl+S 保存", "select": "选择", "hand": "平移", "rect": "矩形", "round": "圆角矩形", "ellipse": "椭圆", "diamond": "菱形", "note": "便笺", "text": "文本", "connect": "连接线"}
