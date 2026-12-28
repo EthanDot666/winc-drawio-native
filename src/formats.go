@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"compress/zlib"
+	"encoding/base64"
 	"encoding/binary"
 	"encoding/xml"
 	"errors"
@@ -76,9 +77,23 @@ func extractModel(data []byte) ([]byte, error) {
 		if v == "" {
 			return nil, errors.New("SVG does not contain editable Draw.io XML")
 		}
-		return uriModel(v)
+		return embeddedSVGModel(v)
 	}
 	return data, nil
+}
+func embeddedSVGModel(v string) ([]byte, error) {
+	v = strings.TrimSpace(v)
+	if !strings.HasPrefix(v, "<") && !strings.HasPrefix(v, "%") {
+		raw, err := base64.StdEncoding.DecodeString(v)
+		if err != nil {
+			raw, err = base64.RawStdEncoding.DecodeString(v)
+		}
+		if err != nil {
+			return nil, errors.New("invalid base64 SVG model")
+		}
+		v = string(raw)
+	}
+	return uriModel(v)
 }
 func uriModel(v string) ([]byte, error) {
 	v = strings.TrimSpace(v)
@@ -147,6 +162,12 @@ func bounds(p *Page) Rect {
 	return Rect{minX - 24, minY - 24, math.Max(100, maxX-minX+48), math.Max(100, maxY-minY+48)}
 }
 func canExport(p *Page) error {
+	for _, n := range p.Model.child("root").Kids {
+		if n.Kind == 0 && n.Name.Local == "mxCell" && n.get("parent") == "0" &&
+			(n.get("visible") == "0" || n.get("visible") == "false") {
+			return errors.New("hidden layers are not supported in image export; save as .drawio")
+		}
+	}
 	allowed := map[string]bool{}
 	for _, k := range strings.Fields("rounded whiteSpace html fillColor strokeColor fontColor fontSize shape text ellipse rhombus triangle hexagon note strokeWidth dashed endArrow edgeStyle") {
 		allowed[k] = true
