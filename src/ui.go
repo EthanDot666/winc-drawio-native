@@ -293,18 +293,16 @@ func drawChrome(p Painter, s *Session, w, h float64) {
 	r := s.canvasRect()
 	p.rect(Rect{0, 0, w, toolbarH}, uiBG)
 	p.rect(Rect{0, 0, w, 31}, white)
-	// Small orange graph mark, not external artwork / web UI.
-	p.rect(Rect{8, 5, 23, 23}, color.NRGBA{238, 139, 24, 255})
-	p.line(Pt{19, 10}, Pt{19, 17}, 1.6, white)
-	p.line(Pt{13, 17}, Pt{25, 17}, 1.6, white)
-	for _, q := range []Pt{{19, 10}, {13, 20}, {25, 20}} {
-		p.rect(Rect{q.X - 2.5, q.Y - 2.5, 5, 5}, white)
-	}
-	p.text(39, 21, 15, "Draw.io Diagrams Native", uiDark)
+	// Original distinctive monogram, deliberately unrelated to any vendor mark.
+	p.poly(shapePts(Rect{8, 5, 23, 23}, "round"), color.NRGBA{34, 91, 111, 255})
+	p.line(Pt{14, 22}, Pt{14, 11}, 2, white)
+	p.line(Pt{14, 11}, Pt{25, 22}, 2, white)
+	p.line(Pt{25, 22}, Pt{25, 11}, 2, white)
+	p.text(39, 21, 15, "Native Diagrams", uiDark)
 	if s.Dirty() {
-		p.text(214, 20, 12, s.tr("Unsaved • Ctrl+S", "未保存 · Ctrl+S"), color.NRGBA{173, 64, 52, 255})
+		p.text(171, 20, 12, s.tr("Unsaved • Ctrl+S", "未保存 · Ctrl+S"), color.NRGBA{173, 64, 52, 255})
 	} else {
-		p.text(214, 20, 12, s.tr("Ctrl+S  Save", "Ctrl+S 保存"), muted)
+		p.text(171, 20, 12, s.tr("Ctrl+S  Save", "Ctrl+S 保存"), muted)
 	}
 	p.line(Pt{0, 32}, Pt{w, 32}, 1, uiLine)
 	p.line(Pt{0, toolbarH}, Pt{w, toolbarH}, 1, uiLine)

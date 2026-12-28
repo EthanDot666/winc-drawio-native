@@ -11,3 +11,10 @@
 - Active protocol frame at 1000x700: ~50 MiB VmRSS for helper only (Linux, not Windows/Winc combined).
 - Winc 0.4.0 Linux CLI check and pack; native Linux and Windows x64 builds.
 - Actual Windows GUI, upstream draw.io reopen, and pixel-identical complex diagrams remain unverified.
+
+## 0.2.2
+- Native Diagrams branding, original monogram, page display name and README screenshots.
+- 11 Go tests, vet, real Linux native canvas protocol tests and three reproducible synthetic previews passed.
+- Winc 0.4.0 CLI check/pack and Windows/Linux native builds.
+- Xorg dummy display could not establish local listening sockets in cloud environment; full Winc window and original-editor reopen remain unverified. The README explicitly identifies the images as native plugin protocol frames, not full desktop screenshots.
+- Existing internal plugin ID and executable command names are kept for upgrade continuity; MITNC-1.0 unchanged.

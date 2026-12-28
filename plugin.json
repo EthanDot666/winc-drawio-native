@@ -3,11 +3,11 @@
   "manifestVersion": 1,
   "type": "code",
   "id": "dot.drawio-native",
-  "name": "Draw.io Diagrams Native",
-  "version": "0.2.1",
+  "name": "Native Diagrams",
+  "version": "0.2.2",
   "winc": ">=0.4.0,<0.5.0",
   "license": "LicenseRef-MITNC-1.0",
-  "description": "Native Draw.io-compatible diagram editor for Winc (no WebView)",
+  "description": "Independent native diagram editor for Winc, supports basic .drawio files (no WebView)",
   "categories": [
     "viewers",
     "tools"
@@ -43,7 +43,7 @@
     "pages": [
       {
         "id": "diagram",
-        "title": "Draw.io",
+        "title": "Native Diagrams",
         "opens": [
           "*.drawio",
           "*.dio",

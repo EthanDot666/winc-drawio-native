@@ -1,9 +1,9 @@
-# Draw.io Diagrams Native 0.2.1（经典界面预览版，许可证变更）
+# Native Diagrams 0.2.2（经典界面预览版）
 适配 Winc 0.4.0 正式版（Windows x64 / Linux x64）。插件直接在 Winc 标签页内绘制 RGBA Canvas 并接收 Winc 交互事件；无 Electron、WebView2、网页、Node、Python 运行时或外部图形窗口。使用 Go 编译为独立原生机器码，采用 Winc 的受控文件快照和原子暂存保存协议。
 
 ## 安装与操作
-1. Winc 设置 → 插件 → 添加插件 → ZIP，选择 winc-drawio-native-0.2.1.zip。启用插件，并批准启动其自带程序及工作区文件读写（不需要任意进程许可）。
-2. 在打开的项目中新建**实际空文件** `demo.drawio`，双击。若打开的是 XML，右键文件 → 打开方式 → Draw.io；可设为此扩展名默认打开方式。
+1. Winc 设置 → 插件 → 添加插件 → ZIP，选择 winc-native-diagrams-0.2.2.zip。启用插件，并批准启动其自带程序及工作区文件读写（不需要任意进程许可）。
+2. 在打开的项目中新建**实际空文件** `demo.drawio`，双击。若打开的是 XML，右键文件 → 打开方式 → Native Diagrams；可设为此扩展名默认打开方式。
 3. 左侧通用图形库包含矩形、圆角、椭圆、菱形、便笺、文字、三角与六边形。既可直接从图形库拖放到画布，也可点选后在画布拖绘。选择工具点选图形；Shift 多选、空白处框选、拖动选中的图形；拖右下角控制点改变尺寸。
 4. 双击图形（或选中后在右侧文本 → 编辑文字），使用 Winc 原生输入框编辑文本。连接线工具依次点击源图形和目标图形。
 5. 顶部工具栏提供撤销、重做、删除、内部复制/粘贴、适应视图、缩放、网格、选择和平移。最左、最右按钮可折叠左右栏。右侧样式面板提供填充、线条色板、线宽及虚线；文本面板支持纯文本、字号、文字颜色；排列面板可精确输入单个普通图形的 X/Y、宽/高。标签中的中键或右键拖动平移，滚轮平移，缩放工具栏缩放；也支持方向键微移（Shift 大步）、V/H/R/O/D/T/A 工具键。Winc 本身快捷键优先，删除等按键不送入 Canvas 时使用按钮。
@@ -30,7 +30,10 @@
 源目录 src；Go 1.23+（本次 1.27.5）。`go test ./...`；`CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o ../bin/drawio-native.exe .`（Linux 同理）。回到插件目录运行 `winc plugin check .` 与 `winc plugin pack .`。第三方许可证在 licenses/。独立 Git 历史另附 bundle。
 
 ## 作者
-Ethan Dot。项目与 draw.io 及 Winc 官方团队无关联。
+Ethan Dot。项目独立实现，与 draw.io Ltd 及 Winc 官方团队无关联或背书。draw.io 是 draw.io Ltd 的注册商标。
 
 ## 许可证
 从 v0.2.1 起，本项目使用 [MITNC-1.0（MIT + NO CLAUDE）](LICENSE)，属于源码可用许可，并非 OSI 认可的开源许可。v0.2.0 及更早发布版本维持其原 MIT 许可证；第三方 Go、x/image、x/text 和字体许可证保持不变。
+
+## 截图
+[查看 README 中的三个实测原生画布截图](README.md#screenshots)。这些来自原生插件 Canvas 协议测试，未包含整个 Winc 窗口。

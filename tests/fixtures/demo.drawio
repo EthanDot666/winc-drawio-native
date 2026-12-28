@@ -1,0 +1,19 @@
+<mxfile host="synthetic-demo" compressed="false" pages="2">
+  <diagram id="overview" name="Overview">
+    <mxGraphModel grid="1" gridSize="10" page="1" pageWidth="827" pageHeight="1169"><root>
+      <mxCell id="0"/><mxCell id="1" parent="0"/>
+      <mxCell id="title" value="Diagram editing workflow" style="text;html=0;strokeColor=none;fillColor=none;fontSize=21;fontColor=#225b6f;" vertex="1" parent="1"><mxGeometry x="30" y="10" width="580" height="45" as="geometry"/></mxCell>
+      <mxCell id="source" value="Open .drawio" style="rounded=1;whiteSpace=wrap;html=0;strokeColor=#6c8ebf;fillColor=#dae8fc;fontSize=15;" vertex="1" parent="1"><mxGeometry x="40" y="90" width="150" height="65" as="geometry"/></mxCell>
+      <mxCell id="valid" value="Valid XML?" style="rhombus;whiteSpace=wrap;html=0;strokeColor=#d6b656;fillColor=#fff2cc;fontSize=14;" vertex="1" parent="1"><mxGeometry x="260" y="72" width="130" height="100" as="geometry"/></mxCell>
+      <mxCell id="edit" value="Edit diagram" style="rounded=1;whiteSpace=wrap;html=0;strokeColor=#82b366;fillColor=#d5e8d4;fontSize=15;" vertex="1" parent="1"><mxGeometry x="460" y="90" width="150" height="65" as="geometry"/></mxCell>
+      <mxCell id="reject" value="Show validation error" style="rounded=1;whiteSpace=wrap;html=0;strokeColor=#b85450;fillColor=#f8cecc;fontSize=13;" vertex="1" parent="1"><mxGeometry x="240" y="245" width="170" height="65" as="geometry"/></mxCell>
+      <mxCell id="save" value="Save via Winc" style="rounded=1;whiteSpace=wrap;html=0;strokeColor=#9673a6;fillColor=#e1d5e7;fontSize=15;" vertex="1" parent="1"><mxGeometry x="460" y="245" width="150" height="65" as="geometry"/></mxCell>
+      <mxCell id="note" value="Local files only" style="shape=note;whiteSpace=wrap;html=0;strokeColor=#a3a3a3;fillColor=#f5f5f5;fontSize=13;" vertex="1" parent="1"><mxGeometry x="40" y="245" width="150" height="65" as="geometry"/></mxCell>
+      <mxCell id="e1" edge="1" parent="1" source="source" target="valid" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;strokeColor=#6c8ebf;strokeWidth=2;"><mxGeometry relative="1" as="geometry"/></mxCell>
+      <mxCell id="e2" edge="1" parent="1" source="valid" target="edit" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;strokeColor=#82b366;strokeWidth=2;"><mxGeometry relative="1" as="geometry"/></mxCell>
+      <mxCell id="e3" edge="1" parent="1" source="valid" target="reject" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;strokeColor=#b85450;strokeWidth=2;"><mxGeometry relative="1" as="geometry"/></mxCell>
+      <mxCell id="e4" edge="1" parent="1" source="edit" target="save" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;strokeColor=#9673a6;strokeWidth=2;"><mxGeometry relative="1" as="geometry"/></mxCell>
+    </root></mxGraphModel>
+  </diagram>
+  <diagram id="details" name="Details"><mxGraphModel grid="1"><root><mxCell id="0"/><mxCell id="1" parent="0"/><mxCell id="a" vertex="1" parent="1" value="Second page"><mxGeometry x="50" y="50" width="180" height="60" as="geometry"/></mxCell></root></mxGraphModel></diagram>
+</mxfile>

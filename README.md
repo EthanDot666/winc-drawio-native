@@ -1,8 +1,28 @@
-# Draw.io Diagrams Native
-Experimental native Winc 0.4.0 plugin. Uses the stable canvas and staged file APIs; no browser, WebView, Electron or external desktop window. The executable is a compiled Go renderer and document model. This is not the official draw.io editor. It intentionally targets basic diagrams first; full mxGraph compatibility is a longer-term goal. Use a copy for first testing.
+# Native Diagrams
+Independent native diagram editor plugin for Winc 0.4.0, supporting basic .drawio files (including compressed XML and embedded SVG/PNG data). Uses the stable canvas and staged file APIs; no browser, WebView, Electron or external desktop window. The executable is a compiled Go renderer and document model. Native Diagrams is not made, endorsed, or sponsored by draw.io Ltd or Winc. draw.io is a registered trademark of draw.io Ltd. The project implements its own native editor and does not embed the draw.io web editor. It intentionally targets basic diagrams first; full mxGraph compatibility is a longer-term goal. Use a copy for first testing.
 
-## 0.2.0
+## Features
 Classic-inspired editor layout: top toolbar, draggable shape library, gridded canvas, Style/Text/Arrange property panel and bottom page tabs. The right panel offers direct colors, line widths, dashed lines, font size and precise geometry inputs. Panes can be collapsed. No additional runtime or browser.
+
+## Screenshots
+
+These are actual RGBA frames rendered by the compiled native plugin via Winc's canvas protocol, using a synthetic demo diagram. They show the plug-in area only, not the full Winc desktop window: this test environment cannot start a graphical display. Full-window screenshots from Windows Winc will be added after verification.
+
+**Style** — select a shape, change fill and line colors.
+
+![Style panel](docs/screenshots/style.png)
+
+**Text** — edit a label and change its font size or color.
+
+![Text panel](docs/screenshots/text.png)
+
+**Arrange** — inspect and edit position and dimensions.
+
+![Arrange panel](docs/screenshots/arrange.png)
+
+## Install
+
+Download the installable ZIP from [Releases](https://github.com/EthanDot666/winc-native-diagrams/releases), then in Winc 0.4.0 open Settings → Plugins → Add from ZIP. The old internal plugin ID is retained so updating an existing installation does not intentionally create a second plugin.
 
 See [Chinese documentation](README.zh-CN.md) and [compatibility gate](tests/COMPATIBILITY.md).
 
