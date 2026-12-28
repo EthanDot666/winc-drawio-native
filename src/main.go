@@ -240,6 +240,18 @@ func (s *Server) ask(t *Session) {
 	if a.Kind == "layer" {
 		title = t.tr("Rename layer", "重命名图层")
 	}
+	if strings.HasPrefix(a.Kind, "pageInput:") {
+		switch strings.TrimPrefix(a.Kind, "pageInput:") {
+		case "pageWidth":
+			title = t.tr("Paper width (1–1000000)", "纸张宽度（1–1000000）")
+		case "pageHeight":
+			title = t.tr("Paper height (1–1000000)", "纸张高度（1–1000000）")
+		case "gridSize":
+			title = t.tr("Grid spacing (1–1000)", "网格间距（1–1000）")
+		case "background":
+			title = t.tr("Background (#RRGGBB or none)", "背景色（#RRGGBB 或 none）")
+		}
+	}
 	s.request("winc/showInput", Fields{"title": title, "value": a.Value}, func(v json.RawMessage, e error) {
 		if s.Tabs[t.Tab] != t || t.Version != a.Rev || t.Page != a.Page {
 			return
@@ -252,6 +264,12 @@ func (s *Server) ask(t *Session) {
 		f := decode(v)
 		val, ok := f["value"].(string)
 		if !ok {
+			return
+		}
+		if strings.HasPrefix(a.Kind, "pageInput:") {
+			t.pageInput(strings.TrimPrefix(a.Kind, "pageInput:"), val, a.Value)
+			s.dirty(t)
+			s.redraw(t)
 			return
 		}
 		if a.Kind == "shapeSearch" {

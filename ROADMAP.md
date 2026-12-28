@@ -340,3 +340,34 @@ Native screenshot excludes Winc desktop chrome.
 Next round: page format and view controls (page size, background, page
 view/grid spacing) guided by actual official Classic interaction, model
 attribute preservation, and bounded renderer behavior.
+
+
+## 0.12.0 milestone: page/diagram view
+Round goal delivered to Feishu 20:58 UTC+08. Actual original Classic
+operated on synthetic Start/Valid diagram: grid spacing 20, grid off,
+page view toggled, A4 landscape selected, #E8F1FF background set. Downloaded
+the original editor's generated [page fixture](tests/fixtures/official-page-settings.drawio):
+grid=0, gridSize=20, page=1, pageScale=1, pageWidth=1169,
+pageHeight=827, background=light-dark(#E8F1FF,#121212).
+Native no-selection Diagram panel independently reads and edits page
+properties per page, six basic paper presets plus custom size, portrait/
+landscape, solid background and preserved valid light/dark pair, grid
+and spacing, fit paper/drawing. Grid display now changes the document's
+grid attribute and remains in sync after page switch, reload, undo or redo;
+zoom/pan/fit only affect view. No whole paper sized buffer: the visible
+rectangle and grid are painted directly, with adaptive visible density.
+Only first paper at origin is shown, no page tiling or print parity.
+Complex background export is blocked pending faithful support.
+
+43 Go tests and vet, ten compiled live stdio harnesses (including real
+official fixture plus independently generated second page), Winc 0.4.0
+check and pack, Windows/Linux x64 builds. Linux 1000×700 core helper
+31,620 kB; page edits 33,484 kB. At 1280×800/15 iterations 1000 shapes:
+plain 1,334,548 B/op and 5.52 ms; grouped-opacity 1,479,969 B/op and
+9.41 ms. Tests verify giant logical page 100,000,000×100,000,000 can fit
+in ordinary 1000×700 frame. These are Linux results only; screenshot from
+native protocol, not complete Windows Winc application.
+
+Next round: enrich page tabs (duplicate, move/reorder, safe removal and
+navigation), or prioritize general shape library additions based on user
+feedback. Reversible document edits must retain independent page data.

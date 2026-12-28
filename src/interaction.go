@@ -165,7 +165,7 @@ func (s *Session) snap(v float64) float64 {
 	if !s.Grid || s.Doc == nil {
 		return v
 	}
-	step := math.Max(1, math.Min(100, num(s.page().Model.get("gridSize"), 10)))
+	step := gridSpacing(s.page())
 	return math.Round(v/step) * step
 }
 func (s *Session) placePalette(shape string, center Pt, stagger bool) {

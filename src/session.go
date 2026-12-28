@@ -93,7 +93,7 @@ func (s *Session) load(data []byte) error {
 	s.Page = 0
 	s.Layer = ""
 	s.LayerScroll = 0
-	s.Grid = s.page().Model.get("grid") != "0"
+	s.syncPageGrid()
 	s.Selected = map[string]bool{}
 	s.Undo = nil
 	s.Redo = nil
@@ -169,7 +169,7 @@ func (s *Session) zoomAt(f, x, y float64) {
 		return
 	}
 	q := s.world(Pt{x, y})
-	s.Zoom = math.Max(.1, math.Min(5, s.Zoom*f))
+	s.Zoom = math.Max(.000001, math.Min(5, s.Zoom*f))
 	s.PanX = x - q.X*s.Zoom
 	s.PanY = y - q.Y*s.Zoom
 }
@@ -229,6 +229,7 @@ func (s *Session) history(redo bool) {
 	s.HistoryBytes += len(current) - len(last.Bytes)
 	s.Doc = d
 	s.Page = min(last.Page, len(d.Pages)-1)
+	s.syncPageGrid()
 	s.Layer = ""
 	s.LayerScroll = 0
 	s.HoverCell = ""
@@ -299,7 +300,7 @@ func (s *Session) textAsk() {
 }
 func (s *Session) button(id string) {
 	s.sanitizeSelection()
-	if s.layerAction(id) || s.groupAction(id) || s.arrangeAction(id) || s.transformAction(id) || s.uiAction(id) {
+	if s.pageAction(id) || s.layerAction(id) || s.groupAction(id) || s.arrangeAction(id) || s.transformAction(id) || s.uiAction(id) {
 		return
 	}
 	switch id {
@@ -368,13 +369,21 @@ func (s *Session) button(id string) {
 		r := s.canvasRect()
 		s.zoomAt(1.25, r.X+r.W/2, r.Y+r.H/2)
 	case "grid":
-		s.Grid = !s.Grid
+		s.change(func() {
+			v := "1"
+			if s.Grid {
+				v = "0"
+			}
+			s.page().Model.set("grid", v)
+			s.syncPageGrid()
+		})
 	case "prev", "next":
 		if id == "prev" {
 			s.Page = max(0, s.Page-1)
 		} else {
 			s.Page = min(len(s.Doc.Pages)-1, s.Page+1)
 		}
+		s.syncPageGrid()
 		s.Selected = map[string]bool{}
 		s.Layer = ""
 		s.LayerScroll = 0
@@ -385,6 +394,7 @@ func (s *Session) button(id string) {
 			s.change(func() {
 				s.Doc.addPage()
 				s.Page = len(s.Doc.Pages) - 1
+				s.syncPageGrid()
 				s.Layer = ""
 				s.LayerScroll = 0
 				s.Selected = map[string]bool{}
@@ -478,6 +488,7 @@ func (s *Session) input(events []Event) {
 				if d, err := loadDiagram(s.Before); err == nil {
 					s.Doc = d
 					s.Page = s.BeforePage
+					s.syncPageGrid()
 				}
 			}
 			s.Before = nil
@@ -661,6 +672,7 @@ func (s *Session) input(events []Event) {
 				} else if d, e := loadDiagram(s.Before); e == nil {
 					s.Doc = d
 					s.Page = s.BeforePage
+					s.syncPageGrid()
 				}
 				s.push(s.Before, s.BeforePage)
 				s.DragMode = ""

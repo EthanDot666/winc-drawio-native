@@ -550,40 +550,7 @@ func renderFrameInto(s *Session, w, h int, scale float64, reuse *image.NRGBA) *i
 	s.LayoutH = logicalH
 	s.initView()
 	r := s.canvasRect()
-	if s.Grid && s.Zoom >= .3 {
-		step := math.Max(1, math.Min(100, num(s.page().Model.get("gridSize"), 10))) * s.Zoom
-		if step < 4 {
-			step *= 2
-		}
-		for i, x := int(math.Floor((r.X-s.PanX)/step)), 0.; ; i++ {
-			x = s.PanX + float64(i)*step
-			if x > r.X+r.W {
-				break
-			}
-			if x < r.X {
-				continue
-			}
-			c := gridMinor
-			if i%5 == 0 {
-				c = gridMajor
-			}
-			p.rect(Rect{x, r.Y, 1, r.H}, c)
-		}
-		for i, y := int(math.Floor((r.Y-s.PanY)/step)), 0.; ; i++ {
-			y = s.PanY + float64(i)*step
-			if y > r.Y+r.H {
-				break
-			}
-			if y < r.Y {
-				continue
-			}
-			c := gridMinor
-			if i%5 == 0 {
-				c = gridMajor
-			}
-			p.rect(Rect{r.X, y, r.W, 1}, c)
-		}
-	}
+	drawPageBackdrop(p, s, r)
 	drawGraph(p, s, r.X+r.W, r.Y+r.H, r.X, r.Y)
 	if s.DragMode == "draw" || s.DragMode == "marquee" {
 		p.stroke(rectPts(s.screenRect(s.dragRect())), 1.3, uiAccent, true, true)

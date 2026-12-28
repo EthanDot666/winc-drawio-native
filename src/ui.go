@@ -99,7 +99,11 @@ func (s *Session) buttons(w, h float64) []Button {
 	// The Winc document tab already supplies the file title and Save command.
 	// We use the first row for a small context header and compact controls below.
 	b("toggleShapes", "▣", 5, 34, 31, 28, !s.HideShapes, false)
-	b("fit", fmt.Sprintf("%d%%", int(s.Zoom*100)), 40, 34, 54, 28, false, false)
+	zoomCaption := fmt.Sprintf("%d%%", int(s.Zoom*100))
+	if s.Zoom < .01 {
+		zoomCaption = fmt.Sprintf("%.3g%%", s.Zoom*100)
+	}
+	b("fit", zoomCaption, 40, 34, 54, 28, false, false)
 	b("zoom-", "−", 96, 34, 30, 28, false, false)
 	b("zoom+", "+ ", 128, 34, 30, 28, false, false)
 	x := 164.
@@ -111,7 +115,7 @@ func (s *Session) buttons(w, h float64) []Button {
 		{"undo", "↶", "↶", locked || len(s.Undo) == 0, false, 30}, {"redo", "↷", "↷", locked || len(s.Redo) == 0, false, 30},
 		{"delete", "Delete", "删除", locked || no, false, 48}, {"copy", "Copy", "复制", no, false, 43}, {"paste", "Paste", "粘贴", insertLocked || len(s.Clipboard) == 0, false, 48},
 		{"select", "Select", "选择", false, s.Tool == "select", 49}, {"hand", "Pan", "平移", false, s.Tool == "hand", 43}, {"connect", "Link", "连接", insertLocked, s.Tool == "connect", 45},
-		{"grid", "Grid", "网格", false, s.Grid, 43}, {"reload", "Reload", "重载", s.Dirty(), false, 54},
+		{"grid", "Grid", "网格", locked, s.Grid, 43}, {"reload", "Reload", "重载", s.Dirty(), false, 54},
 	} {
 		if x+a.width < w-42 {
 			b(a.id, s.tr(a.en, a.zh), x, 34, a.width, 28, a.active, a.off)
@@ -156,11 +160,15 @@ func (s *Session) buttons(w, h float64) []Button {
 	if rw > 0 {
 		left := w - rw
 		tab := s.PropertyTab
-		if tab == "" {
+		if tab == "" || no && tab != "layers" {
 			tab = "style"
 		}
 		for i, a := range [][3]string{{"style", "Style", "样式"}, {"text", "Text", "文本"}, {"arrange", "Arrange", "排列"}} {
-			b("tab:"+a[0], s.tr(a[1], a[2]), left+float64(i)*rw/3, toolbarH, rw/3, 33, tab == a[0], false)
+			label := s.tr(a[1], a[2])
+			if no && i == 0 {
+				label = s.tr("Diagram", "绘图")
+			}
+			b("tab:"+a[0], label, left+float64(i)*rw/3, toolbarH, rw/3, 33, tab == a[0], false)
 		}
 		if tab == "layers" {
 			g := s.graph()
@@ -199,8 +207,28 @@ func (s *Session) buttons(w, h float64) []Button {
 				b("layer:down:"+c.ID, "↓", left+rw-28, y, 22, 29, false, locked || i == 0)
 			}
 		} else if no {
-			b("grid", s.tr("Grid", "网格"), left+12, 132, rw-24, 29, s.Grid, false)
-			b("fit", s.tr("Fit drawing", "适应图形"), left+12, 171, rw-24, 30, false, false)
+			half := (rw - 26) / 2
+			b("grid", s.tr("Grid", "网格"), left+12, 132, half, 29, s.Grid, locked)
+			b("pageInput:gridSize", fmtNum(gridSpacing(s.page()))+" pt", left+14+half, 132, half, 29, false, locked)
+			b("pageView", s.tr("Page view", "纸张视图"), left+12, 171, rw-24, 29, pageVisible(s.page()), locked)
+			bg := s.page().Model.get("background")
+			bgCaption := s.tr("Background…", "背景色…")
+			if bg != "" && bg != "none" {
+				v := pageBackground(s.page())
+				bgCaption = s.tr("Background ", "背景色 ") + fmt.Sprintf("#%02X%02X%02X", v.R, v.G, v.B)
+			}
+			b("pageInput:background", bgCaption, left+12, 212, rw-24, 29, false, locked)
+			q := paperSize(s.page())
+			b("pageInput:pageWidth", fmtNum(q.X), left+12, 277, half, 29, false, locked)
+			b("pageInput:pageHeight", fmtNum(q.Y), left+14+half, 277, half, 29, false, locked)
+			for i, a := range []string{"A4", "A3", "Letter", "16:9", "16:10", "4:3"} {
+				bw := (rw - 28) / 3
+				b("paper:"+a, a, left+12+float64(i%3)*(bw+2), 320+float64(i/3)*31, bw, 28, false, locked)
+			}
+			b("page:portrait", s.tr("Portrait", "纵向"), left+12, 390, half, 29, q.X <= q.Y, locked)
+			b("page:landscape", s.tr("Landscape", "横向"), left+14+half, 390, half, 29, q.X > q.Y, locked)
+			b("fitPaper", s.tr("Fit paper", "适应纸张"), left+12, 450, rw-24, 29, false, false)
+			b("fit", s.tr("Fit drawing", "适应图形"), left+12, 487, rw-24, 29, false, false)
 		} else {
 			switch tab {
 			case "style":
@@ -391,6 +419,7 @@ func (s *Session) uiAction(id string) bool {
 		p, e := strconv.Atoi(strings.TrimPrefix(id, "page:"))
 		if e == nil && p >= 0 && p < len(s.Doc.Pages) {
 			s.Page = p
+			s.syncPageGrid()
 			s.Layer = ""
 			s.LayerScroll = 0
 			s.Selected = map[string]bool{}
@@ -613,10 +642,9 @@ func drawChrome(p Painter, s *Session, w, h float64) {
 		if s.PropertyTab == "layers" {
 			// Layer controls are drawn by the standard button renderer.
 		} else if len(s.Selected) == 0 {
-			line(122, s.tr("Diagram", "绘图"))
-			if h > 270 {
-				p.text(x+12, 236, 11, s.tr("Select a shape to edit", "选择图形以编辑属性"), muted)
-			}
+			line(122, s.tr("View", "视图"))
+			line(263, s.tr("Paper width × height", "纸张宽度 × 高度"))
+			line(440, s.tr("Fit view", "适应视图"))
 		} else {
 			c := s.single()
 			st := map[string]string{}

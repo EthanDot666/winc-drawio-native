@@ -58,7 +58,7 @@ func (s *Session) arrangeAction(id string) bool {
 	}
 	switch key {
 	case "snap":
-		step := math.Max(1, math.Min(100, num(s.page().Model.get("gridSize"), 10)))
+		step := gridSpacing(s.page())
 		s.change(func() {
 			for _, c := range cs {
 				c.G.set("x", fmtNum(math.Round(c.Rect.X/step)*step))

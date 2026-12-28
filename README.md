@@ -12,6 +12,8 @@ The Text panel supports whole-label B/I/U/S, horizontal and vertical alignment, 
 
 New Style controls apply to individual selected cells (line patterns also support multi-selection); source font, markup and unrelated attributes are retained. The renderer blends transparent geometry over the opaque canvas; cell-level grouped opacity uses a reusable bounded local premultiplied mask, not a second full-frame image. Text remains separately formatted, as observed in the original editor. Very large cell masks fall back to per-primitive opacity. Custom fill patterns, gradients, shadows, nested-group opacity and complex new style image export remain unsupported or approximate.
 
+When no object is selected, the Diagram panel offers grid display and spacing, paper view, solid background color, custom width/height, A4/A3/Letter/16:9/16:10/4:3 presets, portrait/landscape and Fit paper/drawing. These page properties persist independently in the source model and participate in undo/redo; panning and zooming do not modify the file. Official light/dark background pairs are rendered using their light color, and changing that light color preserves the valid dark member. Page view draws the first sheet at world origin and its visible intersection with the viewport, never a full-paper raster; off-paper shapes remain editable. Additional sheet tiling, backgrounds with images/gradients, complete print layout and faithful nonwhite-background image export remain future work.
+
 ## Screenshots
 
 These are actual RGBA frames rendered by the compiled native plugin via Winc's canvas protocol, using a synthetic demo diagram. They show the plug-in area only, not the full Winc desktop window: this test environment cannot start a graphical display. Full-window screenshots from Windows Winc will be added after verification.
@@ -23,6 +25,10 @@ These are actual RGBA frames rendered by the compiled native plugin via Winc's c
 **Text** — basic imported rich text, whole-label formatting, color and alignment, with rotated labels.
 
 ![Text panel](docs/screenshots/text-format.png)
+
+**Diagram** — grid spacing, paper dimensions, solid background, portrait/landscape, fit the paper.
+
+![Diagram view](docs/screenshots/page-view.png)
 
 **Arrange** — inspect and edit position and dimensions.
 

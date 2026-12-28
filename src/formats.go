@@ -162,6 +162,10 @@ func bounds(p *Page) Rect {
 	return Rect{minX - 24, minY - 24, math.Max(100, maxX-minX+48), math.Max(100, maxY-minY+48)}
 }
 func canExport(p *Page) error {
+	b := p.Model.get("background")
+	if (b != "" && b != "none" && b != "#ffffff" && b != "#FFFFFF") || p.Model.get("backgroundImage") != "" || p.Model.get("backgroundGradient") != "" {
+		return errors.New("page backgrounds cannot be faithfully image-exported yet; save as .drawio")
+	}
 	g := indexGraph(p)
 	if len(g.layers) != 1 {
 		return errors.New("multiple layers are not supported in image export yet; save as .drawio")
