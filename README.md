@@ -14,6 +14,8 @@ New Style controls apply to individual selected cells (line patterns also suppor
 
 When no object is selected, the Diagram panel offers grid display and spacing, paper view, solid background color, custom width/height, A4/A3/Letter/16:9/16:10/4:3 presets, portrait/landscape and Fit paper/drawing. These page properties persist independently in the source model and participate in undo/redo; panning and zooming do not modify the file. Official light/dark background pairs are rendered using their light color, and changing that light color preserves the valid dark member. Page view draws the first sheet at world origin and its visible intersection with the viewport, never a full-paper raster; off-paper shapes remain editable. Additional sheet tiling, backgrounds with images/gradients, complete print layout and faithful nonwhite-background image export remain future work.
 
+The bottom Pages button opens page management: duplicate the current page, rename, move earlier/later, navigate by page number, or remove with explicit DELETE confirmation and undo. The last page cannot be removed; detected incoming page links or ambiguous page IDs also block removal. Duplicate pages receive new unique page and cell IDs, remapping known parent/source/target/port references; unrelated metadata, label markup and explicit cross-page links remain intact (including links from the copy back to the original page). Arbitrary custom link formats/references are preserved but not automatically migrated; verify such diagrams before external sharing. Compressed originals remain unchanged. Imported official duplicate pages with nonstandard root/layer IDs support active layer, insertion, grouping and ordering.
+
 ## Screenshots
 
 These are actual RGBA frames rendered by the compiled native plugin via Winc's canvas protocol, using a synthetic demo diagram. They show the plug-in area only, not the full Winc desktop window: this test environment cannot start a graphical display. Full-window screenshots from Windows Winc will be added after verification.
@@ -25,6 +27,10 @@ These are actual RGBA frames rendered by the compiled native plugin via Winc's c
 **Text** — basic imported rich text, whole-label formatting, color and alignment, with rotated labels.
 
 ![Text panel](docs/screenshots/text-format.png)
+
+**Pages** — duplicate/reorder, rename and navigate pages within the native editor.
+
+![Pages panel](docs/screenshots/pages.png)
 
 **Diagram** — grid spacing, paper dimensions, solid background, portrait/landscape, fit the paper.
 

@@ -32,7 +32,7 @@ func group(c *Cell) bool {
 	return c != nil && c.Vertex && (styleValue(c.Style, "group") == "1" || styleValue(c.Style, "shape") == "group")
 }
 func layerCell(c *Cell) bool {
-	return c != nil && !c.Vertex && !c.Edge && c.Parent == "0" && c.ID != ""
+	return c != nil && c.Layer
 }
 func indexGraph(p *Page) *graphIndex {
 	g := &graphIndex{cells: map[string]*Cell{}, children: map[string][]*Cell{}, visible: map[string]bool{}, locked: map[string]bool{}, blocked: map[string]bool{}}
@@ -179,7 +179,9 @@ func (s *Session) addVertex(shape, label string, r Rect) string {
 		return ""
 	}
 	id := s.page().addVertex(shape, label, r)
-	cellMap(s.page())[id].Node.set("parent", layer)
+	if id != "" {
+		cellMap(s.page())[id].Node.set("parent", layer)
+	}
 	return id
 }
 func (s *Session) addEdge(a, b string) string {
@@ -220,8 +222,12 @@ func (s *Session) layerAction(id string) bool {
 		case "add":
 			s.change(func() {
 				p := s.page()
+				root := rootCellID(p)
+				if root == "" {
+					return
+				}
 				id := p.id()
-				n := elem("mxCell", map[string]string{"id": id, "parent": "0", "value": fmt.Sprintf("Layer %d", len(g.layers)+1)})
+				n := elem("mxCell", map[string]string{"id": id, "parent": root, "value": fmt.Sprintf("Layer %d", len(g.layers)+1)})
 				r := p.Model.child("root")
 				r.Kids = append(r.Kids, n)
 				s.Layer = id

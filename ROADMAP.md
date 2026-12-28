@@ -371,3 +371,39 @@ native protocol, not complete Windows Winc application.
 Next round: enrich page tabs (duplicate, move/reorder, safe removal and
 navigation), or prioritize general shape library additions based on user
 feedback. Reversible document edits must retain independent page data.
+
+## 0.13.0 milestone: page tab management
+Round goal delivered to Feishu 21:05 UTC+08. Actual official Classic UI:
+duplicate synthetic Page-1, rename Example Copy, Move before original,
+remove temporary copy and Ctrl+Z restore it. The [downloaded real
+two-page fixture](tests/fixtures/official-pages-copy.drawio) demonstrated
+that original duplicate reassigns even the structural root and layer
+cell IDs. Native layer recognition now derives from the actual graph
+root, rather than parent=0 or parent=1. Checked all such hardcoded uses;
+only initializing a new standard blank root/layer retains canonical IDs.
+Active layer, insertion, group/ungroup, reordering, connector controls
+and conservative image export use the dynamic IDs.
+
+Native Pages panel offers duplicate, rename, move-left/right, page-number
+navigation and confirmed removal with undo/redo. Duplication assigns a
+new random page ID, fresh non-colliding cell IDs, remaps parent/source/
+target and known port references. Source XML, compressed data, unknown
+attributes and explicit cross-page links stay unchanged. Unknown custom
+references are not automatically migrated; known incoming links or
+ambiguous IDs block page deletion, and sole-page deletion is disallowed.
+Simple document root metadata, locked document and bare single page
+are covered.
+
+46 Go tests and vet, eleven compiled actual native stdio harnesses
+including real original copied-page fixture, Winc stable 0.4.0 check and
+pack, Windows/Linux x64 build. Linux 1000×700 page operations helper
+33,924 kB/core 31,516 kB, 1000 shapes plain 1,334,997 B/op 5.98 ms,
+group-opacity 1,480,064 B/op 9.40 ms (1280×800/15x).
+Actual Windows GUI not independently tested; screenshot from helper
+canvas protocol, not full desktop window.
+
+Next round: stable-compatible packaging/CI and registry-ready layout
+preparation, without submitting to an external registry or switching to
+nightly. Then broaden general shape library using original-editor synthetic
+samples and safe native outline/connection behavior, keeping complex
+images/export explicitly conservative.

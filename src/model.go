@@ -348,36 +348,26 @@ func (d *Diagram) marshal() ([]byte, error) {
 	return b, nil
 }
 func (d *Diagram) addPage() {
-	if d.Bare {
-		old := d.Root
-		d.Root = elem("mxfile", map[string]string{"compressed": "false"})
-		o := elem("diagram", map[string]string{"id": "page-1", "name": "Page-1"})
-		o.Kids = []*Node{old}
-		d.Root.Kids = []*Node{o}
-		d.Pages[0].Outer = o
-		d.Bare = false
+	d.wrapBare()
+	id := d.nextPageID()
+	used := map[string]bool{}
+	for i, p := range d.Pages {
+		used[p.label(i)] = true
 	}
-	i := len(d.Pages) + 1
-	id := fmt.Sprintf("dot-page-%d", i)
-	for {
-		used := false
-		for _, p := range d.Pages {
-			if p.Outer.get("id") == id {
-				used = true
-			}
-		}
-		if !used {
-			break
-		}
-		i++
-		id = fmt.Sprintf("dot-page-%d", i)
+	n := len(d.Pages) + 1
+	name := fmt.Sprintf("Page-%d", n)
+	for used[name] {
+		n++
+		name = fmt.Sprintf("Page-%d", n)
 	}
-	o := elem("diagram", map[string]string{"id": id, "name": fmt.Sprintf("Page-%d", i)})
+	o := elem("diagram", map[string]string{"id": id, "name": name})
 	m := emptyModel()
 	o.Kids = []*Node{m}
 	d.Root.Kids = append(d.Root.Kids, o)
 	d.Pages = append(d.Pages, &Page{Outer: o, Model: m})
+	d.updatePageCount()
 }
+
 func (p *Page) label(i int) string {
 	if p.Outer != nil && p.Outer.get("name") != "" {
 		return p.Outer.get("name")
@@ -396,11 +386,12 @@ type Cell struct {
 	Outer, Node, G                           *Node
 	ID, Parent, Source, Target, Value, Style string
 	Rect                                     Rect
-	Vertex, Edge, Relative                   bool
+	Vertex, Edge, Relative, Layer            bool
 }
 
 func allCells(p *Page) []*Cell {
 	r := p.Model.child("root")
+	rootID := rootCellID(p)
 	out := []*Cell{}
 	for _, outer := range r.Kids {
 		if outer.Kind != 0 {
@@ -422,6 +413,7 @@ func allCells(p *Page) []*Cell {
 				c.Value = outer.get("label")
 			}
 		}
+		c.Layer = rootID != "" && !c.Vertex && !c.Edge && c.Parent == rootID && c.ID != ""
 		c.G = n.child("mxGeometry")
 		if c.G != nil {
 			c.Rect = Rect{num(c.G.get("x"), 0), num(c.G.get("y"), 0), num(c.G.get("width"), 0), num(c.G.get("height"), 0)}
@@ -530,14 +522,37 @@ func (p *Page) id() string {
 	return "dot-" + strconv.FormatUint(p.IDCounter, 10)
 }
 func (p *Page) layer() string {
-	for _, c := range p.Model.child("root").Kids {
-		if c.Name.Local == "mxCell" && c.get("parent") == "0" && c.get("vertex") != "1" && c.get("edge") != "1" && c.get("id") != "" {
-			return c.get("id")
+	root := rootCellID(p)
+	if root == "" {
+		return ""
+	}
+	for _, outer := range p.Model.child("root").Kids {
+		if outer.Kind != 0 {
+			continue
+		}
+		c := outer
+		if c.Name.Local != "mxCell" {
+			c = outer.child("mxCell")
+		}
+		if c == nil || c.get("parent") != root || c.get("vertex") == "1" || c.get("edge") == "1" {
+			continue
+		}
+		id := c.get("id")
+		if c != outer && outer.get("id") != "" {
+			id = outer.get("id")
+		}
+		if id != "" {
+			return id
 		}
 	}
-	return "1"
+	return ""
 }
+
 func (p *Page) addVertex(shape, label string, r Rect) string {
+	layer := p.layer()
+	if layer == "" {
+		return ""
+	}
 	id := p.id()
 	style := "whiteSpace=wrap;html=0;fillColor=#ffffff;strokeColor=#000000;"
 	switch shape {
@@ -557,7 +572,7 @@ func (p *Page) addVertex(shape, label string, r Rect) string {
 		style += "hexagon;"
 	}
 	style += shapeStyle(shape)
-	n := elem("mxCell", map[string]string{"id": id, "parent": p.layer(), "vertex": "1", "style": style, "value": label})
+	n := elem("mxCell", map[string]string{"id": id, "parent": layer, "vertex": "1", "style": style, "value": label})
 	g := elem("mxGeometry", map[string]string{"as": "geometry", "x": fmtNum(r.X), "y": fmtNum(r.Y), "width": fmtNum(r.W), "height": fmtNum(r.H)})
 	n.Kids = []*Node{g}
 	root := p.Model.child("root")
@@ -572,8 +587,12 @@ func (p *Page) addEdge(s, t string) string {
 	if m[s] == nil || m[t] == nil || !m[s].Vertex || !m[t].Vertex {
 		return ""
 	}
+	layer := p.layer()
+	if layer == "" {
+		return ""
+	}
 	id := p.id()
-	n := elem("mxCell", map[string]string{"id": id, "parent": p.layer(), "edge": "1", "source": s, "target": t, "style": "edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=block;html=0;", "value": ""})
+	n := elem("mxCell", map[string]string{"id": id, "parent": layer, "edge": "1", "source": s, "target": t, "style": "edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=block;html=0;", "value": ""})
 	n.Kids = []*Node{elem("mxGeometry", map[string]string{"as": "geometry", "relative": "1"})}
 	r := p.Model.child("root")
 	r.Kids = append(r.Kids, n)

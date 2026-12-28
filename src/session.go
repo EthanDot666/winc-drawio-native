@@ -228,8 +228,12 @@ func (s *Session) history(redo bool) {
 	*dst = append(*dst, Snapshot{current, s.Page})
 	s.HistoryBytes += len(current) - len(last.Bytes)
 	s.Doc = d
+	oldPage := s.Page
 	s.Page = min(last.Page, len(d.Pages)-1)
 	s.syncPageGrid()
+	if oldPage != s.Page {
+		s.fit()
+	}
 	s.Layer = ""
 	s.LayerScroll = 0
 	s.HoverCell = ""
@@ -300,7 +304,7 @@ func (s *Session) textAsk() {
 }
 func (s *Session) button(id string) {
 	s.sanitizeSelection()
-	if s.pageAction(id) || s.layerAction(id) || s.groupAction(id) || s.arrangeAction(id) || s.transformAction(id) || s.uiAction(id) {
+	if s.pageManagement(id) || s.pageAction(id) || s.layerAction(id) || s.groupAction(id) || s.arrangeAction(id) || s.transformAction(id) || s.uiAction(id) {
 		return
 	}
 	switch id {
@@ -402,7 +406,7 @@ func (s *Session) button(id string) {
 			})
 		}
 	case "renamePage":
-		if s.page().Outer != nil {
+		if !s.ReadOnly {
 			s.Ask = &Ask{Kind: "page", Value: s.page().label(s.Page), Page: s.Page, Rev: s.Version}
 		}
 	case "reload":

@@ -176,7 +176,7 @@ func canExport(p *Page) error {
 		}
 	}
 	for _, n := range p.Model.child("root").Kids {
-		if n.Kind == 0 && n.Name.Local == "mxCell" && n.get("parent") == "0" &&
+		if n.Kind == 0 && n.Name.Local == "mxCell" && n.get("parent") == rootCellID(p) &&
 			(n.get("visible") == "0" || n.get("visible") == "false") {
 			return errors.New("hidden layers are not supported in image export; save as .drawio")
 		}
@@ -188,7 +188,7 @@ func canExport(p *Page) error {
 	m := cellMap(p)
 	for _, c := range cells(p) {
 		if c.Vertex {
-			if _, ok := drawShape(c); !ok || c.Relative || c.Parent != "1" {
+			if _, ok := drawShape(c); !ok || c.Relative || !layerCell(g.cells[c.Parent]) {
 				return fmt.Errorf("shape %s uses unsupported geometry; save as .drawio instead", c.ID)
 			}
 		}

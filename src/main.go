@@ -225,6 +225,12 @@ func (s *Server) ask(t *Session) {
 	if a.Kind == "strokeOpacity" {
 		title = t.tr("Line opacity (0–100)", "线条不透明度（0–100）")
 	}
+	if a.Kind == "pageDelete" {
+		title = t.tr("Remove page (type DELETE; can undo)", "删除页面（输入 DELETE 确认，可撤销）")
+	}
+	if a.Kind == "pageGoto" {
+		title = t.tr("Go to page number", "跳转页码")
+	}
 	if a.Kind == "markup" {
 		title = t.tr("Edit label markup (original HTML)", "编辑原始文字标记（HTML）")
 	}
@@ -266,6 +272,32 @@ func (s *Server) ask(t *Session) {
 		if !ok {
 			return
 		}
+		if a.Kind == "pageGoto" {
+			n, e := strconv.Atoi(strings.TrimSpace(val))
+			if e == nil && n >= 1 && n <= len(t.Doc.Pages) {
+				t.selectPage(n - 1)
+			} else {
+				t.Message = t.tr("Invalid page number", "无效页码")
+			}
+			s.redraw(t)
+			return
+		}
+		if a.Kind == "pageDelete" {
+			if val == "DELETE" {
+				t.change(func() {
+					if reason := t.Doc.pageRemovalIssue(t.Page); reason != "" {
+						t.Message = reason
+						return
+					}
+					if t.Doc.removePage(t.Page) {
+						t.selectPage(t.Page)
+					}
+				})
+				s.dirty(t)
+				s.redraw(t)
+			}
+			return
+		}
 		if strings.HasPrefix(a.Kind, "pageInput:") {
 			t.pageInput(strings.TrimPrefix(a.Kind, "pageInput:"), val, a.Value)
 			s.dirty(t)
@@ -279,8 +311,13 @@ func (s *Server) ask(t *Session) {
 			return
 		}
 		t.change(func() {
-			if a.Kind == "page" && t.page().Outer != nil {
-				t.page().Outer.set("name", val)
+			if a.Kind == "page" {
+				if v := strings.TrimSpace(val); v != "" && len([]rune(v)) <= 160 {
+					if t.Doc.Bare {
+						t.Doc.wrapBare()
+					}
+					t.page().Outer.set("name", v)
+				}
 			} else if a.Kind == "layer" {
 				if c := indexGraph(t.page()).cells[a.Target]; layerCell(c) {
 					c.label(val)

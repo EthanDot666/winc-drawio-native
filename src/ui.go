@@ -160,7 +160,7 @@ func (s *Session) buttons(w, h float64) []Button {
 	if rw > 0 {
 		left := w - rw
 		tab := s.PropertyTab
-		if tab == "" || no && tab != "layers" {
+		if tab == "" || no && tab != "layers" && tab != "pages" {
 			tab = "style"
 		}
 		for i, a := range [][3]string{{"style", "Style", "样式"}, {"text", "Text", "文本"}, {"arrange", "Arrange", "排列"}} {
@@ -170,7 +170,27 @@ func (s *Session) buttons(w, h float64) []Button {
 			}
 			b("tab:"+a[0], label, left+float64(i)*rw/3, toolbarH, rw/3, 33, tab == a[0], false)
 		}
-		if tab == "layers" {
+		if tab == "pages" {
+			half := (rw - 26) / 2
+			b("pageDuplicate", s.tr("Duplicate page", "复制当前页"), left+12, 135, rw-24, 29, false, locked || len(s.Doc.Pages) >= 200)
+			b("renamePage", s.tr("Rename page…", "重命名…"), left+12, 170, rw-24, 29, false, locked)
+			b("pageEarlier", s.tr("Move left", "向前移动"), left+12, 205, half, 29, false, locked || s.Page == 0)
+			b("pageLater", s.tr("Move right", "向后移动"), left+14+half, 205, half, 29, false, locked || s.Page == len(s.Doc.Pages)-1)
+			b("pageDelete", s.tr("Remove page…", "删除页面…"), left+12, 240, rw-24, 29, false, locked || len(s.Doc.Pages) <= 1)
+			b("pageGoto", s.tr("Go to page…", "跳转页码…"), left+12, 295, rw-24, 29, false, false)
+			start := max(0, s.Page-2)
+			for i := start; i < len(s.Doc.Pages); i++ {
+				y := 337 + float64(i-start)*31
+				if y+29 > h-footerH {
+					break
+				}
+				label := fmt.Sprintf("%d. %s", i+1, s.Doc.Pages[i].label(i))
+				for len([]rune(label)) > 3 && measure(label, 12) > rw-30 {
+					label = string([]rune(label)[:len([]rune(label))-1])
+				}
+				b(fmt.Sprintf("page:%d", i), label, left+12, y, rw-24, 29, i == s.Page, false)
+			}
+		} else if tab == "layers" {
 			g := s.graph()
 			active := s.activeLayer(g)
 			b("layer:add", s.tr("+ Layer", "+ 图层"), left+8, 105, rw-16, 26, false, locked)
@@ -380,8 +400,11 @@ func (s *Session) buttons(w, h float64) []Button {
 		b(fmt.Sprintf("page:%d", i), label, x, y+2, width, 28, i == s.Page, false)
 		x += width + 3
 	}
-	if x+76 < w {
-		b("renamePage", s.tr("Rename", "重命名"), x, y+3, 70, 26, false, locked || s.page().Outer == nil)
+	if x+76 < w-80 {
+		b("renamePage", s.tr("Rename", "重命名"), x, y+3, 70, 26, false, locked)
+	}
+	if w >= 670 {
+		b("pageManage", s.tr("Pages…", "页面…"), w-75, y+3, 70, 26, s.PropertyTab == "pages", false)
 	}
 	return out
 }
@@ -639,7 +662,10 @@ func drawChrome(p Painter, s *Session, w, h float64) {
 				p.line(Pt{x + 12, y + 10}, Pt{w - 12, y + 10}, .7, uiLine)
 			}
 		}
-		if s.PropertyTab == "layers" {
+		if s.PropertyTab == "pages" {
+			line(122, s.tr("Page management", "页面管理"))
+			line(286, s.tr("Navigation", "页面导航"))
+		} else if s.PropertyTab == "layers" {
 			// Layer controls are drawn by the standard button renderer.
 		} else if len(s.Selected) == 0 {
 			line(122, s.tr("View", "视图"))
