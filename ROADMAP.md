@@ -99,3 +99,16 @@ Windows/Winc measurements remain necessary.
 Next priority: hide and lock layers correctly, preserve groups/z-order and
 enhance endpoint and segment manipulation. Continue adding real upstream
 fixtures, including complex multi-page diagrams and embedded PNG/SVG.
+
+### Next-stage upstream acceptance case (2026-12-28)
+
+[Layer acceptance gate](tests/LAYERS.md) now records a real Classic editor
+interaction and a downloaded fixture. Hiding the connector's owner or hiding
+its source endpoint's layer suppressed the connector; showing restored it.
+Locked-layer objects remained visible but were excluded from clicks and
+marquee selection. Moving a shape backward within the higher layer did not
+change cross-layer stacking; reordering layers did. The actual exported
+layer lock is `style="locked=1;"`, layer ordering follows root subtree order,
+and connector ownership, endpoint IDs, group ancestry and explicit waypoints
+were preserved. The next increment must verify native rendering/selection
+against these observations, not just parse the XML.

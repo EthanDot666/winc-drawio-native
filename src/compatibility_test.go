@@ -160,3 +160,50 @@ func TestImagePreviewChangesWithLabel(t *testing.T) {
 		}
 	}
 }
+
+// The official editor serialized this synthetic file after hiding/showing
+// each layer, locking Blocks, moving Upper to back within Signals, and
+// moving Signals below Blocks. Capture preservation before changing render
+// and hit-testing behavior. See tests/LAYERS.md for the upstream UI oracle.
+func TestOfficialLayerStructurePreservation(t *testing.T) {
+	raw := fixture(t, "official-layer-locked-reordered.drawio")
+	d, err := loadDiagram(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := d.Pages[0]
+	expected := p.Model.bytes()
+	for i := 0; i < 2; i++ {
+		b, err := d.marshal()
+		if err != nil {
+			t.Fatal(err)
+		}
+		d, err = loadDiagram(b)
+		if err != nil || !bytes.Equal(expected, d.Pages[0].Model.bytes()) {
+			t.Fatal("layer tree serialization changed", err)
+		}
+	}
+	p = d.Pages[0]
+	var order []string
+	for _, n := range p.Model.child("root").Kids {
+		if n.Kind == 0 && n.Name.Local == "mxCell" && n.get("parent") == "0" {
+			order = append(order, n.get("id"))
+			if n.get("id") == "blocks" && styleMap(n.get("style"))["locked"] != "1" {
+				t.Fatal("layer lock lost")
+			}
+		}
+	}
+	if len(order) != 2 || order[0] != "signals" || order[1] != "blocks" {
+		t.Fatal("layer order", order)
+	}
+	m := cellMap(p)
+	e := m["cross"]
+	if e == nil || e.Parent != "signals" || e.Source != "fifo" || e.Target != "control" || e.Value != "request" ||
+		m["control"].Parent != "group" || m["group"].Parent != "signals" || m["fifo"].Parent != "blocks" {
+		t.Fatal("cross-layer metadata or ancestry lost")
+	}
+	w := explicitWaypoints(e)
+	if len(w) != 2 || pointFrom(w[0]) != (Pt{350, 152.5}) || pointFrom(w[1]) != (Pt{350, 145}) {
+		t.Fatal("waypoint loss")
+	}
+}
