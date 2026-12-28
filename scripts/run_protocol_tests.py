@@ -9,7 +9,7 @@ host=subprocess.check_output(["go","env","GOHOSTOS","GOHOSTARCH"],cwd=ROOT/"src"
 assert host==[system,{"x64":"amd64","arm64":"arm64"}[machine]],(host,target)
 path=out/f"winc-native-diagrams-{m['version']}-{target}.zip"
 name="drawio-native"+(".exe" if system=="windows" else "")
-tests=["protocol.py","official_roundtrip.py","layers_protocol.py","connectors_protocol.py","shapes_protocol.py","arrange_protocol.py","transform_protocol.py","text_protocol.py","style_protocol.py","page_protocol.py","page_management_protocol.py","general_seven_protocol.py","shape_handles_protocol.py","logic_arrows_protocol.py"]
+tests=["protocol.py","official_roundtrip.py","layers_protocol.py","connectors_protocol.py","shapes_protocol.py","arrange_protocol.py","transform_protocol.py","text_protocol.py","style_protocol.py","page_protocol.py","page_management_protocol.py","general_seven_protocol.py","shape_handles_protocol.py","logic_arrows_protocol.py","containers_protocol.py"]
 with tempfile.TemporaryDirectory(prefix="native diagram tests ") as d:
     p=pathlib.Path(d)/name
     with zipfile.ZipFile(path) as z: p.write_bytes(z.read(name))

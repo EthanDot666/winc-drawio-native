@@ -214,7 +214,7 @@ func resizedTransformed(c *Cell, r Rect, side string, dx, dy float64, aspect boo
 	return next
 }
 func (s *Session) transformable(c *Cell) bool {
-	if c == nil || s.ReadOnly || !c.Vertex || c.G == nil || c.Relative || group(c) {
+	if c == nil || s.ReadOnly || !c.Vertex || c.G == nil || c.Relative || group(c) || lane(c) {
 		return false
 	}
 	g := s.graph()
@@ -292,6 +292,9 @@ func setGeometryNumber(c *Cell, k string, n float64) {
 }
 func cellPorts(c *Cell, r Rect) []port {
 	p := ports(r)
+	if styleValue(c.Style, "portConstraint") == "eastwest" {
+		p = []port{p[1], p[3]}
+	}
 	center := Pt{r.X + r.W/2, r.Y + r.H/2}
 	for i := range p {
 		a := fixedAnchor(c, r, p[i].Frac.X, p[i].Frac.Y, 0, 0)

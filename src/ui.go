@@ -16,14 +16,14 @@ var uiAccent = color.NRGBA{23, 104, 190, 255}
 var gridMinor = color.NRGBA{241, 243, 245, 255}
 var gridMajor = color.NRGBA{218, 222, 225, 255}
 
-var uiShapes = append(append(append([]string{"rect", "round", "text", "ellipse", "diamond", "note", "triangle", "hexagon", "connect"}, extraShapes...), newGeneralShapes...), logicArrowShapes...)
+var uiShapes = append(append(append(append([]string{"rect", "round", "text", "ellipse", "diamond", "note", "triangle", "hexagon", "connect"}, extraShapes...), newGeneralShapes...), logicArrowShapes...), containerShapes...)
 var shapeNames = map[string][2]string{
 	"rect": {"Rectangle", "矩形"}, "round": {"Rounded", "圆角"}, "text": {"Text", "文本"}, "ellipse": {"Ellipse", "椭圆"},
 	"diamond": {"Diamond", "菱形"}, "note": {"Note", "便笺"}, "triangle": {"Triangle", "三角形"}, "hexagon": {"Hexagon", "六边形"}, "connect": {"Connector", "连接线"},
 }
 
 func init() {
-	for _, a := range [][3]string{{"parallelogram", "Data", "数据"}, {"cylinder", "Database", "数据库"}, {"document", "Document", "文档"}, {"trapezoid", "Trapezoid", "梯形"}, {"cloud", "Cloud", "云朵"}, {"cube", "Cube", "立方体"}, {"storage", "Storage", "存储"}, {"process", "Process", "子程序"}, {"step", "Step", "步骤"}, {"tape", "Tape", "纸带"}, {"card", "Card", "卡片"}, {"callout", "Callout", "标注"}, {"wedge", "Wedge callout", "尖角标注"}, {"actor", "Actor", "参与者"}, {"dataStorage", "Data storage", "数据存储"}, {"gateOr", "OR", "或门"}, {"gateAnd", "AND", "与门"}, {"flexArrow", "Arrow", "单向粗箭头"}, {"flexArrowBoth", "Both arrows", "双向粗箭头"}} {
+	for _, a := range [][3]string{{"parallelogram", "Data", "数据"}, {"cylinder", "Database", "数据库"}, {"document", "Document", "文档"}, {"trapezoid", "Trapezoid", "梯形"}, {"cloud", "Cloud", "云朵"}, {"cube", "Cube", "立方体"}, {"storage", "Storage", "存储"}, {"process", "Process", "子程序"}, {"step", "Step", "步骤"}, {"tape", "Tape", "纸带"}, {"card", "Card", "卡片"}, {"callout", "Callout", "标注"}, {"wedge", "Wedge callout", "尖角标注"}, {"actor", "Actor", "参与者"}, {"dataStorage", "Data storage", "数据存储"}, {"gateOr", "OR", "或门"}, {"gateAnd", "AND", "与门"}, {"flexArrow", "Arrow", "单向粗箭头"}, {"flexArrowBoth", "Both arrows", "双向粗箭头"}, {"container", "Container", "容器"}, {"verticalContainer", "Vertical Container", "纵向容器"}, {"horizontalContainer", "Horizontal Container", "横向容器"}, {"list", "List", "列表"}, {"listItem", "List Item", "列表项"}} {
 		shapeNames[a[0]] = [2]string{a[1], a[2]}
 	}
 }
@@ -40,6 +40,12 @@ func (s *Session) tr(en, zh string) string {
 func (s *Session) shapeLabel(id string) string { a := shapeNames[id]; return s.tr(a[0], a[1]) }
 func shapeSize(id string) Rect {
 	switch id {
+	case "container", "verticalContainer", "horizontalContainer":
+		return Rect{0, 0, 200, 200}
+	case "list":
+		return Rect{0, 0, 140, 120}
+	case "listItem":
+		return Rect{0, 0, 140, 30}
 	case "ellipse", "diamond", "triangle", "hexagon":
 		return Rect{0, 0, 100, 80}
 	case "text":
@@ -383,7 +389,7 @@ func (s *Session) buttons(w, h float64) []Button {
 							k, en, zh string
 							v         float64
 						}{{"x", "X", "X", c.Rect.X}, {"y", "Y", "Y", c.Rect.Y}, {"width", "Width", "宽度", c.Rect.W}, {"height", "Height", "高度", c.Rect.H}} {
-							b("geometry:"+a.k, fmtNum(a.v), left+rw*.43, 126+float64(i)*38, rw*.57-12, 28, false, locked)
+							b("geometry:"+a.k, fmtNum(a.v), left+rw*.43, 126+float64(i)*38, rw*.57-12, 28, false, locked || !allowGeometry(g, c, a.k))
 						}
 					}
 				}
@@ -614,7 +620,7 @@ func (s *Session) uiAction(id string) bool {
 		return true
 	}
 	if len(parts) == 2 && parts[0] == "geometry" {
-		if c := s.single(); c != nil && c.Vertex && !c.Relative && !group(c) && c.G != nil && !s.ReadOnly {
+		if c := s.single(); c != nil && c.Vertex && !c.Relative && !group(c) && c.G != nil && !s.ReadOnly && allowGeometry(s.graph(), c, parts[1]) {
 			s.Ask = &Ask{Kind: "geometry:" + parts[1], Value: c.G.get(parts[1]), Target: c.ID, Page: s.Page, Rev: s.Version}
 		}
 		return true
@@ -624,6 +630,19 @@ func (s *Session) uiAction(id string) bool {
 func drawShapeGlyph(p Painter, r Rect, id string, col color.NRGBA) {
 	a := Rect{r.X + r.W*.22, r.Y + r.H*.18, r.W * .56, r.H * .52}
 	switch id {
+	case "container", "verticalContainer", "horizontalContainer", "list":
+		p.rect(a, white)
+		p.stroke(rectPts(a), 1, col, true, false)
+		st := styleMap(laneDefaultStyle(id))
+		if id == "list" {
+			for _, f := range []float64{.24, .5, .73} {
+				p.line(Pt{a.X, a.Y + a.H*f}, Pt{a.X + a.W, a.Y + a.H*f}, 1, col)
+			}
+		} else if z := laneDivider(a, st, .28); len(z) > 1 {
+			p.stroke(z, 1, col, false, false)
+		}
+	case "listItem":
+		p.centered(a, 10, "List item", col)
 	case "text":
 		p.centered(a, 13, "Text", col)
 	case "actor":

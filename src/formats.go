@@ -188,7 +188,7 @@ func canExport(p *Page) error {
 	m := cellMap(p)
 	for _, c := range cells(p) {
 		if c.Vertex {
-			if sh, ok := drawShape(c); !ok || isNewGeneral(sh) || c.Relative || !layerCell(g.cells[c.Parent]) {
+			if sh, ok := drawShape(c); !ok || isNewGeneral(sh) || lane(c) || c.Relative || !layerCell(g.cells[c.Parent]) {
 				return fmt.Errorf("shape %s uses unsupported geometry; save as .drawio instead", c.ID)
 			}
 		}

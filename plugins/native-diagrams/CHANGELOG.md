@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.18.0
+- General containers and stack List/Item as actual nested swimlane vertex/cell models, native header preview and parent-relative movement.
+- New child insertion in safe plain containers, canonical list template and guarded 30pt row append, existing row label editing and managed geometry protection; collapsed imports hide descendants.
+- Unknown layout retained; no unsupported auto-layout, container resizing, row reorder/deletion or folding control claimed.
+
 ## 0.17.0
 - General OR/AND native outlines and single-/double-head wide flexArrow edges, verified against actual official fixture.
 - Free and connected endpoints, native palette search, basic straight arrow fill, stroke and opacity, labels, fit bounds and real XML roundtrip. Complex wide arrow paths retain source and fall back to ordinary connectors; conservative image export refusal.

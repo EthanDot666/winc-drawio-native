@@ -491,3 +491,29 @@ Linux helper RSS 33,952 kB; normal 1000-shape reused frame at 1280×800
 1,339,333 B/op and 5.36 ms, opacity scenario 1,484,747 B/op and
 8.50 ms (15 iterations, timings not a controlled cross-release comparison).
 Full Windows GUI/DWM still unverified.
+
+## 0.18.0 milestone: General container and list models
+Actual official Classic UI creation and nested drop operations produced
+[the fifth synthetic page](tests/fixtures/official-containers-list.drawio):
+three simple swimlane containers, each with one child, and a List
+whose 4th real text row was appended via drag and whose parent grew 30pt.
+Dragging a Vertical Container by title moved its ellipse without child
+coordinate rewrites. The observed keys are swimlane/startSize=0,
+default top header (23pt), horizontal=0 left header, and explicit
+stackLayout with 30pt headers/rows and compatible resizeParent options.
+
+Native canvas draws the parent and header with child-relative geometry;
+parent move, undo/redo, nested simple shape insertion, row label editing,
+new List template and canonical List Item append are implemented. Unknown
+and unsafe layout properties refuse append rather than guess, container/
+managed row resizing and direct row removal remain disabled. Imported
+collapsed swimlanes hide descendants without discarding data; folding
+controls and broader layout/reorder/transforms remain future work.
+Nested explicit routes are parent-local and follow translation; image
+export is conservative. List row connection constraints include east/west.
+
+56 Go tests and vet; 15 archived actual native helper protocol harnesses.
+Linux 1000×700 edited fixture helper 36,516 kB RSS. Ordinary 1000-shape
+1280×800 frame reuse benchmark 1,339,718 B/op and 5.51 ms; opacity
+1,484,761 B/op and 9.87 ms (15 iterations, not controlled comparison).
+No independent full Windows Winc GUI or DWM measurement.

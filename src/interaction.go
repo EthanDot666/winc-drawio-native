@@ -80,7 +80,7 @@ func (s *Session) portOwner(m map[string]*Cell) *Cell {
 }
 func (s *Session) startControl(q Pt, m map[string]*Cell) bool {
 	if c := m[s.only()]; c != nil && s.graph().editable(c.ID) {
-		if c.Vertex && !c.Relative && !group(c) {
+		if c.Vertex && !c.Relative && !group(c) && !lane(c) && !listRow(s.graph(), c) {
 			if layerCell(s.graph().cells[c.Parent]) {
 				st := styleMap(c.Style)
 				sh, _ := shapeFromStyle(st)
@@ -201,10 +201,29 @@ func (s *Session) placePalette(shape string, center Pt, stagger bool) {
 	}
 	s.change(func() {
 		var id string
-		if flexID(shape) {
+		if shape == "listItem" {
+			id = s.appendListAt(center, stagger)
+		} else if flexID(shape) {
 			id = s.addFlex(shape, r)
 		} else {
-			id = s.addVertex(shape, "", r)
+			parent := ""
+			local := r
+			if !stagger {
+				var ok bool
+				parent, local, ok = s.dropLane(r)
+				if !ok {
+					s.Message = s.tr("Unsupported or locked container drop", "不支持的容器或容器已锁定")
+					return
+				}
+			}
+			if containerID(shape) {
+				id = s.addContainer(shape, local, parent)
+			} else {
+				id = s.addVertex(shape, "", local)
+				if parent != "" && id != "" {
+					s.graph().cells[id].Node.set("parent", parent)
+				}
+			}
 		}
 		if id != "" {
 			s.Selected = map[string]bool{id: true}

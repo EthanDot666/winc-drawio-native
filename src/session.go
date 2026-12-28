@@ -626,14 +626,14 @@ func (s *Session) input(events []Event) {
 				s.textAsk()
 				continue
 			}
-			if c := m[id]; c != nil && c.Vertex && !c.Relative {
+			if c := m[id]; c != nil && c.Vertex && !c.Relative && !listRow(s.graph(), c) {
 				s.DragMode = "move"
 				s.Before = s.data()
 				s.BeforePage = s.Page
 				s.StartRects = map[string]Rect{}
 				g := s.graph()
 				for sid := range s.Selected {
-					if c := m[sid]; c != nil && c.Vertex && !c.Relative && !g.selectedAncestor(c, s.Selected) {
+					if c := m[sid]; c != nil && c.Vertex && !c.Relative && !g.selectedAncestor(c, s.Selected) && !listRow(g, c) {
 						s.StartRects[sid] = c.Rect
 					}
 				}
@@ -828,7 +828,7 @@ func (s *Session) input(events []Event) {
 					s.change(func() {
 						g := s.graph()
 						for _, c := range g.order {
-							if s.Selected[c.ID] && !g.selectedAncestor(c, s.Selected) {
+							if s.Selected[c.ID] && !g.selectedAncestor(c, s.Selected) && !listRow(g, c) {
 								c.move(dx, dy)
 							}
 						}

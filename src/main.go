@@ -367,7 +367,7 @@ func (s *Server) ask(t *Session) {
 				} else if strings.HasPrefix(a.Kind, "geometry:") {
 					k := strings.TrimPrefix(a.Kind, "geometry:")
 					n, e := strconv.ParseFloat(strings.TrimSpace(val), 64)
-					if e != nil || math.IsInf(n, 0) || math.IsNaN(n) || math.Abs(n) > 1e6 || !c.Vertex || c.Relative || c.G == nil {
+					if e != nil || math.IsInf(n, 0) || math.IsNaN(n) || math.Abs(n) > 1e6 || !c.Vertex || c.Relative || c.G == nil || !allowGeometry(indexGraph(t.page()), c, k) {
 						t.Message = t.tr("Invalid number", "无效数字")
 						return
 					}

@@ -32,7 +32,8 @@ var shapeAliases = map[string]string{
 	"wedge":         "wedge callout wedge speech 尖角标注 楔形气泡",
 	"actor":         "actor uml actor person user 角色 参与者 演员 人形",
 	"dataStorage":   "data storage direct access storage 数据存储 直接存取 存储",
-	"gateOr":        "OR gate logic 或门 逻辑或", "gateAnd": "AND gate logic 与门 逻辑与", "flexArrow": "single arrow thick filled block 单向箭头 粗箭头", "flexArrowBoth": "bidirectional arrow thick filled block 双向箭头 粗箭头",
+	"container":     "container swimlane 容器", "verticalContainer": "vertical container swimlane 纵向容器 垂直容器", "horizontalContainer": "horizontal container swimlane 横向容器 水平容器", "list": "list stack rows 列表", "listItem": "list item row 列表项 条目",
+	"gateOr": "OR gate logic 或门 逻辑或", "gateAnd": "AND gate logic 与门 逻辑与", "flexArrow": "single arrow thick filled block 单向箭头 粗箭头", "flexArrowBoth": "bidirectional arrow thick filled block 双向箭头 粗箭头",
 }
 
 func (s *Session) catalog() []string {

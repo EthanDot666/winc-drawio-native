@@ -64,7 +64,7 @@ func indexGraph(p *Page) *graphIndex {
 		l := styleValue(c.Style, "locked") == "1" || c.Node.get("locked") == "1"
 		if parent := g.cells[c.Parent]; parent != nil {
 			resolve(parent, depth+1)
-			v = v && g.visible[parent.ID]
+			v = v && g.visible[parent.ID] && !laneCollapsed(parent)
 			l = l || g.locked[parent.ID]
 		}
 		if state[c.ID] == 2 {
@@ -323,7 +323,7 @@ func (s *Session) canDelete() bool {
 	g := s.graph()
 	remove := map[string]bool{}
 	for id := range s.Selected {
-		if !g.editable(id) {
+		if !g.editable(id) || (listRow(g, g.cells[id]) && !s.Selected[g.cells[id].Parent]) {
 			return false
 		}
 		remove[id] = true
@@ -366,7 +366,7 @@ func (s *Session) groupable(g *graphIndex) ([]*Cell, string) {
 		if !s.Selected[c.ID] {
 			continue
 		}
-		if !g.editable(c.ID) || !c.Vertex || c.Relative || c.G == nil || group(c) || len(g.children[c.ID]) != 0 || !layerCell(g.cells[c.Parent]) {
+		if !g.editable(c.ID) || !c.Vertex || c.Relative || c.G == nil || group(c) || lane(c) || len(g.children[c.ID]) != 0 || !layerCell(g.cells[c.Parent]) {
 			return nil, ""
 		}
 		if parent == "" {

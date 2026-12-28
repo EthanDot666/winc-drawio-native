@@ -312,6 +312,9 @@ func (p Painter) centered(r Rect, size float64, t string, c color.NRGBA) {
 
 func drawShape(c *Cell) (string, bool) { return shapeFromStyle(styleMap(c.Style)) }
 func shapeFromStyle(s map[string]string) (string, bool) {
+	if laneStyle(s) {
+		return laneKind(s), true
+	}
 	switch s["shape"] {
 	case "xor":
 		return "gateOr", true
@@ -365,6 +368,12 @@ func edgePoint(c *Cell, r Rect, t Pt, st map[string]string, prefix string, orth,
 			}
 			return fixedAnchor(c, r, fx, fy, dx, dy)
 		}
+	}
+	if styleValue(c.Style, "portConstraint") == "eastwest" && !hasTransformStyle(c.Style) {
+		if t.X < cx {
+			return Pt{r.X, cy}
+		}
+		return Pt{r.X + r.W, cy}
 	}
 	if hasTransformStyle(c.Style) || isNewGeneralShapeStyle(c.Style) {
 		return shapeRayIntersection(c, r, t)
@@ -432,6 +441,15 @@ func edgePath(c *Cell, m map[string]*Cell) []Pt {
 			}
 		}
 	}
+	offset := Pt{}
+	if pr := m[c.Parent]; pr != nil && pr.Vertex {
+		r := absRect(pr, m)
+		offset = Pt{r.X, r.Y}
+	}
+	a.X += offset.X
+	a.Y += offset.Y
+	b.X += offset.X
+	b.Y += offset.Y
 	src, dst := m[c.Source], m[c.Target]
 	if src != nil {
 		r := absRect(src, m)
@@ -452,7 +470,10 @@ func edgePath(c *Cell, m map[string]*Cell) []Pt {
 			if k.Name.Local == "Array" && k.get("as") == "points" {
 				for _, q := range k.Kids {
 					if q.Name.Local == "mxPoint" {
-						way = append(way, pointFrom(q))
+						a := pointFrom(q)
+						a.X += offset.X
+						a.Y += offset.Y
+						way = append(way, a)
 					}
 				}
 			}
@@ -684,6 +705,13 @@ func drawGraph(p Painter, s *Session, logicalW, logicalH, minX, minY float64) {
 			pts = shapePts(r, sh)
 			details = shapeDetails(r, sh)
 		}
+		if lane(c) {
+			b := directionRect(r, directionAngle(st))
+			if d := laneDivider(b, st, s.Zoom); len(d) > 1 {
+				transformShapePts(d, r, st)
+				details = append(details, d)
+			}
+		}
 		fill := parseColor(st["fillColor"], white)
 		stroke := parseColor(st["strokeColor"], ink)
 		if sh == "text" {
@@ -727,12 +755,19 @@ func drawGraph(p Painter, s *Session, logicalW, logicalH, minX, minY float64) {
 			angle -= 90
 		}
 		size := math.Max(7, math.Min(65, num(st["fontSize"], 12)*s.Zoom))
-		p.cellLabel(generalLabelRect(r, sh, st, size, s.Zoom), size, label, st, angle)
+		lb := generalLabelRect(r, sh, st, size, s.Zoom)
+		if lane(c) {
+			lb = laneLabelRect(r, st, s.Zoom)
+			if st["fontStyle"] == "" && sh != "list" {
+				st["fontStyle"] = "1"
+			}
+		}
+		p.cellLabel(lb, size, label, st, angle)
 		if s.Selected[c.ID] && g.editable(c.ID) {
 			outline := rectPts(r)
 			rotatePts(outline, r, rotationAngle(st))
 			p.stroke(outline, 1.6, blue, true, true)
-			if group(c) {
+			if group(c) || lane(c) || listRow(g, c) {
 				continue
 			}
 			for _, h := range transformedHandles(c, r) {
