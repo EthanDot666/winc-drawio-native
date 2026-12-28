@@ -1,8 +1,8 @@
-# Native Diagrams 0.13.0（页面标签管理）
+# Native Diagrams 0.14.0（可复现构建与插件市场准备）
 适配 Winc 0.4.0 正式版（Windows x64 / Linux x64）。插件直接在 Winc 标签页内绘制 RGBA Canvas 并接收 Winc 交互事件；无 Electron、WebView2、网页、Node、Python 运行时或外部图形窗口。使用 Go 编译为独立原生机器码，采用 Winc 的受控文件快照和原子暂存保存协议。
 
 ## 安装与操作
-1. Winc 设置 → 插件 → 添加插件 → ZIP，选择 winc-native-diagrams-0.13.0.zip。启用插件，并批准启动其自带程序及工作区文件读写（不需要任意进程许可）。
+1. Winc 设置 → 插件 → 添加插件 → ZIP，选择 winc-native-diagrams-0.14.0.zip。启用插件，并批准启动其自带程序及工作区文件读写（不需要任意进程许可）。
 2. 在打开的项目中新建**实际空文件** `demo.drawio`，双击。若打开的是 XML，右键文件 → 打开方式 → Native Diagrams；可设为此扩展名默认打开方式。
 3. 左侧通用图形库有 17 项，包含矩形、圆角、椭圆、菱形、便笺、文字、三角形、六边形、连接线，以及平行四边形、数据库圆柱、文档、梯形、云、立方体、内部存储、子程序。点击搜索框使用 Winc 原生输入框，支持中英文别名、清空搜索；窄窗口可滚动图形列表。既可单击图形库图标在画布中心插入，也可直接拖放。快捷工具模式仍可拖绘。选择工具点选图形；Shift 多选、空白处框选、拖动选中的图形；拖任一边或角上的八个控制点改变尺寸；启用网格时支持吸附。
 4. 双击图形（或选中后在右侧文本 → 编辑文字），使用 Winc 原生输入框编辑文本。连接线工具依次点击源图形和目标图形，或直接拖动已选中/悬浮图形边外的箭头至另一图形。选中连接线后，可拖动起止端重新连接另一图形或断开为自由端点；拖动长的水平/竖直段中间蓝色控制点可平移该段，固定端点保持，已有折点仍可独立拖动。样式面板提供起点/终点箭头样式。仅支持图层直属连线的上述控制；复杂组内坐标、路由、曲线、跳线仍需后续实现。
@@ -32,7 +32,7 @@
 重点：与原版图形库/样式和连接线的保真渲染；复杂分组、层布局、更完整的属性面板、编辑器同步；导出兼容和更多快捷键。不会用缺功能的第一版冒充 VS Code 插件全部功能。
 
 ## 构建
-源目录 src；Go 1.23+（本次 1.27.5）。`go test ./...`；`CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o ../bin/drawio-native.exe .`（Linux 同理）。回到插件目录运行 `winc plugin check .` 与 `winc plugin pack .`。第三方许可证在 licenses/。独立 Git 历史另附 bundle。
+源目录 src；可复现发布固定 Go 1.27.5。独立 Windows/Linux x64 与 ARM64 二进制包、源码 manifest、校验和及第三方声明用于未来插件市场审核，尚未提交注册，0.4.0 正式版继续使用 x64 合并 ZIP。参见 [BUILD.md](BUILD.md)。`go test ./...`；`CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o ../bin/drawio-native.exe .`（Linux 同理）。回到插件目录运行 `winc plugin check .` 与 `winc plugin pack .`。第三方许可证在 licenses/。独立 Git 历史另附 bundle。
 
 ## 作者
 Ethan Dot。项目独立实现，与 draw.io Ltd 及 Winc 官方团队无关联或背书。draw.io 是 draw.io Ltd 的注册商标。

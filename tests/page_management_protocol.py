@@ -2,9 +2,9 @@
 """Drive the compiled native process with Winc 0.4.0's documented stdio protocol.
 This is an integration harness, not a GUI test."""
 import json, os, pathlib, subprocess, tempfile, xml.etree.ElementTree as ET
-from PIL import Image
+from native_common import Image, native_path, rss
 root=pathlib.Path(__file__).resolve().parents[1]
-p=subprocess.Popen([str(root/'bin/drawio-native')],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE)
+p=subprocess.Popen([native_path(root)],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE)
 def send(m):
     b=json.dumps(dict(jsonrpc="2.0",**m),ensure_ascii=False).encode()
     p.stdin.write(f"Content-Length: {len(b)}\r\n\r\n".encode()+b);p.stdin.flush()
@@ -82,7 +82,7 @@ with tempfile.TemporaryDirectory() as dir:
             if c.get(k):assert c.get(k) in ids,c.attrib
     assert ET.parse(out).getroot().get("pages")=="3"
     note("winc/saveFinished",dict(page="diagram",tab=42,version=v,token=3,saved=True));get(method="winc/redrawCanvas")
-    print("RSS after page management:",next((x.strip() for x in pathlib.Path(f"/proc/{p.pid}/status").read_text().splitlines() if x.startswith("VmRSS:")),"unavailable"))
+    print("RSS after page management:",rss(p.pid))
     note("winc/pageClosed",{"page":"diagram","tab":42})
     note("winc/exit",{});p.wait(timeout=5);assert p.returncode==0
 print("PASS: official two-page fixture, native duplicate/rename/insert/move, confirmed removal, undo/redo, navigation, untouched originals and remapped IDs")

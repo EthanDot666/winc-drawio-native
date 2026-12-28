@@ -407,3 +407,22 @@ preparation, without submitting to an external registry or switching to
 nightly. Then broaden general shape library using original-editor synthetic
 samples and safe native outline/connection behavior, keeping complex
 images/export explicitly conservative.
+
+## 0.14.0 milestone: reproducible releases and Registry preparation
+Official Winc Registry specification and schemas were checked at
+`fd3fe2b435b58e2e415e23171deda5d56cf9fec2`. Canonical
+`plugins/native-diagrams/` contains its own localized descriptions,
+project license and original Go/x-image/x-text/font license and patent
+notices. The authoritative manifest has separately pinned four-architecture
+runtime ZIPs; legacy root manifest retains 0.4.0-compatible combined
+Windows/Linux x64 ZIP. Exact package SHA/size and ELF/PE machine headers
+are verified, all files sorted and epoch-stamped, Go 1.27.5 and verified
+module sums fixed. Local independent rebuild produced byte-identical ZIPs.
+Official Winc 0.4.0 Linux x64 CLI check validates both installation layouts.
+Local manifest and registration TOML pass the two pinned official schemas.
+
+New read-only GitHub Actions workflow reproduces package bytes twice,
+validates the Registry candidate without submitting it, and runs real
+native archived helper protocols and Go/official Winc CLI checks on
+Linux/Windows x64 and ARM64. Full desktop GUI remains a separate validation.
+See BUILD.md. No marketplace submission, no nightly, no license change.

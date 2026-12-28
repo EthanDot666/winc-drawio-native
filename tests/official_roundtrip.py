@@ -3,9 +3,9 @@
 connector via the compiled native protocol, save via Winc staging, and emit a
 synthetic file for manual reopen in the upstream editor."""
 import json,pathlib,subprocess,tempfile,xml.etree.ElementTree as ET,sys
-from PIL import Image
+from native_common import Image, native_path, rss
 root=pathlib.Path(__file__).resolve().parents[1]
-p=subprocess.Popen([str(root/'bin/drawio-native')],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE)
+p=subprocess.Popen([native_path(root)],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE)
 def send(msg):
     b=json.dumps(dict(jsonrpc="2.0",**msg)).encode()
     p.stdin.write(f"Content-Length: {len(b)}\r\n\r\n".encode()+b);p.stdin.flush()

@@ -1,0 +1,94 @@
+name: Reproduce and verify native plugin
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    name: Reproducible four-target artifacts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
+        with:
+          go-version: '1.27.5'
+          cache: false
+      - name: Fetch verified pinned Go modules
+        run: |
+          go -C src mod download
+          go -C src mod verify
+          git diff --exit-code -- src/go.mod src/go.sum
+      - name: Independent reproducible build and pinned-archive verification
+        run: |
+          python3 scripts/package.py
+          python3 scripts/verify_packages.py dist/registry
+          python3 scripts/package.py --output dist/rebuild
+          diff -rq dist/registry dist/rebuild
+      - name: Validate official pinned Registry schemas
+        run: |
+          python3 -m venv "$RUNNER_TEMP/registry-check"
+          "$RUNNER_TEMP/registry-check/bin/python" -m pip install --disable-pip-version-check -r scripts/registry-requirements.txt
+          "$RUNNER_TEMP/registry-check/bin/python" scripts/validate_registry.py --output "dist/registry/registry-dry-run.toml"
+          cp plugins/native-diagrams/plugin.json dist/registry/candidate-manifest.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: candidate-release-packages
+          path: dist/registry/
+          if-no-files-found: error
+          retention-days: 14
+      - name: Require exact checked-in metadata
+        run: git diff --exit-code -- plugin.json plugins/native-diagrams/plugin.json src/go.mod src/go.sum
+  native:
+    name: Native ${{ matrix.target }} integration
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            target: linux-x64
+          - runner: ubuntu-24.04-arm
+            target: linux-arm64
+          - runner: windows-2025
+            target: windows-x64
+          - runner: windows-11-arm
+            target: windows-arm64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
+        with:
+          go-version: '1.27.5'
+          cache: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: candidate-release-packages
+          path: dist/ci
+      - name: Fetch pinned dependencies
+        run: go -C src mod download
+      - name: Verified dependencies
+        run: go -C src mod verify
+      - name: Native Go tests
+        env:
+          GOTOOLCHAIN: local
+          GOPROXY: 'off'
+        run: go -C src test -v ./...
+      - name: Go vet
+        env:
+          GOTOOLCHAIN: local
+          GOPROXY: 'off'
+        run: go -C src vet ./...
+      - name: Verify all pinned packages
+        run: python -X utf8 scripts/verify_packages.py dist/ci
+      - name: Actual native archive protocol tests
+        run: python -X utf8 scripts/run_protocol_tests.py dist/ci ${{ matrix.target }}
+      - name: Actual official stable Winc CLI
+        run: python -X utf8 scripts/check_winc.py dist/ci ${{ matrix.target }}

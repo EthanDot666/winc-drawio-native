@@ -1,0 +1,14 @@
+Native Diagrams uses the following third-party components:
+- Go 1.27.5 standard library and compiler/runtime (Go project), https://go.dev/
+  License: go.txt; patent grant: go-PATENTS.txt.
+- golang.org/x/image v0.25.0, https://go.googlesource.com/image/
+  License: x-image.txt; patent grant: x-image-PATENTS.txt.
+- golang.org/x/text v0.23.0, https://go.googlesource.com/text/
+  License: x-text.txt; patent grant: x-text-PATENTS.txt.
+- Go fonts created by Bigelow & Holmes Inc. (regular, bold, italic and bold
+  italic), shipped in golang.org/x/image/font/gofont, font license and
+  copyright notice: go-fonts.txt. https://go.dev/blog/go-fonts
+System fonts already installed on the user's computer may be read for
+glyph rendering; they are not distributed in these plugin binaries.
+These notices and the original component licenses remain valid independently
+of Native Diagrams' LicenseRef-MITNC-1.0 project license.

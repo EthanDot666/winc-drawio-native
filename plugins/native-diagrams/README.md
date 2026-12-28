@@ -1,0 +1,42 @@
+# Native Diagrams
+
+A native Winc document-tab editor for basic diagrams.net XML diagrams. It
+supports ordinary and compressed .drawio/.dio/.drawio.xml, as well as
+editable .drawio.svg/.drawio.png model metadata. It is independently
+implemented and does not embed the diagrams.net web editor, Electron,
+WebView or an external browser. Not affiliated with draw.io Ltd or Winc.
+
+Features: searchable native shape palette, drawing and selection, basic
+connector endpoints and waypoints, layer/group controls, align/distribute,
+rotation/flip, text alignment and basic markup preview, custom colors and
+opacity, grid/paper/background, page lifecycle with undo/redo, and
+conservative image export. Exact compatibility with complex diagrams is
+not claimed. For details, screenshots and acceptance tests, see the
+[complete repository documentation](https://github.com/EthanDot666/winc-native-diagrams).
+
+The helper is written in Go and communicates over Winc's documented stdio
+canvas/file protocol. The Windows/Linux x64 and ARM64 binaries are built
+from repository source. The direct stable Winc 0.4.0 installation uses
+the combined Windows/Linux x64 release ZIP; marketplace installation of
+community code plugins requires a later stable Winc version. This directory
+is prepared for future registry review and does not imply listing or
+approval.
+
+## Data and permissions
+- Winc starts the plugin's own native executable only.
+- The helper reads the opened diagram through a Winc-provided staged
+  file snapshot, and writes rendered RGBA frames and save output to
+  Winc-supplied staging paths. Winc controls committing the user's file.
+- The helper reads installed fonts for drawing. It holds open diagram
+  state, bounded undo history, and frame buffers in memory; it does not
+  persist its own document database.
+- No network connection, synchronization, telemetry, external server,
+  browser or shell commands are needed; user diagram content is not sent
+  to external services.
+- The file and scoped process permissions are for the helper and Winc
+  protocol. Unsupported styles remain in source XML and unsupported image
+  exports fail conservatively.
+
+Author: Ethan Dot. Project LicenseRef-MITNC-1.0; third-party original
+license and notices are in licenses/. The name draw.io is a registered
+trademark of draw.io Ltd.

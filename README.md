@@ -76,7 +76,10 @@ limited round-trip test, not general file/image parity.
 
 ## Install
 
-Download the installable ZIP from [Releases](https://github.com/EthanDot666/winc-native-diagrams/releases), then in Winc 0.4.0 open Settings → Plugins → Add from ZIP. The old internal plugin ID is retained so updating an existing installation does not intentionally create a second plugin.
+For Winc stable 0.4.0 on x64 Windows or Linux, download the combined installable ZIP
+(winc-native-diagrams-0.14.0.zip) from [Releases](https://github.com/EthanDot666/winc-native-diagrams/releases), then in Winc 0.4.0 open Settings → Plugins → Add from ZIP. The old internal plugin ID is retained so updating an existing installation does not intentionally create a second plugin.
+
+Future marketplace source layout is at [plugins/native-diagrams](plugins/native-diagrams/), with separately pinned Windows/Linux x64 and ARM64 runtime archives. These are prepared for registry review, not a marketplace listing. See [build and registry validation](BUILD.md) for reproducibility, scope and validation.
 
 See [Chinese documentation](README.zh-CN.md) and [compatibility gate](tests/COMPATIBILITY.md).
 

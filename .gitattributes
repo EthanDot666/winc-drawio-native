@@ -1,0 +1,5 @@
+# Exact source/notice/manifest bytes are part of reproducible releases.
+* text=auto eol=lf
+*.png binary
+*.zip binary
+*.exe binary

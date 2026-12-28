@@ -4,7 +4,7 @@
   "type": "code",
   "id": "dot.drawio-native",
   "name": "Native Diagrams",
-  "version": "0.13.0",
+  "version": "0.14.0",
   "winc": ">=0.4.0,<0.5.0",
   "license": "LicenseRef-MITNC-1.0",
   "description": "Independent native diagram editor for Winc, supports basic .drawio files (no WebView)",
@@ -33,10 +33,14 @@
       "linux": "\"${plugin:dir}/bin/drawio-native\""
     },
     "files": [
+      "licenses/THIRD-PARTY-NOTICE.txt",
+      "licenses/go-PATENTS.txt",
+      "licenses/go-fonts.txt",
       "licenses/go.txt",
+      "licenses/x-image-PATENTS.txt",
       "licenses/x-image.txt",
-      "licenses/x-text.txt",
-      "licenses/go-fonts.txt"
+      "licenses/x-text-PATENTS.txt",
+      "licenses/x-text.txt"
     ]
   },
   "contributes": {

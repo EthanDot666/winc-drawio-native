@@ -2,9 +2,9 @@
 """Drive the compiled native process with Winc 0.4.0's documented stdio protocol.
 This is an integration harness, not a GUI test."""
 import json, os, pathlib, subprocess, tempfile, xml.etree.ElementTree as ET
-from PIL import Image
+from native_common import Image, native_path, rss
 root=pathlib.Path(__file__).resolve().parents[1]
-p=subprocess.Popen([str(root/'bin/drawio-native')],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE)
+p=subprocess.Popen([native_path(root)],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE)
 def send(m):
     b=json.dumps(dict(jsonrpc="2.0",**m),ensure_ascii=False).encode()
     p.stdin.write(f"Content-Length: {len(b)}\r\n\r\n".encode()+b);p.stdin.flush()
@@ -71,7 +71,7 @@ with tempfile.TemporaryDirectory() as dir:
     assert c.find(".//mxPoint[@as='targetPoint']") is None
     assert g.find(".//mxCell[@id='control']").get("parent")=="group"
     note("winc/saveFinished",dict(page="diagram",tab=42,version=v,token=3,saved=True));get(method="winc/redrawCanvas")
-    print("RSS after connector edits:",next((x.strip() for x in pathlib.Path(f"/proc/{p.pid}/status").read_text().splitlines() if x.startswith("VmRSS:")),"unavailable"))
+    print("RSS after connector edits:",rss(p.pid))
     note("winc/pageClosed",{"page":"diagram","tab":42})
     note("winc/exit",{});p.wait(timeout=5);assert p.returncode==0
 print("PASS: native connector protocol, segment edit, reconnect, markers and staged save")

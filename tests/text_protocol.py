@@ -2,9 +2,9 @@
 """Drive the compiled native process with Winc 0.4.0's documented stdio protocol.
 This is an integration harness, not a GUI test."""
 import json, os, pathlib, subprocess, tempfile, xml.etree.ElementTree as ET
-from PIL import Image
+from native_common import Image, native_path, rss
 root=pathlib.Path(__file__).resolve().parents[1]
-p=subprocess.Popen([str(root/'bin/drawio-native')],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE)
+p=subprocess.Popen([native_path(root)],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE)
 def send(m):
     b=json.dumps(dict(jsonrpc="2.0",**m),ensure_ascii=False).encode()
     p.stdin.write(f"Content-Length: {len(b)}\r\n\r\n".encode()+b);p.stdin.flush()
@@ -73,7 +73,7 @@ with tempfile.TemporaryDirectory() as dir:
     assert got.get("value")==edited and all(st.get(k)==val for k,val in {"html":"1","fontStyle":"3","align":"left","verticalAlign":"top","fontColor":"#2166aa"}.items()), (got.attrib,st)
     assert ET.tostring(ET.parse(orig).find(".//mxCell[@id='rotated']"))==ET.tostring(ET.parse(out).find(".//mxCell[@id='rotated']"))
     note("winc/saveFinished",dict(page="diagram",tab=42,version=v,token=3,saved=True));get(method="winc/redrawCanvas")
-    print("RSS after rich text:",next((x.strip() for x in pathlib.Path(f"/proc/{p.pid}/status").read_text().splitlines() if x.startswith("VmRSS:")),"unavailable"))
+    print("RSS after rich text:",rss(p.pid))
     note("winc/pageClosed",{"page":"diagram","tab":42})
     note("winc/exit",{});p.wait(timeout=5);assert p.returncode==0
 print("PASS: native text alignment, font style, custom color, original markup and cancellation preservation, exact XML save")
