@@ -636,13 +636,13 @@ func drawGraph(p Painter, s *Session, logicalW, logicalH, minX, minY float64) {
 		var pts []Pt
 		var details [][]Pt
 		if shapeTransformed(st) || isNewGeneral(sh) {
-			pts, details = transformedShape(r, sh, st)
+			pts, details = transformedShapeScaled(r, sh, st, s.Zoom)
 			box = polyBounds(pts)
 		}
 		if sh == "actor" && c.Value != "" {
 			// Labels extend below the nominal actor rectangle.
 			size := math.Max(7, math.Min(65, num(st["fontSize"], 12)*s.Zoom))
-			lb := generalLabelRect(r, sh, st, size)
+			lb := generalLabelRect(r, sh, st, size, s.Zoom)
 			x, y := math.Min(box.X, lb.X), math.Min(box.Y, lb.Y)
 			box = Rect{x, y, math.Max(box.X+box.W, lb.X+lb.W) - x, math.Max(box.Y+box.H, lb.Y+lb.H) - y}
 		}
@@ -696,7 +696,7 @@ func drawGraph(p Painter, s *Session, logicalW, logicalH, minX, minY float64) {
 			angle -= 90
 		}
 		size := math.Max(7, math.Min(65, num(st["fontSize"], 12)*s.Zoom))
-		p.cellLabel(generalLabelRect(r, sh, st, size), size, label, st, angle)
+		p.cellLabel(generalLabelRect(r, sh, st, size, s.Zoom), size, label, st, angle)
 		if s.Selected[c.ID] && g.editable(c.ID) {
 			outline := rectPts(r)
 			rotatePts(outline, r, rotationAngle(st))
@@ -708,6 +708,14 @@ func drawGraph(p Painter, s *Session, logicalW, logicalH, minX, minY float64) {
 				q := h.At
 				p.rect(Rect{q.X - 3.5, q.Y - 3.5, 7, 7}, white)
 				p.stroke(rectPts(Rect{q.X - 3.5, q.Y - 3.5, 7, 7}), 1, blue, true, false)
+			}
+			if s.only() == c.ID && !c.Relative && layerCell(g.cells[c.Parent]) && !s.ReadOnly {
+				for _, h := range adjustableHandles(absRect(c, m), st, sh) {
+					q := s.screen(h.At)
+					a := []Pt{{q.X, q.Y - 5}, {q.X + 5, q.Y}, {q.X, q.Y + 5}, {q.X - 5, q.Y}}
+					p.poly(a, color.NRGBA{245, 176, 35, 255})
+					p.stroke(a, 1, white, true, false)
+				}
 			}
 		}
 	}

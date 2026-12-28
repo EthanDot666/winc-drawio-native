@@ -446,3 +446,24 @@ observed 33,524 kB RSS (1000×700). On the current host, 1280×800
 and takes 7.09 ms; group opacity 1,479,636 B/op and 13.64 ms.
 Timing across different runs is not directly comparable. No Windows
 desktop or DWM measurement is claimed. See screenshots in README.
+
+## 0.16.0 milestone: native geometry adjustment
+Actually dragged the official Classic palette Step notch, Card cut,
+Callout base width and left base/depth, and Wedge pointer, saved the
+[real three-page synthetic fixture](tests/fixtures/official-shape-handles.drawio).
+Observed Step size=36 (fixedSize=1), Card size=42, Callout base=46,
+size=59, position=0.22, Wedge tipX=0.758/tipY=-0.112. The units
+match absolute diagram points, base fractions and center-relative tip
+fractions respectively. Only verified controls are exposed.
+Select an editable layer-direct shape and drag yellow diamonds; live
+outline/anchor and render use actual parameters, with zoom/rotation/flip,
+one undo step, cancel, no-op clicks and .drawio reopen. Wedge base
+outline remains an independent approximation; exact image export and
+other shape controls (including ordinary Callout tail tip) are unsupported.
+Unrecognized attributes are retained.
+
+51 Go tests and vet, 13 compiled actual archived helper stdio harnesses.
+Linux 1000×700 shape-handle scenario observed 36,696 kB RSS;
+1000-shape 1280×800 reuse benchmark 1,333,852 B/op, 7.69 ms,
+opacity 1,479,161 B/op, 10.54 ms (15 iterations, not a cross-run
+speed comparison). The protocol screenshot is not a full Winc desktop.

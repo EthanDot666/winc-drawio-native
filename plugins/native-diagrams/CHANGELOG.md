@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.16.0
+- Yellow geometry handles for verified fixed-size Step, Card, Callout base/depth and Wedge Callout tip.
+- Style parameters use source units with zoom/rotation/flip, live outline hit and connection attachment, undo/redo and cancel. Other shape controls and exact image export remain unsupported.
+
 ## 0.15.0
 - Seven additional General shapes, independently drawn with native outlines.
 - Native hit tests, rotation, opacity, outline attachment and localized palette search.

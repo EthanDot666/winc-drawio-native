@@ -45,8 +45,14 @@ func transformShapePts(pts []Pt, r Rect, st map[string]string) {
 	}
 }
 func transformedShape(r Rect, sh string, st map[string]string) ([]Pt, [][]Pt) {
+	return transformedShapeScaled(r, sh, st, 1)
+}
+func transformedShapeScaled(r Rect, sh string, st map[string]string, scale float64) ([]Pt, [][]Pt) {
 	orig := directionRect(r, directionAngle(st))
-	pts := shapePts(orig, sh)
+	pts := adjustableOutline(orig, sh, st, scale)
+	if pts == nil {
+		pts = shapePts(orig, sh)
+	}
 	details := shapeDetails(orig, sh)
 	transformShapePts(pts, r, st)
 	for _, d := range details {

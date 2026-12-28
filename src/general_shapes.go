@@ -18,7 +18,7 @@ func generalOutline(r Rect, id string) ([]Pt, bool) {
 	pt := func(u, v float64) Pt { return Pt{r.X + r.W*u, r.Y + r.H*v} }
 	switch id {
 	case "step":
-		return []Pt{pt(0, 0), pt(.833, 0), pt(1, .5), pt(.833, 1), pt(0, 1), pt(.167, .5)}, true
+		return adjustableOutline(r, id, nil, 1), true
 	case "tape":
 		const n = 24
 		a := make([]Pt, 0, 2*(n+1))
@@ -32,14 +32,13 @@ func generalOutline(r Rect, id string) ([]Pt, bool) {
 		}
 		return a, true
 	case "card":
-		cut := math.Min(r.W, r.H) * .375
-		return []Pt{{r.X + cut, r.Y}, pt(1, 0), pt(1, 1), pt(0, 1), {r.X, r.Y + cut}}, true
+		return adjustableOutline(r, id, nil, 1), true
 	case "callout":
-		return []Pt{pt(0, 0), pt(1, 0), pt(1, .625), pt(.667, .625), pt(.5, 1), pt(.5, .625), pt(0, .625)}, true
+		return adjustableOutline(r, id, nil, 1), true
 	case "wedge":
 		// The official Wedge Callout's pointer extends below its nominal
 		// mxGeometry. It participates in rendering and hit bounds.
-		return []Pt{pt(0, 0), pt(1, 0), pt(1, 1), pt(.46, 1), pt(.25, 1.5), pt(.30, 1), pt(0, 1)}, true
+		return adjustableOutline(r, id, nil, 1), true
 	case "dataStorage":
 		const n = 24
 		a := make([]Pt, 0, 2*(n+1))
@@ -83,10 +82,10 @@ func actorInk(r Rect, st map[string]string) []Pt {
 	transformShapePts(a, r, st)
 	return a
 }
-func generalLabelRect(r Rect, sh string, st map[string]string, size float64) Rect {
+func generalLabelRect(r Rect, sh string, st map[string]string, size, scale float64) Rect {
 	box := Rect{r.X + 4, r.Y + 2, math.Max(1, r.W-8), math.Max(1, r.H-4)}
 	if sh == "callout" {
-		box.H = math.Max(1, r.H*.625-4)
+		box.H = math.Max(1, r.H-calloutDepth(r, st, scale)-4)
 	}
 	if sh == "actor" && st["verticalLabelPosition"] == "bottom" {
 		w := math.Max(r.W, size*7)

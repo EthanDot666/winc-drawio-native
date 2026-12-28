@@ -75,6 +75,8 @@ type Session struct {
 	SegmentPath                         []Pt
 	LinkPort                            Pt
 	PaletteStart                        Pt
+	AdjustID, AdjustHandle              string
+	AdjustStart                         Pt
 }
 
 func newSession(tab int64, path string, remote any) *Session {
@@ -146,6 +148,10 @@ func (s *Session) fit() {
 			continue
 		}
 		r := absRect(c, m)
+		if styleValue(c.Style, "shape") == "wedgeCallout" {
+			a, _ := transformedShape(r, "wedge", styleMap(c.Style))
+			r = polyBounds(a)
+		}
 		if first {
 			minx, miny, maxx, maxy = r.X, r.Y, r.X+r.W, r.Y+r.H
 			first = false
@@ -657,7 +663,24 @@ func (s *Session) input(events []Event) {
 			if s.DragMode == "move" || s.DragMode == "resize" {
 				s.applyDrag(world)
 			}
+			if s.DragMode == "shape-adjust" {
+				s.applyShapeAdjust(world)
+			}
 		case "up":
+			if s.DragMode == "shape-adjust" {
+				if !near(q, s.screen(s.Start), 2) {
+					s.applyShapeAdjust(world)
+				} else if d, e := loadDiagram(s.Before); e == nil {
+					s.Doc = d
+					s.Page = s.BeforePage
+					s.syncPageGrid()
+				}
+				s.push(s.Before, s.BeforePage)
+				s.Before = nil
+				s.DragMode = ""
+				s.AdjustID = ""
+				continue
+			}
 			if s.DragMode == "endpoint" {
 				if !near(q, s.screen(s.Start), 3) {
 					s.finishEndpoint(q)

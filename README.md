@@ -77,7 +77,7 @@ limited round-trip test, not general file/image parity.
 ## Install
 
 For Winc stable 0.4.0 on x64 Windows or Linux, download the combined installable ZIP
-(winc-native-diagrams-0.15.0.zip) from [Releases](https://github.com/EthanDot666/winc-native-diagrams/releases), then in Winc 0.4.0 open Settings → Plugins → Add from ZIP. The old internal plugin ID is retained so updating an existing installation does not intentionally create a second plugin.
+(winc-native-diagrams-0.16.0.zip) from [Releases](https://github.com/EthanDot666/winc-native-diagrams/releases), then in Winc 0.4.0 open Settings → Plugins → Add from ZIP. The old internal plugin ID is retained so updating an existing installation does not intentionally create a second plugin.
 
 Future marketplace source layout is at [plugins/native-diagrams](plugins/native-diagrams/), with separately pinned Windows/Linux x64 and ARM64 runtime archives. These are prepared for registry review, not a marketplace listing. See [build and registry validation](BUILD.md) for reproducibility, scope and validation.
 
@@ -93,4 +93,6 @@ Starting with v0.2.1, this project uses [MIT + NO CLAUDE (MITNC-1.0)](LICENSE), 
 
 ![Seven official synthetic General shapes rendered in the native helper](docs/screenshots/general-seven.png)
 
-The seven new outlines use independent native approximate geometry. Rotation, opacity, outline selection and connection anchors are supported. The UML actor has a separate lower label and the wedge callout extends beyond its nominal box. Original XML is retained, including unknown shape parameters. Adjustable shape-specific control points and exact image export are not yet supported; retain editable .drawio files. The screenshot is from the helper protocol, not a full Winc desktop window.
+The seven new outlines use independent native approximate geometry. Rotation, opacity, outline selection and connection anchors are supported. The UML actor has a separate lower label and the wedge callout extends beyond its nominal box. Original XML is retained, including unknown shape parameters. Select a single top-level editable Step, Card, Callout or Wedge Callout to show yellow control points. The verified fixed-size step notch, card cut, callout base/height and wedge tip are editable by drag with undo/redo. Other shape-specific options and exact image export are not yet supported; retain editable .drawio files. The screenshot is from the helper protocol, not a full Winc desktop window.
+
+![Native shape-specific yellow handle after adjustment](docs/screenshots/shape-handles.png)

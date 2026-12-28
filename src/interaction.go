@@ -81,6 +81,21 @@ func (s *Session) portOwner(m map[string]*Cell) *Cell {
 func (s *Session) startControl(q Pt, m map[string]*Cell) bool {
 	if c := m[s.only()]; c != nil && s.graph().editable(c.ID) {
 		if c.Vertex && !c.Relative && !group(c) {
+			if layerCell(s.graph().cells[c.Parent]) {
+				st := styleMap(c.Style)
+				sh, _ := shapeFromStyle(st)
+				for _, h := range adjustableHandles(absRect(c, m), st, sh) {
+					if near(q, s.screen(h.At), 6) {
+						s.DragMode = "shape-adjust"
+						s.AdjustID = c.ID
+						s.AdjustHandle = h.Name
+						s.AdjustStart = h.At
+						s.Before = s.data()
+						s.BeforePage = s.Page
+						return true
+					}
+				}
+			}
 			for _, h := range transformedHandles(c, s.screenRect(absRect(c, m))) {
 				if near(q, h.At, 6) {
 					s.DragMode = "resize"
