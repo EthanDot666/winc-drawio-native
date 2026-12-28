@@ -354,6 +354,12 @@ func (s *Session) canDelete() bool {
 				if g.locked[c.ID] || g.blocked[c.ID] {
 					return false
 				}
+				// A separately hidden external connector is a protected
+				// attachment. Nested descendants of the selected parent
+				// remain part of the explicit deletion, even when folded.
+				if c.Edge && !remove[c.Parent] && !g.visible[c.ID] && (explicitlyHidden(c) || !g.visible[c.Parent]) {
+					return false
+				}
 				remove[c.ID] = true
 				changed = true
 			}

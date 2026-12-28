@@ -1,0 +1,98 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="synthetic-fixture" fixture="clipboard-loop">
+  <diagram name="Editing loop" id="flow-1">
+    <mxGraphModel grid="0" page="0" pageWidth="827" pageHeight="1169" pageScale="1">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="base-layer" parent="0" value="Flow" />
+        <mxCell id="locked-layer" parent="0" value="Protected" style="locked=1;" />
+        <mxCell id="edge-00" edge="1" parent="base-layer" source="node-01" target="node-02" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=block;html=0;" value="" custom="preserve-route">
+          <mxGeometry as="geometry" relative="1" x="0.2" y="8">
+            <Array as="points">
+              <mxPoint x="186" y="71" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge-01" edge="1" parent="base-layer" source="node-02" target="node-03" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=block;html=0;" value="" custom="preserve-route">
+          <mxGeometry as="geometry" relative="1" x="0.2" y="8">
+            <mxPoint as="offset" x="3" y="4" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge-02" edge="1" parent="base-layer" source="node-03" target="node-04" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=block;html=0;" value="" custom="preserve-route">
+          <mxGeometry as="geometry" relative="1" x="0.2" y="8" />
+        </mxCell>
+        <mxCell id="edge-03" edge="1" parent="base-layer" source="node-04" target="node-08" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=block;html=0;" value="" custom="preserve-route">
+          <mxGeometry as="geometry" relative="1" x="0.2" y="8" />
+        </mxCell>
+        <mxCell id="edge-04" edge="1" parent="base-layer" source="node-08" target="node-07" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=block;html=0;" value="" custom="preserve-route">
+          <mxGeometry as="geometry" relative="1" x="0.2" y="8" />
+        </mxCell>
+        <mxCell id="edge-05" edge="1" parent="base-layer" source="node-07" target="node-06" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=block;html=0;" value="" custom="preserve-route">
+          <mxGeometry as="geometry" relative="1" x="0.2" y="8" />
+        </mxCell>
+        <mxCell id="edge-06" edge="1" parent="base-layer" source="node-06" target="node-05" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=block;html=0;" value="" custom="preserve-route">
+          <mxGeometry as="geometry" relative="1" x="0.2" y="8" />
+        </mxCell>
+        <mxCell id="edge-07" edge="1" parent="base-layer" source="node-05" target="node-09" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=block;html=0;" value="" custom="preserve-route">
+          <mxGeometry as="geometry" relative="1" x="0.2" y="8" />
+        </mxCell>
+        <mxCell id="edge-08" edge="1" parent="base-layer" source="node-09" target="node-10" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=block;html=0;" value="" custom="preserve-route">
+          <mxGeometry as="geometry" relative="1" x="0.2" y="8" />
+        </mxCell>
+        <mxCell id="edge-09" edge="1" parent="base-layer" source="node-10" target="node-11" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=block;html=0;" value="" custom="preserve-route">
+          <mxGeometry as="geometry" relative="1" x="0.2" y="8" />
+        </mxCell>
+        <mxCell id="edge-10" edge="1" parent="base-layer" source="node-11" target="node-12" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=block;html=0;" value="" custom="preserve-route">
+          <mxGeometry as="geometry" relative="1" x="0.2" y="8" />
+        </mxCell>
+        <mxCell id="protected-edge" edge="1" parent="locked-layer" source="node-10" target="node-12" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=block;" value="protected">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="node-01" vertex="1" parent="base-layer" style="rounded=1;whiteSpace=wrap;html=0;" value="Start" custom="keep">
+          <mxGeometry as="geometry" x="50" y="50" width="96" height="42" />
+        </mxCell>
+        <mxCell id="node-02" vertex="1" parent="base-layer" style="rounded=0;whiteSpace=wrap;html=0;" value="Read" custom="keep">
+          <mxGeometry as="geometry" x="225" y="50" width="96" height="42" />
+        </mxCell>
+        <mxCell id="node-03" vertex="1" parent="base-layer" style="rhombus;whiteSpace=wrap;html=0;" value="Valid?" custom="keep">
+          <mxGeometry as="geometry" x="400" y="50" width="96" height="42" />
+        </mxCell>
+        <mxCell id="node-04" vertex="1" parent="base-layer" style="rounded=0;whiteSpace=wrap;html=0;" value="Accept" custom="keep">
+          <mxGeometry as="geometry" x="575" y="50" width="96" height="42" />
+        </mxCell>
+        <mxCell id="node-05" vertex="1" parent="base-layer" style="rounded=0;whiteSpace=wrap;html=0;" value="Retry" custom="keep">
+          <mxGeometry as="geometry" x="50" y="175" width="96" height="42" />
+        </mxCell>
+        <mxCell id="node-06" vertex="1" parent="base-layer" style="rounded=0;whiteSpace=wrap;html=0;" value="Decode" custom="keep">
+          <mxGeometry as="geometry" x="225" y="175" width="96" height="42" />
+        </mxCell>
+        <mxCell id="node-07" vertex="1" parent="base-layer" style="rounded=0;whiteSpace=wrap;html=0;" value="Compute" custom="keep">
+          <mxGeometry as="geometry" x="400" y="175" width="96" height="42" />
+        </mxCell>
+        <mxCell id="node-08" vertex="1" parent="base-layer" style="rounded=0;whiteSpace=wrap;html=0;" value="Output" custom="keep">
+          <mxGeometry as="geometry" x="575" y="175" width="96" height="42" />
+        </mxCell>
+        <mxCell id="node-09" vertex="1" parent="base-layer" style="rounded=0;whiteSpace=wrap;html=0;" value="Store" custom="keep">
+          <mxGeometry as="geometry" x="50" y="300" width="96" height="42" />
+        </mxCell>
+        <mxCell id="node-10" vertex="1" parent="base-layer" style="rounded=0;whiteSpace=wrap;html=0;" value="Review" custom="keep">
+          <mxGeometry as="geometry" x="225" y="300" width="96" height="42" />
+        </mxCell>
+        <mxCell id="node-11" vertex="1" parent="base-layer" style="rounded=0;whiteSpace=wrap;html=0;" value="Error" custom="keep">
+          <mxGeometry as="geometry" x="400" y="300" width="96" height="42" />
+        </mxCell>
+        <mxCell id="node-12" vertex="1" parent="base-layer" style="rounded=1;whiteSpace=wrap;html=0;" value="Done" custom="keep">
+          <mxGeometry as="geometry" x="575" y="300" width="96" height="42" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram name="Untouched" id="flow-2">
+    <mxGraphModel futureMeta="preserved">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

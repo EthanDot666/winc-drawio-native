@@ -77,7 +77,7 @@ limited round-trip test, not general file/image parity.
 ## Install
 
 For Winc stable 0.4.0 on x64 Windows or Linux, download the combined installable ZIP
-(winc-native-diagrams-0.20.0.zip) from [Releases](https://github.com/EthanDot666/winc-native-diagrams/releases), then in Winc 0.4.0 open Settings → Plugins → Add from ZIP. The old internal plugin ID is retained so updating an existing installation does not intentionally create a second plugin.
+(winc-native-diagrams-<version>.zip) from [Releases](https://github.com/EthanDot666/winc-native-diagrams/releases), then in Winc 0.4.0 open Settings → Plugins → Add from ZIP. The old internal plugin ID is retained so updating an existing installation does not intentionally create a second plugin.
 
 Future marketplace source layout is at [plugins/native-diagrams](plugins/native-diagrams/), with separately pinned Windows/Linux x64 and ARM64 runtime archives. These are prepared for registry review, not a marketplace listing. See [build and registry validation](BUILD.md) for reproducibility, scope and validation.
 
@@ -140,3 +140,11 @@ With nothing selected, open the right-hand **Export** tab. Select Drawing (nativ
 ![Native export options](docs/screenshots/export-options.png)
 
 A bounded [1.0 acceptance checklist](RELEASE-1.0-CHECKLIST.md) freezes the shape catalog and defines stopping criteria.
+
+### Safe subgraph editing
+
+Select ordinary direct-layer shapes with Shift-click or marquee. Copy includes compatible internal connectors (even when only endpoints were selected); paste creates fresh IDs, remaps both terminals and offsets every absolute waypoint with the vertices. The clipboard is tab-local; repeated pastes offset by 20pt, a cut's first paste retains the removed position. Cut refuses an external connection, retained reference, locked/hidden connector or unsupported selection instead of deleting something that cannot be restored by paste. Group/nested/port/complex mixed-layer copies and recognizable unknown identity references explicitly refuse. Free standalone edge endpoints and relative label offsets retain their respective semantics. Moving selected endpoints together moves their compatible owned route; normal undo/redo and staged saves preserve the rest of the model. Toolbar Copy/Paste, top-right Cut, and Ctrl+C/X/V/Z/Y (when Winc delivers the keys) are available. No system clipboard is read or written.
+
+![Native 12-node editing test](docs/screenshots/editing-loop-copy.png)
+
+The first finite 1.0 development package is implemented and verified for the supported daily editing subset. Windows GUI verification and the other two packages remain required.

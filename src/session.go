@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"crypto/sha256"
-	"fmt"
 	"math"
 	"strings"
 )
@@ -63,6 +62,10 @@ type Session struct {
 	Ask                                 *Ask
 	Pending                             map[int64][]byte
 	Clipboard                           []*Node
+	ClipboardPasteCount                 int
+	ClipboardWasCut                     bool
+	ClipboardSerial                     uint64
+	StartEdgePoints                     map[string][]Pt
 	InitialView                         bool
 	HideShapes, HideFormat              bool
 	PropertyTab, Hover, PaletteDrag     string
@@ -375,6 +378,8 @@ func (s *Session) button(id string) {
 		s.textAsk()
 	case "copy":
 		s.copyCells()
+	case "cut":
+		s.cutCells()
 	case "paste":
 		s.pasteCells()
 	case "fill", "stroke":
@@ -452,49 +457,6 @@ func (s *Session) button(id string) {
 			s.Ask = &Ask{Kind: "reload", Rev: s.Version, Page: s.Page}
 		}
 	}
-}
-func (s *Session) copyCells() {
-	s.Clipboard = nil
-	g := s.graph()
-	for _, c := range g.order {
-		if s.Selected[c.ID] && g.editable(c.ID) && c.Vertex && !c.Relative && layerCell(g.cells[c.Parent]) && len(g.children[c.ID]) == 0 {
-			s.Clipboard = append(s.Clipboard, cloneNode(c.Outer))
-		}
-	}
-	s.Message = fmt.Sprintf("Copied %d top-level shapes internally", len(s.Clipboard))
-}
-func (s *Session) pasteCells() {
-	if len(s.Clipboard) == 0 || !s.canInsert() {
-		return
-	}
-	s.change(func() {
-		s.Selected = map[string]bool{}
-		for _, n := range s.Clipboard {
-			c := cloneNode(n)
-			id := s.page().id()
-			c.set("id", id)
-			inner := c
-			if c.Name.Local != "mxCell" {
-				inner = c.child("mxCell")
-			}
-			if inner == nil {
-				continue
-			}
-			if inner != c && inner.get("id") != "" {
-				inner.set("id", id)
-			}
-			idx := s.graph()
-			inner.set("parent", s.activeLayer(idx))
-			g := inner.child("mxGeometry")
-			if g != nil {
-				g.set("x", fmtNum(num(g.get("x"), 0)+20))
-				g.set("y", fmtNum(num(g.get("y"), 0)+20))
-			}
-			r := s.page().Model.child("root")
-			r.Kids = append(r.Kids, c)
-			s.Selected[id] = true
-		}
-	})
 }
 func (s *Session) input(events []Event) {
 	for _, e := range events {
@@ -661,6 +623,18 @@ func (s *Session) input(events []Event) {
 						s.StartRects[sid] = c.Rect
 					}
 				}
+				s.StartEdgePoints = map[string][]Pt{}
+				for _, edge := range g.order {
+					_, a := s.StartRects[edge.Source]
+					_, b := s.StartRects[edge.Target]
+					if edge.Edge && a && b && s.editableEdge(g, edge) {
+						if nodes, ok := clipboardRoutePoints(edge); ok {
+							for _, n := range nodes {
+								s.StartEdgePoints[edge.ID] = append(s.StartEdgePoints[edge.ID], pointFrom(n))
+							}
+						}
+					}
+				}
 			}
 		case "move":
 			s.Pointer = q
@@ -813,6 +787,25 @@ func (s *Session) input(events []Event) {
 			s.DragMode = ""
 			s.Before = nil
 		case "key":
+			if mods(e, "ctrl") || mods(e, "control") || mods(e, "meta") {
+				switch strings.ToLower(e.Key) {
+				case "c":
+					s.button("copy")
+				case "x":
+					s.button("cut")
+				case "v":
+					s.button("paste")
+				case "z":
+					if mods(e, "shift") {
+						s.button("redo")
+					} else {
+						s.button("undo")
+					}
+				case "y":
+					s.button("redo")
+				}
+				continue
+			}
 			switch strings.ToLower(e.Key) {
 			case "delete", "backspace":
 				s.button("delete")
@@ -855,9 +848,20 @@ func (s *Session) input(events []Event) {
 				if len(s.Selected) > 0 {
 					s.change(func() {
 						g := s.graph()
+						moved := map[string]bool{}
 						for _, c := range g.order {
-							if s.Selected[c.ID] && !g.selectedAncestor(c, s.Selected) && !listRow(g, c) {
+							if s.Selected[c.ID] && c.Vertex && !c.Relative && !g.selectedAncestor(c, s.Selected) && !listRow(g, c) {
 								c.move(dx, dy)
+								moved[c.ID] = true
+							}
+						}
+						for _, c := range g.order {
+							if c.Edge && moved[c.Source] && moved[c.Target] && s.editableEdge(g, c) {
+								if pts, ok := clipboardRoutePoints(c); ok {
+									for _, p := range pts {
+										translatedPoint(p, dx, dy)
+									}
+								}
 							}
 						}
 					})
@@ -876,6 +880,22 @@ func (s *Session) applyDrag(q Pt) {
 				c.setRect(resizedTransformed(c, r, s.ResizeSide, s.snap(dx), s.snap(dy), false))
 			} else {
 				c.move(s.snap(dx), s.snap(dy))
+			}
+		}
+	}
+	if s.DragMode == "move" {
+		for id, original := range s.StartEdgePoints {
+			edge := g.cells[id]
+			if !s.editableEdge(g, edge) {
+				continue
+			}
+			nodes, ok := clipboardRoutePoints(edge)
+			if !ok || len(nodes) != len(original) {
+				continue
+			}
+			for i, n := range nodes {
+				n.set("x", fmtNum(original[i].X+s.snap(dx)))
+				n.set("y", fmtNum(original[i].Y+s.snap(dy)))
 			}
 		}
 	}

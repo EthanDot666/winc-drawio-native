@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.24.0
+- Tab-local subgraph clipboard: direct-layer vertices, compatible internal connectors, translated waypoints, new IDs and label offsets; safe Cut and repeated Paste.
+- Refuse external cut links, protected or unsupported cells and recognizable unknown references; copy stays non-mutating.
+- Moving selected endpoint pairs also moves supported route points; 12-node editing protocol with reconnect/delete, lock guard, history, real staged save/reopen. Finite package A complete for supported subset.
+
 ## 0.23.0
 - Native session-only Export panel: drawing or one paper sheet, transparent background, 0–512px border.
 - Verified solid/light member background and real transparent PNG with correct premultiplied alpha including rotated labels; transparent SVG omits background. Whole-paper and crop sizes bounded.
