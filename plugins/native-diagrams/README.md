@@ -40,3 +40,5 @@ approval.
 Author: Ethan Dot. Project LicenseRef-MITNC-1.0; third-party original
 license and notices are in licenses/. The name draw.io is a registered
 trademark of draw.io Ltd.
+
+Basic General shapes and straight wide arrows can now be saved as editable SVG/PNG with complete multipage XML; unknown styles, complex geometry, and rich text still refuse.

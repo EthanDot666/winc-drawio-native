@@ -66,18 +66,32 @@ func extractModel(data []byte) ([]byte, error) {
 		return nil, errors.New("PNG does not contain editable Draw.io XML")
 	}
 	if bytes.Contains(data[:min(512, len(data))], []byte("<svg")) {
-		r, e := parseXML(data)
-		if e != nil {
-			return nil, e
+		// Inspect only the envelope and never interpret/render SVG markup.
+		// Official exports carry this exact inert public SVG 1.1 declaration.
+		// encoding/xml has no external resource loader; other DTDs are refused.
+		d := xml.NewDecoder(bytes.NewReader(data))
+		for {
+			t, e := d.RawToken()
+			if e != nil {
+				return nil, e
+			}
+			switch x := t.(type) {
+			case xml.Directive:
+				if string(x) != `DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd"` {
+					return nil, errors.New("unsupported SVG declaration")
+				}
+			case xml.StartElement:
+				if x.Name.Local != "svg" {
+					return data, nil
+				}
+				for _, a := range x.Attr {
+					if a.Name.Space == "" && a.Name.Local == "content" && a.Value != "" {
+						return embeddedSVGModel(a.Value)
+					}
+				}
+				return nil, errors.New("SVG does not contain editable Draw.io XML")
+			}
 		}
-		if r.Name.Local != "svg" {
-			return data, nil
-		}
-		v := r.get("content")
-		if v == "" {
-			return nil, errors.New("SVG does not contain editable Draw.io XML")
-		}
-		return embeddedSVGModel(v)
 	}
 	return data, nil
 }
@@ -151,11 +165,41 @@ func bounds(p *Page) Rect {
 	for _, c := range cells(p) {
 		if c.Vertex {
 			r := absRect(c, m)
-			add(r.X, r.Y)
-			add(r.X+r.W, r.Y+r.H)
-		} else if c.Edge {
-			for _, pt := range edgePath(c, m) {
+			st := styleMap(c.Style)
+			sh, _ := drawShape(c)
+			q, _ := transformedShape(r, sh, st)
+			for _, pt := range q {
 				add(pt.X, pt.Y)
+			}
+			if c.Value != "" {
+				lb := generalLabelRect(r, sh, st, num(st["fontSize"], 12), 1)
+				add(lb.X, lb.Y)
+				add(lb.X+lb.W, lb.Y+lb.H)
+			}
+		} else if c.Edge {
+			path := edgePath(c, m)
+			st := styleMap(c.Style)
+			for _, pt := range path {
+				add(pt.X, pt.Y)
+			}
+			if flexCell(c) {
+				for _, pt := range flexOutline(path, st, 1) {
+					add(pt.X, pt.Y)
+				}
+			} else {
+				for _, start := range []bool{true, false} {
+					for _, pt := range edgeMarker(path, st, start, 1).points {
+						add(pt.X, pt.Y)
+					}
+				}
+			}
+			if len(path) > 1 && c.Value != "" {
+				pt := path[len(path)/2]
+				if flexCell(c) {
+					pt = Pt{(path[0].X + path[1].X) / 2, (path[0].Y + path[1].Y) / 2}
+				}
+				add(pt.X-80, pt.Y-100)
+				add(pt.X+80, pt.Y+100)
 			}
 		}
 	}
@@ -163,6 +207,9 @@ func bounds(p *Page) Rect {
 }
 func canExport(p *Page) error {
 	b := p.Model.get("background")
+	if p.Model.get("shadow") == "1" || p.Model.get("math") == "1" {
+		return errors.New("page math/shadow effects cannot be faithfully image-exported")
+	}
 	if (b != "" && b != "none" && b != "#ffffff" && b != "#FFFFFF") || p.Model.get("backgroundImage") != "" || p.Model.get("backgroundGradient") != "" {
 		return errors.New("page backgrounds cannot be faithfully image-exported yet; save as .drawio")
 	}
@@ -187,20 +234,33 @@ func canExport(p *Page) error {
 	}
 	m := cellMap(p)
 	for _, c := range cells(p) {
+		sh, _ := drawShape(c)
 		if c.Vertex {
-			if sh, ok := drawShape(c); !ok || isNewGeneral(sh) || lane(c) || c.Relative || !layerCell(g.cells[c.Parent]) {
+			if _, ok := drawShape(c); !ok || lane(c) || c.Relative || !layerCell(g.cells[c.Parent]) {
 				return fmt.Errorf("shape %s uses unsupported geometry; save as .drawio instead", c.ID)
 			}
 		}
-		if flexCell(c) {
-			return fmt.Errorf("wide arrow %s cannot be faithfully image-exported yet; save as .drawio", c.ID)
+		if c.Edge && styleValue(c.Style, "shape") != "" && !flexCell(c) {
+			return fmt.Errorf("unsupported edge shape %s", c.ID)
+		}
+		if c.Edge && !layerCell(g.cells[c.Parent]) {
+			return fmt.Errorf("nested edge %s cannot be faithfully image-exported yet", c.ID)
+		}
+		if flexCell(c) && flexOutline(edgePath(c, m), styleMap(c.Style), 1) == nil {
+			return fmt.Errorf("bent or complex wide arrow %s cannot be faithfully image-exported yet; save as .drawio", c.ID)
 		}
 		if c.Edge && len(edgePath(c, m)) < 2 {
 			return fmt.Errorf("edge %s has unsupported endpoints", c.ID)
 		}
 		for k, v := range styleMap(c.Style) {
-			if !allowed[k] {
+			if !allowed[k] && !generalExportStyle(c, sh, k, v) {
 				return fmt.Errorf("style %s is not supported in image export; save as .drawio", k)
+			}
+			if (k == "fillColor" || k == "strokeColor" || k == "fontColor") && v != "" && v != "none" && (len(v) != 7 || parseColor(v, transparent).A == 0) {
+				return fmt.Errorf("unsupported color %s", v)
+			}
+			if k == "strokeWidth" && (num(v, -1) < 1 || num(v, -1) > 12) || k == "fontSize" && (num(v, -1) < 7 || num(v, -1) > 65) {
+				return fmt.Errorf("unsupported export size %s", v)
 			}
 			if k == "edgeStyle" && v != "orthogonalEdgeStyle" || (k == "endArrow" || k == "startArrow") && !supportedMarker(v) {
 				return fmt.Errorf("unsupported connector style %s", v)
@@ -211,6 +271,40 @@ func canExport(p *Page) error {
 		}
 	}
 	return nil
+}
+
+// Only style keys whose geometry or label semantics have been exercised in
+// the official General palette are admitted. Never accept arbitrary stencils.
+func generalExportStyle(c *Cell, sh, k, v string) bool {
+	switch k {
+	case "perimeter":
+		return sh == "step" && v == "stepPerimeter" || sh == "callout" && v == "calloutPerimeter"
+	case "shapeInside":
+		return isNewGeneral(sh) && v == "1"
+	case "fixedSize":
+		return (sh == "step" || sh == "dataStorage") && v == "1"
+	case "size":
+		return (sh == "step" && styleValue(c.Style, "fixedSize") == "1" || sh == "card" || sh == "callout") && num(v, -1) >= 0
+	case "base":
+		return sh == "callout" && num(v, -1) >= 0
+	case "position":
+		return sh == "callout" && num(v, -1) >= 0 && num(v, -1) <= 1
+	case "tipX", "tipY":
+		return sh == "wedge" && math.Abs(num(v, 5)) <= 4
+	case "verticalLabelPosition":
+		return sh == "actor" && v == "bottom"
+	case "verticalAlign":
+		return sh == "actor" && v == "top" && styleValue(c.Style, "verticalLabelPosition") == "bottom"
+	case "outlineConnect":
+		return sh == "actor" && v == "0"
+	case "labelPerimeter":
+		return sh == "actor" && v == "1"
+	case "defaultLabelBackgroundColor":
+		return flexCell(c) && v == "page"
+	case "labelPadding":
+		return flexCell(c) && v == "0 4"
+	}
+	return false
 }
 func colorSVG(v color.NRGBA) string {
 	if v.A == 0 {
@@ -223,6 +317,7 @@ func exportSVG(p *Page, data []byte, r Rect) ([]byte, error) {
 	fmt.Fprintf(&b, "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"%s\" height=\"%s\" viewBox=\"%s %s %s %s\" content=\"", fmtNum(r.W), fmtNum(r.H), fmtNum(r.X), fmtNum(r.Y), fmtNum(r.W), fmtNum(r.H))
 	xml.EscapeText(&b, data)
 	b.WriteString("\">")
+	fmt.Fprintf(&b, "<rect x=\"%s\" y=\"%s\" width=\"%s\" height=\"%s\" fill=\"#ffffff\"/>", fmtNum(r.X), fmtNum(r.Y), fmtNum(r.W), fmtNum(r.H))
 	points := func(q []Pt) {
 		for _, t := range q {
 			fmt.Fprintf(&b, "%s,%s ", fmtNum(t.X), fmtNum(t.Y))
@@ -246,6 +341,19 @@ func exportSVG(p *Page, data []byte, r Rect) ([]byte, error) {
 			}
 			st := styleMap(c.Style)
 			stroke := parseColor(st["strokeColor"], ink)
+			if flexCell(c) {
+				b.WriteString("<polygon points=\"")
+				points(flexOutline(q, st, 1))
+				fmt.Fprintf(&b, "\" fill=\"%s\" stroke=\"%s\" stroke-width=\"%s\"", colorSVG(parseColor(st["fillColor"], white)), colorSVG(stroke), fmtNum(num(st["strokeWidth"], 1)))
+				if st["dashed"] == "1" {
+					b.WriteString(" stroke-dasharray=\"6 4\"")
+				}
+				b.WriteString("/>")
+				if c.Value != "" {
+					label((q[0].X+q[1].X)/2, (q[0].Y+q[1].Y)/2, num(st["fontSize"], 12), c.Value, parseColor(st["fontColor"], ink))
+				}
+				continue
+			}
 			b.WriteString("<polyline fill=\"none\" points=\"")
 			points(q)
 			fmt.Fprintf(&b, "\" stroke=\"%s\" stroke-width=\"%s\"", colorSVG(stroke), fmtNum(num(st["strokeWidth"], 1)))
@@ -288,19 +396,25 @@ func exportSVG(p *Page, data []byte, r Rect) ([]byte, error) {
 			stroke = parseColor(st["strokeColor"], transparent)
 		}
 		b.WriteString("<polygon points=\"")
-		points(shapePts(r, sh))
+		outline, details := transformedShape(r, sh, st)
+		if sh == "actor" {
+			outline = actorInk(r, st)
+		}
+		points(outline)
 		fmt.Fprintf(&b, "\" fill=\"%s\" stroke=\"%s\" stroke-width=\"%s\"", colorSVG(fill), colorSVG(stroke), fmtNum(num(st["strokeWidth"], 1)))
 		if st["dashed"] == "1" {
 			b.WriteString(" stroke-dasharray=\"6 4\"")
 		}
 		b.WriteString("/>")
-		for _, detail := range shapeDetails(r, sh) {
+		for _, detail := range details {
 			b.WriteString("<polyline fill=\"none\" points=\"")
 			points(detail)
 			fmt.Fprintf(&b, "\" stroke=\"%s\" stroke-width=\"%s\"/>", colorSVG(stroke), fmtNum(num(st["strokeWidth"], 1)))
 		}
 		if c.Value != "" {
-			label(r.X+r.W/2, r.Y+r.H/2, num(st["fontSize"], 12), c.Value, parseColor(st["fontColor"], ink))
+			size := num(st["fontSize"], 12)
+			lb := generalLabelRect(r, sh, st, size, 1)
+			label(lb.X+lb.W/2, lb.Y+lb.H/2, size, c.Value, parseColor(st["fontColor"], ink))
 		}
 	}
 	b.WriteString("</svg>")
@@ -335,7 +449,7 @@ func (s *Session) saveBytes(path string) ([]byte, []byte, error) {
 	im := image.NewNRGBA(image.Rect(0, 0, int(math.Ceil(r.W)), int(math.Ceil(r.H))))
 	p := newPainter(im, 1)
 	p.rect(Rect{0, 0, r.W + 1, r.H + 1}, white)
-	temp := &Session{Doc: s.Doc, Page: s.Page, Zoom: 1, PanX: -r.X, PanY: -r.Y, Selected: map[string]bool{}}
+	temp := &Session{Doc: s.Doc, Page: s.Page, Zoom: 1, PanX: -r.X, PanY: -r.Y, Selected: map[string]bool{}, ReadOnly: true}
 	drawGraph(p, temp, r.W, r.H, 0, 0)
 	var buf bytes.Buffer
 	if e = png.Encode(&buf, im); e != nil {

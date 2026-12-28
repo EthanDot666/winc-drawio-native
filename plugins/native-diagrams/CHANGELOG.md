@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.21.0
+- Open real official editable SVG 1.1 and PNG images with all model pages; recognize the fixed declaration without external loading.
+- Export current visual of verified General shape subset, adjusted wedge/actor bounds, gates and simple straight flex arrows, with full editable multi-page XML.
+- Native staged save/reopen, actual official fixtures, conservative refusal for unsupported content and raster size cap.
+
 ## 0.20.0
 - Native compatible swimlane fold/expand icon and Arrange command, exact alternateBounds dimensions and position synchronization; first-fold caption size approximate.
 - Preserve hidden children and original links. Verified simple orthogonal external links display projected to the visible folded parent without mutating XML or permitting proxy endpoint edits; explicit hidden/complex routes remain hidden.

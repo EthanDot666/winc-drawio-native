@@ -93,7 +93,7 @@ Starting with v0.2.1, this project uses [MIT + NO CLAUDE (MITNC-1.0)](LICENSE), 
 
 ![Seven official synthetic General shapes rendered in the native helper](docs/screenshots/general-seven.png)
 
-The seven new outlines use independent native approximate geometry. Rotation, opacity, outline selection and connection anchors are supported. The UML actor has a separate lower label and the wedge callout extends beyond its nominal box. Original XML is retained, including unknown shape parameters. Select a single top-level editable Step, Card, Callout or Wedge Callout to show yellow control points. The verified fixed-size step notch, card cut, callout base/height and wedge tip are editable by drag with undo/redo. Other shape-specific options and exact image export are not yet supported; retain editable .drawio files. The screenshot is from the helper protocol, not a full Winc desktop window.
+The seven new outlines use independent native approximate geometry. Rotation, opacity, outline selection and connection anchors are supported. The UML actor has a separate lower label and the wedge callout extends beyond its nominal box. Original XML is retained, including unknown shape parameters. Select a single top-level editable Step, Card, Callout or Wedge Callout to show yellow control points. The verified fixed-size step notch, card cut, callout base/height and wedge tip are editable by drag with undo/redo. Other shape-specific options are not yet supported. Basic editable SVG/PNG export is available for the verified General geometry subset; retain .drawio for unknown or complex styles. The screenshot is from the helper protocol, not a full Winc desktop window.
 
 ![Native shape-specific yellow handle after adjustment](docs/screenshots/shape-handles.png)
 
@@ -103,7 +103,7 @@ The seven new outlines use independent native approximate geometry. Rotation, op
 
 ![Color and actual edge attachment](docs/screenshots/logic-arrows-edited.png)
 
-The original General palette OR and AND labels use historical shape keys `xor` and `or` respectively; these are matched by their actual visible geometry. Both are normal vertices. The General single-head and double-head wide arrows are genuine `flexArrow` edges, not vertices: they have free source/target geometry, can attach to real shapes, and support basic straight filled rendering, fill/stroke color and opacity, and editable labels. Other marker types and bent/complex wide-arrow paths are not fully supported; their XML remains intact and preview falls back to an ordinary connector. Exact image export remains conservatively disabled for these new shapes.
+The original General palette OR and AND labels use historical shape keys `xor` and `or` respectively; these are matched by their actual visible geometry. Both are normal vertices. The General single-head and double-head wide arrows are genuine `flexArrow` edges, not vertices: they have free source/target geometry, can attach to real shapes, and support basic straight filled rendering, fill/stroke color and opacity, and editable labels. Other marker types and bent/complex wide-arrow paths are not fully supported; their XML remains intact and preview falls back to an ordinary connector. Basic straight wide arrows and gates can be image-exported; bent arrows and unsupported styles still refuse.
 
 ### Containers and verified List layout
 
@@ -120,3 +120,9 @@ The General Container, Vertical Container, Horizontal Container and List are act
 ![Actual folded parent geometry and read-only projected link](docs/screenshots/folded-connected.png)
 
 ![Reopened expanded parents and original child connection](docs/screenshots/folded-reopened.png)
+
+### Editable image export
+
+Save as `.drawio.svg` or `.drawio.png` through Winc’s staged save. Only the current page is rendered, but the entire editable multipage XML is embedded in the SVG content attribute or PNG mxfile text chunk. Verified General shape outlines, adjusted Step/Card/Callout/Wedge, actor and simple straight wide arrows share native geometry; white background, ordinary colors, bounded plain labels. Rendering is approximate, not pixel-identical to the official site. Real official editable SVG/PNG fixtures import all five pages, and plugin export/reopen preserves the full model. The fixed official SVG 1.1 declaration is recognized without reading external resources; visual SVG markup is ignored on import. Unsupported styles, rich text, rotated or nested geometry, hidden/multiple layers, bent wide arrows and nonwhite backgrounds refuse rather than silently flattening. PNG keeps the existing 4000px per axis / 8M pixels cap.
+
+![Official editable image reopened in native canvas](docs/screenshots/editable-image-reopen.png)

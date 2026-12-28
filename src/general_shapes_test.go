@@ -46,8 +46,8 @@ func TestOfficialSevenGeneralShapes(t *testing.T) {
 			t.Fatal("nonopaque")
 		}
 	}
-	if canExport(s.page()) == nil {
-		t.Fatal("unverified shape export should reject")
+	if canExport(s.page()) != nil {
+		t.Fatal("verified General shape export should succeed")
 	}
 	for _, sh := range newGeneralShapes {
 		id := s.addVertex(sh, "", shapeSize(sh))

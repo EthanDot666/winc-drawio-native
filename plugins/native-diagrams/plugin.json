@@ -4,7 +4,7 @@
   "type": "code",
   "id": "dot.drawio-native",
   "name": "Native Diagrams",
-  "version": "0.20.0",
+  "version": "0.21.0",
   "winc": ">=0.4.0,<0.5.0",
   "license": "LicenseRef-MITNC-1.0",
   "description": "Independent native diagram editor for Winc, supports basic .drawio files (no WebView)",
@@ -44,24 +44,24 @@
     ],
     "binaries": {
       "linux-x64": {
-        "url": "https://github.com/EthanDot666/winc-native-diagrams/releases/download/v0.20.0/winc-native-diagrams-0.20.0-linux-x64.zip",
-        "size": 2295283,
-        "sha256": "61bb8062411749028feff916d645de47bfbf29d7d47ed50309eeda1474c89e15"
+        "url": "https://github.com/EthanDot666/winc-native-diagrams/releases/download/v0.21.0/winc-native-diagrams-0.21.0-linux-x64.zip",
+        "size": 2300273,
+        "sha256": "ab03072474f6597e728ad4c6420806dd9bfe1c8c87dc0c6b405641a80d1ff6eb"
       },
       "windows-x64": {
-        "url": "https://github.com/EthanDot666/winc-native-diagrams/releases/download/v0.20.0/winc-native-diagrams-0.20.0-windows-x64.zip",
-        "size": 2352721,
-        "sha256": "e22a354fded13092280ed45dde9216f91f25db1251aa9a25beed108830192e3e"
+        "url": "https://github.com/EthanDot666/winc-native-diagrams/releases/download/v0.21.0/winc-native-diagrams-0.21.0-windows-x64.zip",
+        "size": 2355221,
+        "sha256": "2ae2b16474ed9beff316db0eabf37ffc4288406b3659881df31f3c92aeb19c75"
       },
       "linux-arm64": {
-        "url": "https://github.com/EthanDot666/winc-native-diagrams/releases/download/v0.20.0/winc-native-diagrams-0.20.0-linux-arm64.zip",
-        "size": 2095252,
-        "sha256": "edf53ae4d84873b1d4e058e30b1e73eeab87353017b60c1af853814144f93c62"
+        "url": "https://github.com/EthanDot666/winc-native-diagrams/releases/download/v0.21.0/winc-native-diagrams-0.21.0-linux-arm64.zip",
+        "size": 2099018,
+        "sha256": "5abe201c0218d617245929b83ceb5010400b2e8c52913c6e37795782f4c2c3fa"
       },
       "windows-arm64": {
-        "url": "https://github.com/EthanDot666/winc-native-diagrams/releases/download/v0.20.0/winc-native-diagrams-0.20.0-windows-arm64.zip",
-        "size": 2129624,
-        "sha256": "2083781122f7c50480bccb630b4a97335b3a2e523298d208904a4fdac1eb3faa"
+        "url": "https://github.com/EthanDot666/winc-native-diagrams/releases/download/v0.21.0/winc-native-diagrams-0.21.0-windows-arm64.zip",
+        "size": 2133381,
+        "sha256": "20b3448e9317ffacf38e09fa1a91631ffc33086656d8de8d3508d62ec570fc98"
       }
     }
   },

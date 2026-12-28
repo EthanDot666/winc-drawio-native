@@ -579,3 +579,7 @@ container expansions, undo/redo, staged save and full protocol reopen.
 Linux helper 36,776 kB RSS; 1000-shape 1280×800 frame reuse 1,339,372
 B/op and 6.43ms, opacity 1,484,759 B/op and 11.04ms (15 iterations).
 Desktop Windows GUI/DWM not independently measured.
+
+## 0.21 editable image export
+
+Actual official Export as SVG/PNG with Include a copy of my diagram and All pages produced a current Page-3 visual plus all five XML pages. The SVG uses a fixed SVG 1.1 declaration with content XML; PNG uses URI-encoded mxfile tEXt before IDAT. Native import reads just the metadata and never opens external SVG resources. The verified General outlines, adjusted controls, actor, gates and straight wide edges now share geometry in native SVG/PNG export; exported visible bounds include the wedge tip, marker and actor label. Complex or unknown styles continue to refuse. Native protocol verifies both real official formats, staged native outputs, untouched original file, and actual native reopen. Official reverse-open cloud file chooser did not complete, and no claim of pixel-identical drawing or Windows full UI is made. Next: conservative style export extension (opacity, grouped compositing, transforms) using verified visual and model samples.

@@ -24,3 +24,5 @@ x64 与 ARM64 版本由项目源代码生成。Winc 0.4.0 正式版使用 Releas
 作者 Ethan Dot，项目许可证 LicenseRef-MITNC-1.0；第三方原许可证及声明见
 licenses/。draw.io 是 draw.io Ltd 的注册商标；本项目独立开发，与该公司及
 Winc 官方无关联或背书。
+
+已验证的基础通用图形及直线粗箭头可另存为内嵌完整多页 XML 的可编辑 PNG/SVG；复杂样式、几何、富文本仍保守拒绝。
