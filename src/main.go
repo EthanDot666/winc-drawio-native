@@ -210,6 +210,9 @@ func (s *Server) ask(t *Session) {
 	if strings.HasPrefix(a.Kind, "geometry:") {
 		title = t.tr("Edit position / size (number)", "编辑位置 / 大小（数字）")
 	}
+	if a.Kind == "layer" {
+		title = t.tr("Rename layer", "重命名图层")
+	}
 	s.request("winc/showInput", Fields{"title": title, "value": a.Value}, func(v json.RawMessage, e error) {
 		if s.Tabs[t.Tab] != t || t.Version != a.Rev || t.Page != a.Page {
 			return
@@ -227,7 +230,11 @@ func (s *Server) ask(t *Session) {
 		t.change(func() {
 			if a.Kind == "page" && t.page().Outer != nil {
 				t.page().Outer.set("name", val)
-			} else if c := cellMap(t.page())[a.Target]; c != nil {
+			} else if a.Kind == "layer" {
+				if c := indexGraph(t.page()).cells[a.Target]; layerCell(c) {
+					c.label(val)
+				}
+			} else if c := cellMap(t.page())[a.Target]; c != nil && indexGraph(t.page()).editable(c.ID) {
 				if strings.HasPrefix(a.Kind, "geometry:") {
 					k := strings.TrimPrefix(a.Kind, "geometry:")
 					n, e := strconv.ParseFloat(strings.TrimSpace(val), 64)

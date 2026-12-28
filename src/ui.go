@@ -57,9 +57,9 @@ func (s *Session) rightW() float64 {
 func (s *Session) canvasRect() Rect {
 	return Rect{s.leftW(), toolbarH, math.Max(1, s.LayoutW-s.leftW()-s.rightW()), math.Max(1, s.LayoutH-toolbarH-footerH)}
 }
-func (s *Session) single() *Cell { return cellMap(s.page())[s.only()] }
+func (s *Session) single() *Cell { return s.graph().cells[s.only()] }
 func (s *Session) hasVertex() bool {
-	for _, c := range cells(s.page()) {
+	for _, c := range s.graph().order {
 		if s.Selected[c.ID] && c.Vertex {
 			return true
 		}
@@ -81,6 +81,8 @@ func (s *Session) buttons(w, h float64) []Button {
 	}
 	no := len(s.Selected) == 0
 	locked := s.ReadOnly
+	propertyLocked := locked || group(s.single())
+	insertLocked := !s.canInsert()
 	// The Winc document tab already supplies the file title and Save command.
 	// We use the first row for a small context header and compact controls below.
 	b("toggleShapes", "▣", 5, 34, 31, 28, !s.HideShapes, false)
@@ -94,14 +96,17 @@ func (s *Session) buttons(w, h float64) []Button {
 		width       float64
 	}{
 		{"undo", "↶", "↶", locked || len(s.Undo) == 0, false, 30}, {"redo", "↷", "↷", locked || len(s.Redo) == 0, false, 30},
-		{"delete", "Delete", "删除", locked || no, false, 48}, {"copy", "Copy", "复制", no, false, 43}, {"paste", "Paste", "粘贴", locked || len(s.Clipboard) == 0, false, 48},
-		{"select", "Select", "选择", false, s.Tool == "select", 49}, {"hand", "Pan", "平移", false, s.Tool == "hand", 43}, {"connect", "Link", "连接", locked, s.Tool == "connect", 45},
+		{"delete", "Delete", "删除", locked || no, false, 48}, {"copy", "Copy", "复制", no, false, 43}, {"paste", "Paste", "粘贴", insertLocked || len(s.Clipboard) == 0, false, 48},
+		{"select", "Select", "选择", false, s.Tool == "select", 49}, {"hand", "Pan", "平移", false, s.Tool == "hand", 43}, {"connect", "Link", "连接", insertLocked, s.Tool == "connect", 45},
 		{"grid", "Grid", "网格", false, s.Grid, 43}, {"reload", "Reload", "重载", s.Dirty(), false, 54},
 	} {
 		if x+a.width < w-42 {
 			b(a.id, s.tr(a.en, a.zh), x, 34, a.width, 28, a.active, a.off)
 			x += a.width + 3
 		}
+	}
+	if w >= 670 {
+		b("toggleLayers", s.tr("Layers", "图层"), w-129, 3, 88, 25, s.PropertyTab == "layers", false)
 	}
 	b("toggleFormat", "▣", w-36, 34, 31, 28, !s.HideFormat, false)
 	// Classic shape library, actual native shape glyphs. Modes selected with
@@ -111,7 +116,7 @@ func (s *Session) buttons(w, h float64) []Button {
 		cw := (lw - 20) / 3
 		for i, id := range uiShapes {
 			y := 110. + float64(i/3)*64
-			b("shape:"+id, s.shapeLabel(id), 8+float64(i%3)*cw, y, cw-3, 60, s.Tool == id, locked)
+			b("shape:"+id, s.shapeLabel(id), 8+float64(i%3)*cw, y, cw-3, 60, s.Tool == id, insertLocked)
 		}
 	}
 	rw := s.rightW()
@@ -124,7 +129,43 @@ func (s *Session) buttons(w, h float64) []Button {
 		for i, a := range [][3]string{{"style", "Style", "样式"}, {"text", "Text", "文本"}, {"arrange", "Arrange", "排列"}} {
 			b("tab:"+a[0], s.tr(a[1], a[2]), left+float64(i)*rw/3, toolbarH, rw/3, 33, tab == a[0], false)
 		}
-		if no {
+		if tab == "layers" {
+			g := s.graph()
+			active := s.activeLayer(g)
+			b("layer:add", s.tr("+ Layer", "+ 图层"), left+8, 105, rw-16, 26, false, locked)
+			b("layer:scrollUp", "▲", left+8, 137, 30, 24, false, s.LayerScroll == 0)
+			b("layer:scrollDown", "▼", left+40, 137, 30, 24, false, s.LayerScroll >= max(0, len(g.layers)-1))
+			b("layer:rename:"+active, s.tr("Rename", "重命名"), left+74, 137, rw-82, 24, false, locked || active == "")
+			// Frontmost layer displayed first; arrows change stacking, not cell parent.
+			for i := len(g.layers) - 1 - s.LayerScroll; i >= 0; i-- {
+				c := g.layers[i]
+				y := 170 + float64(len(g.layers)-1-s.LayerScroll-i)*36
+				if y+30 > h-footerH {
+					break
+				}
+				eye := s.tr("Show", "显示")
+				if g.visible[c.ID] {
+					eye = s.tr("Hide", "隐藏")
+				}
+				lock := s.tr("Lock", "锁")
+				if g.locked[c.ID] {
+					lock = s.tr("Unlock", "解锁")
+				}
+				label := layerName(c)
+				runes := []rune(label)
+				for len(runes) > 2 && measure(string(runes), 12) > rw-132 {
+					runes = runes[:len(runes)-1]
+				}
+				if len(runes) < len([]rune(label)) {
+					label = string(runes) + "…"
+				}
+				b("layer:visible:"+c.ID, eye, left+6, y, 42, 29, g.visible[c.ID], locked)
+				b("layer:lock:"+c.ID, lock, left+50, y, 45, 29, g.locked[c.ID], locked)
+				b("layer:select:"+c.ID, label, left+97, y, rw-151, 29, active == c.ID, false)
+				b("layer:up:"+c.ID, "↑", left+rw-52, y, 22, 29, false, locked || i == len(g.layers)-1)
+				b("layer:down:"+c.ID, "↓", left+rw-28, y, 22, 29, false, locked || i == 0)
+			}
+		} else if no {
 			b("grid", s.tr("Grid", "网格"), left+12, 132, rw-24, 29, s.Grid, false)
 			b("fit", s.tr("Fit drawing", "适应图形"), left+12, 171, rw-24, 30, false, false)
 		} else {
@@ -132,27 +173,31 @@ func (s *Session) buttons(w, h float64) []Button {
 			case "style":
 				sw := (rw - 28) / 5
 				for i, v := range fills {
-					b("set:fillColor:"+v, "", left+12+float64(i%5)*sw, 137+float64(i/5)*27, sw-4, 23, false, locked || !s.hasVertex())
+					b("set:fillColor:"+v, "", left+12+float64(i%5)*sw, 137+float64(i/5)*27, sw-4, 23, false, propertyLocked || !s.hasVertex())
 				}
 				for i, v := range strokes {
-					b("set:strokeColor:"+v, "", left+12+float64(i%5)*sw, 247+float64(i/5)*27, sw-4, 23, false, locked)
+					b("set:strokeColor:"+v, "", left+12+float64(i%5)*sw, 247+float64(i/5)*27, sw-4, 23, false, propertyLocked)
 				}
-				b("adjust:strokeWidth:-1", "−", left+12, 330, 36, 28, false, locked)
-				b("adjust:strokeWidth:1", "+", left+rw-48, 330, 36, 28, false, locked)
+				b("adjust:strokeWidth:-1", "−", left+12, 330, 36, 28, false, propertyLocked)
+				b("adjust:strokeWidth:1", "+", left+rw-48, 330, 36, 28, false, propertyLocked)
 				c := s.single()
 				dashed := c != nil && styleMap(c.Style)["dashed"] == "1"
-				b("toggle:dashed", s.tr("Dashed", "虚线"), left+12, 380, rw-24, 29, dashed, locked)
+				b("toggle:dashed", s.tr("Dashed", "虚线"), left+12, 380, rw-24, 29, dashed, propertyLocked)
 			case "text":
-				b("label", s.tr("Edit label…", "编辑文字…"), left+12, 130, rw-24, 31, false, locked || s.only() == "")
-				b("adjust:fontSize:-1", "−", left+12, 190, 36, 28, false, locked)
-				b("adjust:fontSize:1", "+", left+rw-48, 190, 36, 28, false, locked)
+				b("label", s.tr("Edit label…", "编辑文字…"), left+12, 130, rw-24, 31, false, propertyLocked || s.only() == "")
+				b("adjust:fontSize:-1", "−", left+12, 190, 36, 28, false, propertyLocked)
+				b("adjust:fontSize:1", "+", left+rw-48, 190, 36, 28, false, propertyLocked)
 				sw := (rw - 28) / 5
 				for i, v := range strokes[:8] {
-					b("set:fontColor:"+v, "", left+12+float64(i%5)*sw, 272+float64(i/5)*27, sw-4, 23, false, locked)
+					b("set:fontColor:"+v, "", left+12+float64(i%5)*sw, 272+float64(i/5)*27, sw-4, 23, false, propertyLocked)
 				}
 			case "arrange":
+				g := s.graph()
+				gcs, _ := s.groupable(g)
+				b("group", s.tr("Group", "组合"), left+12, 292, rw-24, 30, false, locked || len(gcs) == 0)
+				b("ungroup", s.tr("Ungroup", "取消组合"), left+12, 329, rw-24, 30, false, locked || s.ungroupable(g) == nil)
 				c := s.single()
-				if c != nil && c.Vertex && !c.Relative {
+				if c != nil && c.Vertex && !c.Relative && !group(c) {
 					for i, a := range []struct {
 						k, en, zh string
 						v         float64
@@ -211,6 +256,8 @@ func (s *Session) uiAction(id string) bool {
 		p, e := strconv.Atoi(strings.TrimPrefix(id, "page:"))
 		if e == nil && p >= 0 && p < len(s.Doc.Pages) {
 			s.Page = p
+			s.Layer = ""
+			s.LayerScroll = 0
 			s.Selected = map[string]bool{}
 			s.LinkFrom = ""
 			s.fit()
@@ -221,7 +268,7 @@ func (s *Session) uiAction(id string) bool {
 	if len(parts) == 3 && parts[0] == "set" {
 		s.change(func() {
 			for _, c := range cells(s.page()) {
-				if s.Selected[c.ID] {
+				if s.Selected[c.ID] && !group(c) {
 					if parts[1] != "fillColor" || c.Vertex {
 						updateStyle(c, parts[1], parts[2])
 					}
@@ -239,7 +286,7 @@ func (s *Session) uiAction(id string) bool {
 			}
 			s.change(func() {
 				for _, c := range cells(s.page()) {
-					if s.Selected[c.ID] {
+					if s.Selected[c.ID] && !group(c) {
 						v := num(styleMap(c.Style)[parts[1]], def)
 						updateStyle(c, parts[1], fmtNum(math.Max(lo, math.Min(hi, v+d))))
 					}
@@ -251,7 +298,7 @@ func (s *Session) uiAction(id string) bool {
 	if len(parts) == 2 && parts[0] == "toggle" {
 		s.change(func() {
 			for _, c := range cells(s.page()) {
-				if s.Selected[c.ID] {
+				if s.Selected[c.ID] && !group(c) {
 					value := "1"
 					if styleMap(c.Style)[parts[1]] == "1" {
 						value = "0"
@@ -263,7 +310,7 @@ func (s *Session) uiAction(id string) bool {
 		return true
 	}
 	if len(parts) == 2 && parts[0] == "geometry" {
-		if c := s.single(); c != nil && c.Vertex && !c.Relative && c.G != nil && !s.ReadOnly {
+		if c := s.single(); c != nil && c.Vertex && !c.Relative && !group(c) && c.G != nil && !s.ReadOnly {
 			s.Ask = &Ask{Kind: "geometry:" + parts[1], Value: c.G.get(parts[1]), Target: c.ID, Page: s.Page, Rev: s.Version}
 		}
 		return true
@@ -326,7 +373,9 @@ func drawChrome(p Painter, s *Session, w, h float64) {
 				p.line(Pt{x + 12, y + 10}, Pt{w - 12, y + 10}, .7, uiLine)
 			}
 		}
-		if len(s.Selected) == 0 {
+		if s.PropertyTab == "layers" {
+			// Layer controls are drawn by the standard button renderer.
+		} else if len(s.Selected) == 0 {
 			line(122, s.tr("Diagram", "绘图"))
 			if h > 270 {
 				p.text(x+12, 236, 11, s.tr("Select a shape to edit", "选择图形以编辑属性"), muted)
@@ -345,7 +394,7 @@ func drawChrome(p Painter, s *Session, w, h float64) {
 				line(257, s.tr("Font color", "文本颜色"))
 			case "arrange":
 				line(119, s.tr("Position and size", "位置和大小"))
-				if c != nil && c.Vertex && !c.Relative {
+				if c != nil && c.Vertex && !c.Relative && !group(c) {
 					for i, v := range []string{"X", "Y", s.tr("Width", "宽度"), s.tr("Height", "高度")} {
 						p.text(x+12, 145+float64(i)*38, 12, v, uiDark)
 					}
@@ -368,7 +417,11 @@ func drawChrome(p Painter, s *Session, w, h float64) {
 				p.rect(b.R, activeBG)
 				p.stroke(rectPts(b.R), .8, uiAccent, true, false)
 			}
-			drawShapeGlyph(p, b.R, strings.TrimPrefix(b.ID, "shape:"), uiDark)
+			fg := uiDark
+			if b.Disabled {
+				fg = muted
+			}
+			drawShapeGlyph(p, b.R, strings.TrimPrefix(b.ID, "shape:"), fg)
 			p.centered(Rect{b.R.X, b.R.Y + b.R.H - 17, b.R.W, 17}, 10, b.Label, uiDark)
 		} else if strings.HasPrefix(b.ID, "set:") {
 			a := strings.Split(b.ID, ":")

@@ -4,6 +4,8 @@ Independent native diagram editor plugin for Winc 0.4.0, supporting basic .drawi
 ## Features
 Classic-inspired editor layout: top toolbar, draggable shape library, gridded canvas, Style/Text/Arrange property panel and bottom page tabs. The right panel offers direct colors, line widths, dashed lines, font size and precise geometry inputs. Panes can be collapsed. Click a library shape to insert it, drag it to place it, use eight resize handles and drag a selected/hovered shape’s connection arrows. Existing explicit connector waypoints can be moved; fixed terminal anchors are preserved. No additional runtime or browser.
 
+The Layers button opens a native layer panel with visibility, lock, active-layer selection, creation, rename and stacking controls. Hidden attached endpoints suppress the cross-layer connector without losing its XML. Locked shapes stay visible but cannot be selected or modified. Arrange → Group/Ungroup supports plain top-level sibling vertices; select a group normally, Alt-click to edit its unlocked child. Grouped children retain their original geometry and external references. Complex nested-group transforms and multi-layer image export are deliberately not supported yet.
+
 ## Screenshots
 
 These are actual RGBA frames rendered by the compiled native plugin via Winc's canvas protocol, using a synthetic demo diagram. They show the plug-in area only, not the full Winc desktop window: this test environment cannot start a graphical display. Full-window screenshots from Windows Winc will be added after verification.
@@ -24,11 +26,15 @@ These are actual RGBA frames rendered by the compiled native plugin via Winc's c
 
 ![Connector editing](docs/screenshots/connectors.png)
 
+**Layers** — original-editor fixture, cross-layer connector, stacking and native layer controls.
+
+![Layers panel](docs/screenshots/layers.png)
+
 ## Roadmap and performance
 
 See [development roadmap](ROADMAP.md). Native frame reuse avoids allocating a new
 4.096 MB 1280×800 raster on every same-size frame. A representative 1000×700
-Linux protocol run measured approximately 36 MiB helper RSS; Windows and total
+Linux protocol run measured approximately 37 MiB helper RSS (about 42 MiB after the extended layers test); Windows and total
 Winc/DWM usage are not inferred from that number. A real diagram created in
 the official web editor was edited through the native protocol, then its
 saved graph XML was applied successfully in the official editor. This is a

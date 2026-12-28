@@ -61,6 +61,9 @@ type Session struct {
 	InitialView                         bool
 	HideShapes, HideFormat              bool
 	PropertyTab, Hover, PaletteDrag     string
+	Layer                               string
+	LayerScroll                         int
+	FrameGraph                          *graphIndex
 	Pointer                             Pt
 	HoverCell, ResizeSide, WaypointEdge string
 	WaypointIndex                       int
@@ -82,6 +85,8 @@ func (s *Session) load(data []byte) error {
 	}
 	s.Doc = d
 	s.Page = 0
+	s.Layer = ""
+	s.LayerScroll = 0
 	s.Grid = s.page().Model.get("grid") != "0"
 	s.Selected = map[string]bool{}
 	s.Undo = nil
@@ -125,12 +130,13 @@ func (s *Session) initView() {
 	s.InitialView = true
 }
 func (s *Session) fit() {
-	cs := cells(s.page())
-	m := cellMap(s.page())
+	g := s.graph()
+	cs := g.order
+	m := g.cells
 	minx, miny, maxx, maxy := 0., 0., 600., 360.
 	first := true
 	for _, c := range cs {
-		if !c.Vertex {
+		if !c.Vertex || !g.visible[c.ID] {
 			continue
 		}
 		r := absRect(c, m)
@@ -194,6 +200,7 @@ func (s *Session) change(f func()) {
 	b := s.data()
 	page := s.Page
 	f()
+	s.sanitizeSelection()
 	s.push(b, page)
 }
 func (s *Session) history(redo bool) {
@@ -216,6 +223,10 @@ func (s *Session) history(redo bool) {
 	s.HistoryBytes += len(current) - len(last.Bytes)
 	s.Doc = d
 	s.Page = min(last.Page, len(d.Pages)-1)
+	s.Layer = ""
+	s.LayerScroll = 0
+	s.HoverCell = ""
+	s.LinkFrom = ""
 	s.Selected = map[string]bool{}
 	s.CurrentHash = sha256.Sum256(last.Bytes)
 	s.Version++
@@ -231,23 +242,21 @@ func mods(e Event, k string) bool {
 }
 func (s *Session) hit(x, y float64) string {
 	q := s.world(Pt{x, y})
-	cs := cells(s.page())
-	m := cellMap(s.page())
-	for i := len(cs) - 1; i >= 0; i-- {
-		c := cs[i]
-		if c.Vertex && absRect(c, m).contains(q.X, q.Y) {
-			return c.ID
-		}
-	}
-	for i := len(cs) - 1; i >= 0; i-- {
-		c := cs[i]
-		if !c.Edge {
+	g := s.graph()
+	for i := len(g.order) - 1; i >= 0; i-- {
+		c := g.order[i]
+		if !g.editable(c.ID) {
 			continue
 		}
-		a := edgePath(c, m)
-		for j := 1; j < len(a); j++ {
-			if distance(q, a[j-1], a[j]) < 6/s.Zoom {
-				return c.ID
+		if c.Vertex && absRect(c, g.cells).contains(q.X, q.Y) {
+			return c.ID
+		}
+		if c.Edge {
+			a := edgePath(c, g.cells)
+			for j := 1; j < len(a); j++ {
+				if distance(q, a[j-1], a[j]) < 6/s.Zoom {
+					return c.ID
+				}
 			}
 		}
 	}
@@ -274,16 +283,20 @@ func (s *Session) dragRect() Rect {
 	return Rect{math.Min(s.Start.X, s.End.X), math.Min(s.Start.Y, s.End.Y), math.Abs(s.Start.X - s.End.X), math.Abs(s.Start.Y - s.End.Y)}
 }
 func (s *Session) textAsk() {
-	if c := cellMap(s.page())[s.only()]; c != nil {
+	if c := cellMap(s.page())[s.only()]; c != nil && !group(c) && !s.ReadOnly && s.graph().editable(c.ID) {
 		s.Ask = &Ask{Kind: "label", Value: plain(c.Value), Target: c.ID, Page: s.Page, Rev: s.Version}
 	}
 }
 func (s *Session) button(id string) {
-	if s.uiAction(id) {
+	s.sanitizeSelection()
+	if s.layerAction(id) || s.groupAction(id) || s.uiAction(id) {
 		return
 	}
 	switch id {
 	case "select", "hand", "rect", "round", "ellipse", "diamond", "note", "text", "triangle", "hexagon", "connect":
+		if id != "select" && id != "hand" && !s.canInsert() {
+			return
+		}
 		s.Tool = id
 		s.LinkFrom = ""
 		s.Message = ""
@@ -301,7 +314,11 @@ func (s *Session) button(id string) {
 		}
 	case "delete":
 		if len(s.Selected) > 0 {
-			s.change(func() { s.page().remove(s.Selected); s.Selected = map[string]bool{} })
+			if s.canDelete() {
+				s.change(func() { s.page().remove(s.Selected); s.Selected = map[string]bool{} })
+			} else {
+				s.Message = s.tr("Selection has locked attachments", "所选图形存在锁定的关联对象")
+			}
 		}
 	case "label":
 		s.textAsk()
@@ -314,7 +331,7 @@ func (s *Session) button(id string) {
 			key := id + "Color"
 			s.change(func() {
 				for _, c := range cells(s.page()) {
-					if !s.Selected[c.ID] {
+					if !s.Selected[c.ID] || group(c) {
 						continue
 					}
 					palette := []string{"#dae8fc", "#d5e8d4", "#fff2cc", "#f8cecc", "#e1d5e7", "#ffffff", "none"}
@@ -349,11 +366,20 @@ func (s *Session) button(id string) {
 			s.Page = min(len(s.Doc.Pages)-1, s.Page+1)
 		}
 		s.Selected = map[string]bool{}
+		s.Layer = ""
+		s.LayerScroll = 0
 		s.LinkFrom = ""
 		s.fit()
 	case "addPage":
 		if len(s.Doc.Pages) < 200 {
-			s.change(func() { s.Doc.addPage(); s.Page = len(s.Doc.Pages) - 1; s.Selected = map[string]bool{}; s.fit() })
+			s.change(func() {
+				s.Doc.addPage()
+				s.Page = len(s.Doc.Pages) - 1
+				s.Layer = ""
+				s.LayerScroll = 0
+				s.Selected = map[string]bool{}
+				s.fit()
+			})
 		}
 	case "renamePage":
 		if s.page().Outer != nil {
@@ -369,15 +395,16 @@ func (s *Session) button(id string) {
 }
 func (s *Session) copyCells() {
 	s.Clipboard = nil
-	for _, c := range cells(s.page()) {
-		if s.Selected[c.ID] && c.Vertex && !c.Relative && c.Parent == "1" {
+	g := s.graph()
+	for _, c := range g.order {
+		if s.Selected[c.ID] && g.editable(c.ID) && c.Vertex && !c.Relative && layerCell(g.cells[c.Parent]) && len(g.children[c.ID]) == 0 {
 			s.Clipboard = append(s.Clipboard, cloneNode(c.Outer))
 		}
 	}
 	s.Message = fmt.Sprintf("Copied %d top-level shapes internally", len(s.Clipboard))
 }
 func (s *Session) pasteCells() {
-	if len(s.Clipboard) == 0 {
+	if len(s.Clipboard) == 0 || !s.canInsert() {
 		return
 	}
 	s.change(func() {
@@ -396,6 +423,8 @@ func (s *Session) pasteCells() {
 			if inner != c && inner.get("id") != "" {
 				inner.set("id", id)
 			}
+			idx := s.graph()
+			inner.set("parent", s.activeLayer(idx))
 			g := inner.child("mxGeometry")
 			if g != nil {
 				g.set("x", fmtNum(num(g.get("x"), 0)+20))
@@ -414,6 +443,9 @@ func (s *Session) input(events []Event) {
 		}
 		if math.IsNaN(e.X) || math.IsNaN(e.Y) || math.IsInf(e.X, 0) || math.IsInf(e.Y, 0) {
 			continue
+		}
+		if e.Type == "down" || e.Type == "key" {
+			s.sanitizeSelection()
 		}
 		q := Pt{e.X, e.Y}
 		world := s.world(q)
@@ -478,6 +510,9 @@ func (s *Session) input(events []Event) {
 				continue
 			}
 			if s.Tool == "connect" {
+				if !s.canInsert() {
+					continue
+				}
 				id := s.hit(e.X, e.Y)
 				if c := cellMap(s.page())[id]; c != nil && c.Vertex {
 					if s.LinkFrom == "" {
@@ -487,7 +522,7 @@ func (s *Session) input(events []Event) {
 					} else {
 						from := s.LinkFrom
 						s.change(func() {
-							id := s.page().addEdge(from, id)
+							id := s.addEdge(from, id)
 							if id != "" {
 								s.Selected = map[string]bool{id: true}
 							}
@@ -499,6 +534,9 @@ func (s *Session) input(events []Event) {
 				continue
 			}
 			if s.Tool != "select" {
+				if !s.canInsert() {
+					continue
+				}
 				s.DragMode = "draw"
 				continue
 			}
@@ -507,6 +545,16 @@ func (s *Session) input(events []Event) {
 				continue
 			}
 			id := s.hit(e.X, e.Y)
+			if !mods(e, "alt") {
+				g := s.graph()
+				for n := 0; n < 128; n++ {
+					c := g.cells[id]
+					if c == nil || !group(g.cells[c.Parent]) || !g.editable(c.Parent) {
+						break
+					}
+					id = c.Parent
+				}
+			}
 			if id == "" {
 				if !mods(e, "shift") {
 					s.Selected = map[string]bool{}
@@ -532,8 +580,9 @@ func (s *Session) input(events []Event) {
 				s.Before = s.data()
 				s.BeforePage = s.Page
 				s.StartRects = map[string]Rect{}
+				g := s.graph()
 				for sid := range s.Selected {
-					if c := m[sid]; c != nil && c.Vertex && !c.Relative && !s.Selected[c.Parent] {
+					if c := m[sid]; c != nil && c.Vertex && !c.Relative && !g.selectedAncestor(c, s.Selected) {
 						s.StartRects[sid] = c.Rect
 					}
 				}
@@ -611,17 +660,28 @@ func (s *Session) input(events []Event) {
 					r = Rect{s.Start.X, s.Start.Y, size.W, size.H}
 				}
 				shape := s.Tool
-				s.change(func() { id := s.page().addVertex(shape, "", r); s.Selected = map[string]bool{id: true} })
+				s.change(func() {
+					id := s.addVertex(shape, "", r)
+					if id != "" {
+						s.Selected = map[string]bool{id: true}
+					}
+				})
 				s.Tool = "select"
 			} else if s.DragMode == "marquee" {
 				r := s.dragRect()
-				m := cellMap(s.page())
-				for _, c := range m {
-					if c.Vertex {
+				g := s.graph()
+				m := g.cells
+				for _, c := range g.order {
+					if c.Vertex && g.editable(c.ID) {
 						a := absRect(c, m)
 						if r.contains(a.X, a.Y) && r.contains(a.X+a.W, a.Y+a.H) {
 							s.Selected[c.ID] = true
 						}
+					}
+				}
+				for id := range s.Selected {
+					if c := g.cells[id]; c != nil && g.selectedAncestor(c, s.Selected) {
+						delete(s.Selected, id)
 					}
 				}
 			}
@@ -669,8 +729,9 @@ func (s *Session) input(events []Event) {
 				}
 				if len(s.Selected) > 0 {
 					s.change(func() {
-						for _, c := range cells(s.page()) {
-							if s.Selected[c.ID] && !s.Selected[c.Parent] {
+						g := s.graph()
+						for _, c := range g.order {
+							if s.Selected[c.ID] && !g.selectedAncestor(c, s.Selected) {
 								c.move(dx, dy)
 							}
 						}
@@ -682,9 +743,9 @@ func (s *Session) input(events []Event) {
 }
 func (s *Session) applyDrag(q Pt) {
 	dx, dy := q.X-s.Start.X, q.Y-s.Start.Y
-	m := cellMap(s.page())
+	g := s.graph()
 	for id, r := range s.StartRects {
-		if c := m[id]; c != nil && c.G != nil {
+		if c := g.cells[id]; c != nil && c.G != nil && g.editable(id) {
 			c.Rect = r
 			if s.DragMode == "resize" {
 				c.setRect(resized(r, s.ResizeSide, s.snap(dx), s.snap(dy)))

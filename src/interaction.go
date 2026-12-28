@@ -66,20 +66,21 @@ func nearestPort(r Rect, q Pt) port {
 	return best
 }
 func (s *Session) portOwner(m map[string]*Cell) *Cell {
-	if s.Doc == nil || s.ReadOnly || s.Tool != "select" || s.DragMode != "" {
+	if s.Doc == nil || s.ReadOnly || s.Tool != "select" || s.DragMode != "" || !s.canInsert() {
 		return nil
 	}
-	if c := m[s.HoverCell]; c != nil && c.Vertex && !c.Relative {
+	g := s.graph()
+	if c := m[s.HoverCell]; c != nil && c.Vertex && !c.Relative && g.editable(c.ID) && !group(c) {
 		return c
 	}
-	if c := m[s.only()]; c != nil && c.Vertex && !c.Relative {
+	if c := m[s.only()]; c != nil && c.Vertex && !c.Relative && g.editable(c.ID) && !group(c) {
 		return c
 	}
 	return nil
 }
 func (s *Session) startControl(q Pt, m map[string]*Cell) bool {
-	if c := m[s.only()]; c != nil {
-		if c.Vertex && !c.Relative {
+	if c := m[s.only()]; c != nil && s.graph().editable(c.ID) {
+		if c.Vertex && !c.Relative && !group(c) {
 			for _, h := range resizeHandles(s.screenRect(absRect(c, m))) {
 				if near(q, h.At, 6) {
 					s.DragMode = "resize"
@@ -135,7 +136,7 @@ func explicitWaypoints(c *Cell) []*Node {
 }
 func (s *Session) applyWaypoint(q Pt) {
 	c := cellMap(s.page())[s.WaypointEdge]
-	if c == nil {
+	if c == nil || !s.graph().editable(c.ID) {
 		return
 	}
 	way := explicitWaypoints(c)
@@ -157,7 +158,7 @@ func (s *Session) finishQuickLink(q Pt) {
 	}
 	dst := nearestPort(s.screenRect(absRect(b, m)), q)
 	s.change(func() {
-		id := s.page().addEdge(from, target)
+		id := s.addEdge(from, target)
 		if id == "" {
 			return
 		}
@@ -192,14 +193,19 @@ func (s *Session) placePalette(shape string, center Pt, stagger bool) {
 			}
 		}
 	}
-	s.change(func() { id := s.page().addVertex(shape, "", r); s.Selected = map[string]bool{id: true} })
+	s.change(func() {
+		id := s.addVertex(shape, "", r)
+		if id != "" {
+			s.Selected = map[string]bool{id: true}
+		}
+	})
 	s.Tool = "select"
 }
 func drawInteraction(p Painter, s *Session) {
 	if s.Doc == nil || (s.DragMode == "" && s.HoverCell == "" && len(s.Selected) == 0) {
 		return
 	}
-	m := cellMap(s.page())
+	m := s.graph().cells
 	if s.DragMode == "quicklink" {
 		if c := m[s.LinkFrom]; c != nil {
 			r := s.screenRect(absRect(c, m))

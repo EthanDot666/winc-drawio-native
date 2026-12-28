@@ -395,7 +395,7 @@ type Cell struct {
 	Vertex, Edge, Relative                   bool
 }
 
-func cells(p *Page) []*Cell {
+func allCells(p *Page) []*Cell {
 	r := p.Model.child("root")
 	out := []*Cell{}
 	for _, outer := range r.Kids {
@@ -423,6 +423,14 @@ func cells(p *Page) []*Cell {
 			c.Rect = Rect{num(c.G.get("x"), 0), num(c.G.get("y"), 0), num(c.G.get("width"), 0), num(c.G.get("height"), 0)}
 			c.Relative = c.G.get("relative") == "1"
 		}
+		out = append(out, c)
+	}
+	return out
+}
+func cells(p *Page) []*Cell {
+	cs := allCells(p)
+	out := cs[:0]
+	for _, c := range cs {
 		if c.Vertex || c.Edge {
 			out = append(out, c)
 		}
@@ -441,7 +449,7 @@ func absRect(c *Cell, m map[string]*Cell) Rect {
 	seen := map[string]bool{c.ID: true}
 	for parent := m[c.Parent]; parent != nil && !seen[parent.ID]; parent = m[parent.Parent] {
 		seen[parent.ID] = true
-		if c.Relative {
+		if c.Relative && parent.ID == c.Parent {
 			r.X *= parent.Rect.W
 			r.Y *= parent.Rect.H
 		}

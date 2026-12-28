@@ -162,6 +162,15 @@ func bounds(p *Page) Rect {
 	return Rect{minX - 24, minY - 24, math.Max(100, maxX-minX+48), math.Max(100, maxY-minY+48)}
 }
 func canExport(p *Page) error {
+	g := indexGraph(p)
+	if len(g.layers) != 1 {
+		return errors.New("multiple layers are not supported in image export yet; save as .drawio")
+	}
+	for _, c := range g.order {
+		if !g.visible[c.ID] {
+			return errors.New("hidden cells are not supported in image export yet; save as .drawio")
+		}
+	}
 	for _, n := range p.Model.child("root").Kids {
 		if n.Kind == 0 && n.Name.Local == "mxCell" && n.get("parent") == "0" &&
 			(n.get("visible") == "0" || n.get("visible") == "false") {
@@ -217,41 +226,42 @@ func exportSVG(p *Page, data []byte, r Rect) ([]byte, error) {
 		xml.EscapeText(&b, []byte(v))
 		b.WriteString("</text>")
 	}
-	cs := cells(p)
-	m := cellMap(p)
-	for _, c := range cs {
-		if !c.Edge {
+	g := indexGraph(p)
+	m := g.cells
+	for _, c := range g.order {
+		if !g.visible[c.ID] {
 			continue
 		}
-		q := edgePath(c, m)
-		if len(q) < 2 {
-			continue
-		}
-		st := styleMap(c.Style)
-		stroke := parseColor(st["strokeColor"], ink)
-		b.WriteString("<polyline fill=\"none\" points=\"")
-		points(q)
-		fmt.Fprintf(&b, "\" stroke=\"%s\" stroke-width=\"%s\"", colorSVG(stroke), fmtNum(num(st["strokeWidth"], 1)))
-		if st["dashed"] == "1" {
-			b.WriteString(" stroke-dasharray=\"6 4\"")
-		}
-		b.WriteString("/>")
-		if st["endArrow"] != "none" {
-			a, z := q[len(q)-2], q[len(q)-1]
-			d := math.Hypot(z.X-a.X, z.Y-a.Y)
-			if d > 0 {
-				ux, uy := (z.X-a.X)/d, (z.Y-a.Y)/d
-				b.WriteString("<polygon points=\"")
-				points([]Pt{z, {z.X - 10*ux + 4*uy, z.Y - 10*uy - 4*ux}, {z.X - 10*ux - 4*uy, z.Y - 10*uy + 4*ux}})
-				fmt.Fprintf(&b, "\" fill=\"%s\"/>", colorSVG(stroke))
+		if c.Edge {
+			q := edgePath(c, m)
+			if len(q) < 2 {
+				continue
 			}
+			st := styleMap(c.Style)
+			stroke := parseColor(st["strokeColor"], ink)
+			b.WriteString("<polyline fill=\"none\" points=\"")
+			points(q)
+			fmt.Fprintf(&b, "\" stroke=\"%s\" stroke-width=\"%s\"", colorSVG(stroke), fmtNum(num(st["strokeWidth"], 1)))
+			if st["dashed"] == "1" {
+				b.WriteString(" stroke-dasharray=\"6 4\"")
+			}
+			b.WriteString("/>")
+			if st["endArrow"] != "none" {
+				a, z := q[len(q)-2], q[len(q)-1]
+				d := math.Hypot(z.X-a.X, z.Y-a.Y)
+				if d > 0 {
+					ux, uy := (z.X-a.X)/d, (z.Y-a.Y)/d
+					b.WriteString("<polygon points=\"")
+					points([]Pt{z, {z.X - 10*ux + 4*uy, z.Y - 10*uy - 4*ux}, {z.X - 10*ux - 4*uy, z.Y - 10*uy + 4*ux}})
+					fmt.Fprintf(&b, "\" fill=\"%s\"/>", colorSVG(stroke))
+				}
+			}
+			if c.Value != "" {
+				v := q[len(q)/2]
+				label(v.X, v.Y-8, num(st["fontSize"], 12), c.Value, parseColor(st["fontColor"], ink))
+			}
+			continue
 		}
-		if c.Value != "" {
-			v := q[len(q)/2]
-			label(v.X, v.Y-8, num(st["fontSize"], 12), c.Value, parseColor(st["fontColor"], ink))
-		}
-	}
-	for _, c := range cs {
 		if !c.Vertex {
 			continue
 		}

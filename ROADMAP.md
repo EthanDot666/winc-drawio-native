@@ -112,3 +112,41 @@ layer lock is `style="locked=1;"`, layer ordering follows root subtree order,
 and connector ownership, endpoint IDs, group ancestry and explicit waypoints
 were preserved. The next increment must verify native rendering/selection
 against these observations, not just parse the XML.
+
+## 0.4.0 milestone: layers and basic groups
+
+Round goal delivered to the dedicated Feishu group on 2026-12-28 after
+Ethan requested round-start notices in the middle of this round. The
+real upstream fixture is the acceptance basis; no private diagrams used.
+
+- Hierarchy-aware ephemeral index: inherited visibility/locks, cycle
+  protection, layer/subtree stacking and matched hit testing. An edge whose
+  owner or attached endpoint is hidden is not drawn; metadata remains.
+- Native layer panel: reveal/hide, lock/unlock, active layer, add/rename,
+  row scroll and layer stacking. New shapes, connectors and paste use active
+  editable layer. Locked connected edges cannot be removed by a cascading
+  delete. Group containers do not paint a background. Existing groups move
+  with children; basic same-layer sibling grouping/ungrouping preserves
+  absolute geometry and external connector IDs; Alt-click accesses children.
+  Nested transforms, group scaling and complex group edge geometry remain
+  separate future work. Multi-layer/hidden image export refuses safely.
+- A synchronous frame shares its hierarchy index across rendering, controls
+  and hit-independent chrome, then releases it rather than retaining another
+  document model. On Linux 1280×800, 3 iterations: with frame reuse 20 shapes
+  1,582,565 B/op; 200 shapes 5,191,362 B/op; 1000 shapes 4,598,813 B/op.
+  Compared to 0.3.0's earlier measurements the 1000-shape row is ~11% higher;
+  initial naive index implementation consumed ~7.0 MB/op, eliminated by
+  sharing one frame index. Frame reuse still saves ~4.096 MB per frame.
+- The new tests assert overlap pixel colors and draw order, hide/show and
+  undo/redo, hidden source and target, locked click/drag/marquee and cascading
+  deletion, group geometry and connection preservation. Native integration
+  drives the actual binary and saves its layer edits into the staged XML.
+  Windows UI remains unverified.
+
+Next round: connector endpoints, segment edits and supported arrow styles.
+Operate the original editor using a synthetic fixture and state specific
+acceptance tests before expanding functionality.
+
+Final post-optimization native protocol measurements (1000×700, one
+representative run each): core manipulation 37,240 kB VmRSS, layer editing
+43,332 kB VmRSS. Actual Windows Winc/DWM not measured.

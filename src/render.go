@@ -523,6 +523,8 @@ func renderFrameInto(s *Session, w, h int, scale float64, reuse *image.NRGBA) *i
 		p.text(20, 45, 14, s.Message, ink)
 		return im
 	}
+	s.FrameGraph = indexGraph(s.page())
+	defer func() { s.FrameGraph = nil }()
 	s.LayoutW = logicalW
 	s.LayoutH = logicalH
 	s.initView()
@@ -577,40 +579,37 @@ func renderFrameInto(s *Session, w, h int, scale float64, reuse *image.NRGBA) *i
 }
 
 func drawGraph(p Painter, s *Session, logicalW, logicalH, minX, minY float64) {
-	cs := cells(s.page())
-	m := map[string]*Cell{}
-	for _, c := range cs {
-		m[c.ID] = c
-	}
-	// Edges first, then nodes. Shapes are drawn using the same geometry used for hit-testing.
-	for _, c := range cs {
-		if !c.Edge {
+	g := s.graph()
+	m := g.cells
+	for _, c := range g.order {
+		if !g.visible[c.ID] {
 			continue
 		}
-		pts := edgePath(c, m)
-		if len(pts) < 2 {
+		if c.Edge {
+			pts := edgePath(c, m)
+			if len(pts) < 2 {
+				continue
+			}
+			for i, q := range pts {
+				pts[i] = s.screen(q)
+			}
+			st := styleMap(c.Style)
+			col := parseColor(st["strokeColor"], ink)
+			if s.Selected[c.ID] && g.editable(c.ID) {
+				col = blue
+			}
+			sw := math.Max(1, math.Min(12, num(st["strokeWidth"], 1)*s.Zoom))
+			p.stroke(pts, sw, col, false, st["dashed"] == "1")
+			if st["endArrow"] != "none" {
+				arrow(p, pts[len(pts)-2], pts[len(pts)-1], col)
+			}
+			if c.Value != "" {
+				q := pts[len(pts)/2]
+				size := math.Max(7, math.Min(65, num(st["fontSize"], 12)*s.Zoom))
+				p.centered(Rect{q.X - 80, q.Y - size*1.6, 160, size * 1.6}, size, plain(c.Value), parseColor(st["fontColor"], ink))
+			}
 			continue
 		}
-		for i, q := range pts {
-			pts[i] = s.screen(q)
-		}
-		st := styleMap(c.Style)
-		col := parseColor(st["strokeColor"], ink)
-		if s.Selected[c.ID] {
-			col = blue
-		}
-		sw := math.Max(1, math.Min(12, num(st["strokeWidth"], 1)*s.Zoom))
-		p.stroke(pts, sw, col, false, st["dashed"] == "1")
-		if st["endArrow"] != "none" {
-			arrow(p, pts[len(pts)-2], pts[len(pts)-1], col)
-		}
-		if c.Value != "" {
-			q := pts[len(pts)/2]
-			size := math.Max(7, math.Min(65, num(st["fontSize"], 12)*s.Zoom))
-			p.centered(Rect{q.X - 80, q.Y - size*1.6, 160, size * 1.6}, size, plain(c.Value), parseColor(st["fontColor"], ink))
-		}
-	}
-	for _, c := range cs {
 		if !c.Vertex {
 			continue
 		}
@@ -635,6 +634,10 @@ func drawGraph(p Painter, s *Session, logicalW, logicalH, minX, minY float64) {
 			fill = parseColor(st["fillColor"], transparent)
 			stroke = parseColor(st["strokeColor"], transparent)
 		}
+		if group(c) {
+			fill, stroke = transparent, transparent
+			ok = true
+		}
 		if !ok {
 			fill = color.NRGBA{255, 247, 237, 255}
 			stroke = color.NRGBA{234, 88, 12, 255}
@@ -646,8 +649,11 @@ func drawGraph(p Painter, s *Session, logicalW, logicalH, minX, minY float64) {
 			label = "[" + st["shape"] + "] " + label
 		}
 		p.centered(Rect{r.X + 4, r.Y + 2, math.Max(1, r.W-8), math.Max(1, r.H-4)}, math.Max(7, math.Min(65, num(st["fontSize"], 12)*s.Zoom)), label, parseColor(st["fontColor"], ink))
-		if s.Selected[c.ID] {
+		if s.Selected[c.ID] && g.editable(c.ID) {
 			p.stroke(rectPts(r), 1.6, blue, true, true)
+			if group(c) {
+				continue
+			}
 			for _, h := range resizeHandles(r) {
 				q := h.At
 				p.rect(Rect{q.X - 3.5, q.Y - 3.5, 7, 7}, white)
