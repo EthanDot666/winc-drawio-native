@@ -273,3 +273,34 @@ Next round: text style/alignment and basic inline-format rendering while
 preserving document data, or native packaging/registry-safe CI groundwork if
 user prioritizes marketplace readiness; no public registration submission
 without specific authorization.
+
+
+## 0.10.0 milestone: text formatting and basic rich labels
+Round goal delivered to Feishu at 20:37 UTC+08. Actual official Classic
+Text interaction: selected a synthetic Start rectangle, applied bold and
+italic, then horizontal left and vertical top, visibly placing the text at
+the upper-left. Native implementation independently adds B/I/U/S, a custom
+hex color input, and all three horizontal and vertical alignments. Inert
+HTML preview supports a bounded subset of inline formatting while source
+markup (even unsupported tags) remains unchanged unless directly edited;
+HTML input shows the original markup and cancellation is non-destructive.
+Drawing follows basic shape rotation using a bounded temporary premultiplied
+raster with bilinear sampling, without spinning up a browser or using an
+extra whole-frame buffer. Excessively large masks fall back to unrotated
+preview. Image export remains conservative for styled/complex rich or
+rotated content.
+
+38 Go tests, vet, eight live compiled stdio harnesses, Winc stable 0.4.0
+check/pack and Windows/Linux x64 builds. Text sample is a synthetic fixture,
+not claimed to be an actual official XML download. Linux helper RSS in the
+new text protocol 33,212 kB (1000×700); core plain protocol 31,296 kB.
+The 1000-shape plain benchmark at 1280×800, 15 iterations, 1,332,298 B/op
+and 5.39 ms, compared with v0.9.0 1,415,943 B/op and 5.06 ms. This is an
+observed same-host run, not a Windows or total Winc RAM measurement.
+Windows GUI and native IME remain untested; screenshot comes from actual
+compiled plugin RGBA protocol, excluding Winc desktop chrome.
+
+Next milestone: stable-native Style panel improvements, including
+whole-cell opacity and custom fill/stroke color, plus representative official
+diagram compatibility checks. Continue rejecting unsupported image
+export until proven faithful, and preserve original source attributes.

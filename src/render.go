@@ -1,14 +1,12 @@
 package main
 
 import (
-	"html"
 	"image"
 	"image/color"
 	"image/draw"
 	"math"
 	"os"
 	"path/filepath"
-	"regexp"
 	"runtime"
 	"strconv"
 	"strings"
@@ -310,18 +308,6 @@ func (p Painter) centered(r Rect, size float64, t string, c color.NRGBA) {
 	}
 }
 
-var tags = regexp.MustCompile("<[^>]*>")
-var br = regexp.MustCompile("(?i)<(?:br\\s*/?|/div|/p)>")
-
-func plain(s string) string {
-	s = br.ReplaceAllString(s, "\n")
-	s = html.UnescapeString(tags.ReplaceAllString(s, ""))
-	a := []rune(s)
-	if len(a) > 500 {
-		s = string(a[:500]) + "…"
-	}
-	return s
-}
 func drawShape(c *Cell) (string, bool) { return shapeFromStyle(styleMap(c.Style)) }
 func shapeFromStyle(s map[string]string) (string, bool) {
 	switch s["shape"] {
@@ -638,7 +624,7 @@ func drawGraph(p Painter, s *Session, logicalW, logicalH, minX, minY float64) {
 			if c.Value != "" {
 				q := pts[len(pts)/2]
 				size := math.Max(7, math.Min(65, num(st["fontSize"], 12)*s.Zoom))
-				p.centered(Rect{q.X - 80, q.Y - size*1.6, 160, size * 1.6}, size, plain(c.Value), parseColor(st["fontColor"], ink))
+				p.cellLabel(Rect{q.X - 80, q.Y - size*1.6, 160, size * 1.6}, size, c.Value, st, 0)
 			}
 			continue
 		}
@@ -687,11 +673,15 @@ func drawGraph(p Painter, s *Session, logicalW, logicalH, minX, minY float64) {
 		for _, d := range details {
 			p.stroke(d, math.Max(.9, math.Min(12, num(st["strokeWidth"], 1)*s.Zoom)), stroke, false, st["dashed"] == "1")
 		}
-		label := plain(c.Value)
+		label := c.Value
 		if !ok {
 			label = "[" + st["shape"] + "] " + label
 		}
-		p.centered(Rect{r.X + 4, r.Y + 2, math.Max(1, r.W-8), math.Max(1, r.H-4)}, math.Max(7, math.Min(65, num(st["fontSize"], 12)*s.Zoom)), label, parseColor(st["fontColor"], ink))
+		angle := rotationAngle(st) + num(st["textRotation"], 0)
+		if st["horizontal"] == "0" {
+			angle -= 90
+		}
+		p.cellLabel(Rect{r.X + 4, r.Y + 2, math.Max(1, r.W-8), math.Max(1, r.H-4)}, math.Max(7, math.Min(65, num(st["fontSize"], 12)*s.Zoom)), label, st, angle)
 		if s.Selected[c.ID] && g.editable(c.ID) {
 			outline := rectPts(r)
 			rotatePts(outline, r, rotationAngle(st))

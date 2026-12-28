@@ -6,7 +6,9 @@ Classic-inspired editor layout: top toolbar, scrollable searchable native shape 
 
 The bundled shape catalog has 17 items, including database/cylinder, data/parallelogram, document, trapezoid, cloud, cube, internal storage and predefined process. Search supports English and Chinese aliases through a native input, without network access. General primitives use recognizable native geometry; complex official shape attributes are retained in .drawio but exact image export is still limited.
 
-The Layers button opens a native layer panel with visibility, lock, active-layer selection, creation, rename and stacking controls. Hidden attached endpoints suppress the cross-layer connector without losing its XML. Locked shapes stay visible but cannot be selected or modified. Arrange also supports basic direct-layer shape angle, 90° shape-only orientation, horizontal/vertical flip and fixed-aspect geometry. Rotated selection handles and fixed connector anchors follow the shape; arbitrary-angle text layout, nested group transformations and transformed image export remain limited. Arrange additionally offers six alignment axes, center-spacing/equal-gap horizontal and vertical distribution, snap, and layer-local front/back. Simple direct layer children can align in world space without changing parent, and group subtrees move as a block. Arrange → Group/Ungroup supports plain top-level sibling vertices; select a group normally, Alt-click to edit its unlocked child. Grouped children retain their original geometry and external references. Complex nested-group transforms and multi-layer image export are deliberately not supported yet.
+The Layers button opens a native layer panel with visibility, lock, active-layer selection, creation, rename and stacking controls. Hidden attached endpoints suppress the cross-layer connector without losing its XML. Locked shapes stay visible but cannot be selected or modified. Arrange also supports basic direct-layer shape angle, 90° shape-only orientation, horizontal/vertical flip and fixed-aspect geometry. Rotated selection handles and fixed connector anchors follow the shape; basic rotated shape labels now follow the rotation, but nested group transformations and transformed image export remain limited. Arrange additionally offers six alignment axes, center-spacing/equal-gap horizontal and vertical distribution, snap, and layer-local front/back. Simple direct layer children can align in world space without changing parent, and group subtrees move as a block. Arrange → Group/Ungroup supports plain top-level sibling vertices; select a group normally, Alt-click to edit its unlocked child. Grouped children retain their original geometry and external references. Complex nested-group transforms and multi-layer image export are deliberately not supported yet.
+
+The Text panel supports whole-label B/I/U/S, horizontal and vertical alignment, a font size control, color presets and a custom #RRGGBB input. Imported HTML labels preview a small inert subset: bold, italic, underline, strike, font colors, inline style colors, and basic line breaks. Inline styles override the cell-level defaults. Raw HTML values (including unknown tags/attributes) remain intact; explicitly editing markup opens the original value, not a flattened preview. This is not a WYSIWYG HTML editor: font families/sizes inside HTML, complex formatting, images and links, complete writing-direction/Unicode shaping and styled CJK fallback are not equivalent. Preview is bounded to 500 runes, at most 8 lines and a capped rotated text mask. Complex rich/formatted or rotated image export remains conservative; save the source as .drawio.
 
 ## Screenshots
 
@@ -16,9 +18,9 @@ These are actual RGBA frames rendered by the compiled native plugin via Winc's c
 
 ![Style panel](docs/screenshots/style.png)
 
-**Text** — edit a label and change its font size or color.
+**Text** — basic imported rich text, whole-label formatting, color and alignment, with rotated labels.
 
-![Text panel](docs/screenshots/text.png)
+![Text panel](docs/screenshots/text-format.png)
 
 **Arrange** — inspect and edit position and dimensions.
 

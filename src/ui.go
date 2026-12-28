@@ -235,12 +235,32 @@ func (s *Session) buttons(w, h float64) []Button {
 					}
 				}
 			case "text":
-				b("label", s.tr("Edit label…", "编辑文字…"), left+12, 130, rw-24, 31, false, propertyLocked || s.only() == "")
+				labelTitle := s.tr("Edit label…", "编辑文字…")
+				if c := s.single(); c != nil && styleMap(c.Style)["html"] == "1" && strings.ContainsAny(c.Value, "<&") {
+					labelTitle = s.tr("Edit raw HTML…", "编辑原始 HTML…")
+				}
+				b("label", labelTitle, left+12, 130, rw-24, 31, false, propertyLocked || s.only() == "")
 				b("adjust:fontSize:-1", "−", left+12, 190, 36, 28, false, propertyLocked)
 				b("adjust:fontSize:1", "+", left+rw-48, 190, 36, 28, false, propertyLocked)
 				sw := (rw - 28) / 5
 				for i, v := range strokes[:8] {
 					b("set:fontColor:"+v, "", left+12+float64(i%5)*sw, 272+float64(i/5)*27, sw-4, 23, false, propertyLocked)
+				}
+				b("fontColorInput", s.tr("Custom color…", "自定义颜色…"), left+12, 329, rw-24, 28, false, propertyLocked || s.only() == "")
+				st := map[string]string{}
+				if c := s.single(); c != nil {
+					st = styleMap(c.Style)
+				}
+				cw := (rw - 24 - 6) / 4
+				for i, op := range []string{"B", "I", "U", "S"} {
+					b("fontBit:"+strconv.Itoa(1<<i), op, left+12+float64(i)*(cw+2), 389, cw, 27, fontBits(st)&(1<<i) != 0, propertyLocked)
+				}
+				bw := (rw - 24 - 4) / 3
+				for i, op := range []string{"left", "center", "right"} {
+					b("labelAlign:align:"+op, s.tr([]string{"Left", "Center", "Right"}[i], []string{"左", "居中", "右"}[i]), left+12+float64(i)*(bw+2), 449, bw, 27, alignment(st, "align", "center") == op, propertyLocked)
+				}
+				for i, op := range []string{"top", "middle", "bottom"} {
+					b("labelAlign:verticalAlign:"+op, s.tr([]string{"Top", "Middle", "Bottom"}[i], []string{"顶", "居中", "底"}[i]), left+12+float64(i)*(bw+2), 509, bw, 27, alignment(st, "verticalAlign", "middle") == op, propertyLocked)
 				}
 			case "arrange":
 				g := s.graph()
@@ -357,7 +377,56 @@ func (s *Session) uiAction(id string) bool {
 		}
 		return true
 	}
+	if id == "fontColorInput" {
+		if c := s.single(); c != nil && !group(c) && !s.ReadOnly && s.graph().editable(c.ID) {
+			val := styleMap(c.Style)["fontColor"]
+			if val == "" {
+				val = "#000000"
+			}
+			s.Ask = &Ask{Kind: "fontColor", Value: val, Target: c.ID, Page: s.Page, Rev: s.Version}
+		}
+		return true
+	}
 	parts := strings.Split(id, ":")
+	if len(parts) == 2 && parts[0] == "fontBit" {
+		n, e := strconv.Atoi(parts[1])
+		if e != nil || (n != 1 && n != 2 && n != 4 && n != 8) {
+			return true
+		}
+		all := true
+		for _, c := range cells(s.page()) {
+			if s.Selected[c.ID] && !group(c) && fontBits(styleMap(c.Style))&n == 0 {
+				all = false
+			}
+		}
+		s.change(func() {
+			for _, c := range cells(s.page()) {
+				if s.Selected[c.ID] && !group(c) {
+					bits := fontBits(styleMap(c.Style))
+					if all {
+						bits &^= n
+					} else {
+						bits |= n
+					}
+					updateStyle(c, "fontStyle", strconv.Itoa(bits))
+				}
+			}
+		})
+		return true
+	}
+	if len(parts) == 3 && parts[0] == "labelAlign" {
+		if !(parts[1] == "align" && (parts[2] == "left" || parts[2] == "center" || parts[2] == "right") || parts[1] == "verticalAlign" && (parts[2] == "top" || parts[2] == "middle" || parts[2] == "bottom")) {
+			return true
+		}
+		s.change(func() {
+			for _, c := range cells(s.page()) {
+				if s.Selected[c.ID] && !group(c) {
+					updateStyle(c, parts[1], parts[2])
+				}
+			}
+		})
+		return true
+	}
 	if len(parts) == 3 && parts[0] == "marker" {
 		if c := s.single(); c != nil && c.Edge && s.graph().editable(c.ID) && supportedMarker(parts[2]) && (parts[1] == "startArrow" || parts[1] == "endArrow") {
 			s.change(func() { updateStyle(c, parts[1], parts[2]) })
@@ -488,6 +557,9 @@ func drawChrome(p Painter, s *Session, w, h float64) {
 				p.text(x+12, 181, 12, s.tr("Font size", "字号"), uiDark)
 				p.centered(Rect{x + 50, 190, rw - 100, 28}, 13, fmtNum(num(st["fontSize"], 12))+" pt", uiDark)
 				line(257, s.tr("Font color", "文本颜色"))
+				line(375, s.tr("Font style", "字体样式"))
+				line(435, s.tr("Horizontal align", "水平对齐"))
+				line(495, s.tr("Vertical align", "垂直对齐"))
 			case "arrange":
 				if len(s.Selected) > 1 {
 					line(119, s.tr("Layer order", "层内顺序"))

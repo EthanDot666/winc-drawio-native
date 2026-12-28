@@ -207,6 +207,12 @@ func (s *Server) ask(t *Session) {
 			title = "编辑图形文字（纯文本）"
 		}
 	}
+	if a.Kind == "fontColor" {
+		title = t.tr("Font color (#RRGGBB)", "文字颜色（#RRGGBB）")
+	}
+	if a.Kind == "markup" {
+		title = t.tr("Edit label markup (original HTML)", "编辑原始文字标记（HTML）")
+	}
 	if strings.HasPrefix(a.Kind, "geometry:") {
 		title = t.tr("Edit position / size (number)", "编辑位置 / 大小（数字）")
 	}
@@ -247,7 +253,18 @@ func (s *Server) ask(t *Session) {
 					c.label(val)
 				}
 			} else if c := cellMap(t.page())[a.Target]; c != nil && indexGraph(t.page()).editable(c.ID) {
-				if a.Kind == "rotation" {
+				if a.Kind == "fontColor" {
+					val = strings.TrimSpace(val)
+					if len(val) != 7 || val[0] != '#' {
+						t.Message = t.tr("Use #RRGGBB", "请输入 #RRGGBB")
+						return
+					}
+					if _, e := strconv.ParseUint(val[1:], 16, 24); e != nil {
+						t.Message = t.tr("Invalid color", "无效颜色")
+						return
+					}
+					updateStyle(c, "fontColor", strings.ToLower(val))
+				} else if a.Kind == "rotation" {
 					if !t.transformable(c) {
 						return
 					}
@@ -266,8 +283,13 @@ func (s *Server) ask(t *Session) {
 					}
 					setGeometryNumber(c, k, n)
 				} else {
+					if val == a.Value {
+						return
+					}
 					c.label(val)
-					updateStyle(c, "html", "0")
+					if a.Kind != "markup" {
+						updateStyle(c, "html", "0")
+					}
 				}
 			}
 		})

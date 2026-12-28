@@ -1,0 +1,4 @@
+<mxfile><diagram name="Text" id="text-demo"><mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/>
+<mxCell id="rich" parent="1" vertex="1" value="&lt;b&gt;Start&lt;/b&gt; &lt;span style='color:#dd2222'&gt;Red&lt;/span&gt;&lt;br&gt;&lt;i&gt;Status&lt;/i&gt;" style="whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;"><mxGeometry x="0" y="0" width="180" height="80" as="geometry"/></mxCell>
+<mxCell id="rotated" parent="1" vertex="1" value="Rotated" style="whiteSpace=wrap;html=0;rotation=30;fillColor=#dae8fc;strokeColor=#000000;"><mxGeometry x="230" y="40" width="120" height="70" as="geometry"/></mxCell>
+</root></mxGraphModel></diagram></mxfile>

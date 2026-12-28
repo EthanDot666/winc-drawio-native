@@ -199,7 +199,7 @@ func canExport(p *Page) error {
 				return fmt.Errorf("unsupported connector style %s", v)
 			}
 		}
-		if strings.ContainsAny(c.Value, "<>\n\r") || len([]rune(c.Value)) > 500 {
+		if strings.ContainsAny(c.Value, "<>\n\r") || styleMap(c.Style)["html"] == "1" && strings.Contains(c.Value, "&") || len([]rune(c.Value)) > 500 {
 			return errors.New("rich/large text cannot be faithfully exported yet; save as .drawio")
 		}
 	}

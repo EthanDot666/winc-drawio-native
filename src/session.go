@@ -290,7 +290,11 @@ func (s *Session) dragRect() Rect {
 }
 func (s *Session) textAsk() {
 	if c := cellMap(s.page())[s.only()]; c != nil && !group(c) && !s.ReadOnly && s.graph().editable(c.ID) {
-		s.Ask = &Ask{Kind: "label", Value: plain(c.Value), Target: c.ID, Page: s.Page, Rev: s.Version}
+		kind := "label"
+		if styleMap(c.Style)["html"] == "1" && strings.ContainsAny(c.Value, "<&") {
+			kind = "markup"
+		}
+		s.Ask = &Ask{Kind: kind, Value: c.Value, Target: c.ID, Page: s.Page, Rev: s.Version}
 	}
 }
 func (s *Session) button(id string) {
