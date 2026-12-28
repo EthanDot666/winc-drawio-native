@@ -6,7 +6,7 @@ Classic-inspired editor layout: top toolbar, scrollable searchable native shape 
 
 The bundled shape catalog has 17 items, including database/cylinder, data/parallelogram, document, trapezoid, cloud, cube, internal storage and predefined process. Search supports English and Chinese aliases through a native input, without network access. General primitives use recognizable native geometry; complex official shape attributes are retained in .drawio but exact image export is still limited.
 
-The Layers button opens a native layer panel with visibility, lock, active-layer selection, creation, rename and stacking controls. Hidden attached endpoints suppress the cross-layer connector without losing its XML. Locked shapes stay visible but cannot be selected or modified. Arrange → Group/Ungroup supports plain top-level sibling vertices; select a group normally, Alt-click to edit its unlocked child. Grouped children retain their original geometry and external references. Complex nested-group transforms and multi-layer image export are deliberately not supported yet.
+The Layers button opens a native layer panel with visibility, lock, active-layer selection, creation, rename and stacking controls. Hidden attached endpoints suppress the cross-layer connector without losing its XML. Locked shapes stay visible but cannot be selected or modified. Arrange additionally offers six alignment axes, center-spacing/equal-gap horizontal and vertical distribution, snap, and layer-local front/back. Simple direct layer children can align in world space without changing parent, and group subtrees move as a block. Arrange → Group/Ungroup supports plain top-level sibling vertices; select a group normally, Alt-click to edit its unlocked child. Grouped children retain their original geometry and external references. Complex nested-group transforms and multi-layer image export are deliberately not supported yet.
 
 ## Screenshots
 
@@ -39,6 +39,10 @@ These are actual RGBA frames rendered by the compiled native plugin via Winc's c
 **General library** — nine original-editor-created shapes rendered by the native plugin; searchable and scrollable palette.
 
 ![General library](docs/screenshots/shape-library.png)
+
+**Arrange** — actual official shape fixture with equal-gap distribution and middle alignment.
+
+![Multi-selection arrangement](docs/screenshots/arrange-multiple.png)
 
 ## Roadmap and performance
 

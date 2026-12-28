@@ -245,15 +245,36 @@ func (s *Session) buttons(w, h float64) []Button {
 			case "arrange":
 				g := s.graph()
 				gcs, _ := s.groupable(g)
-				b("group", s.tr("Group", "组合"), left+12, 292, rw-24, 30, false, locked || len(gcs) == 0)
-				b("ungroup", s.tr("Ungroup", "取消组合"), left+12, 329, rw-24, 30, false, locked || s.ungroupable(g) == nil)
+				lc := s.layoutCells(g)
 				c := s.single()
-				if c != nil && c.Vertex && !c.Relative && !group(c) {
-					for i, a := range []struct {
-						k, en, zh string
-						v         float64
-					}{{"x", "X", "X", c.Rect.X}, {"y", "Y", "Y", c.Rect.Y}, {"width", "Width", "宽度", c.Rect.W}, {"height", "Height", "高度", c.Rect.H}} {
-						b("geometry:"+a.k, fmtNum(a.v), left+rw*.43, 126+float64(i)*38, rw*.57-12, 28, false, locked)
+				x := left + 12
+				full := rw - 24
+				half := (full - 4) / 2
+				if len(s.Selected) > 1 {
+					b("arrange:front", s.tr("To front", "置顶"), x, 126, half, 28, false, !s.reorderable(g))
+					b("arrange:back", s.tr("To back", "置底"), x+half+4, 126, half, 28, false, !s.reorderable(g))
+					for i, op := range [][3]string{{"left", "Left", "左"}, {"center", "Center", "水平居中"}, {"right", "Right", "右"}, {"top", "Top", "顶"}, {"middle", "Middle", "垂直居中"}, {"bottom", "Bottom", "底"}} {
+						cw := (full - 4) / 3
+						b("arrange:"+op[0], s.tr(op[1], op[2]), x+float64(i%3)*(cw+2), 182+float64(i/3)*31, cw, 27, false, len(lc) < 2)
+					}
+					b("arrange:horizontal", s.tr("Horizontal", "水平"), x, 267, half, 27, false, len(lc) < 3)
+					b("arrange:vertical", s.tr("Vertical", "垂直"), x+half+4, 267, half, 27, false, len(lc) < 3)
+					b("arrange:spacing", s.tr("Equal gaps", "等间隙"), x, 299, full, 25, s.EqualSpacing, false)
+					b("group", s.tr("Group", "组合"), x, 332, full, 27, false, locked || len(gcs) == 0)
+					b("arrange:snap", s.tr("Snap to grid", "吸附网格"), x, 366, full, 27, false, len(lc) == 0)
+				} else {
+					b("group", s.tr("Group", "组合"), x, 292, full, 30, false, true)
+					b("ungroup", s.tr("Ungroup", "取消组合"), x, 329, full, 30, false, locked || s.ungroupable(g) == nil)
+					b("arrange:front", s.tr("To front", "置顶"), x, 367, half, 28, false, !s.reorderable(g))
+					b("arrange:back", s.tr("To back", "置底"), x+half+4, 367, half, 28, false, !s.reorderable(g))
+					b("arrange:snap", s.tr("Snap to grid", "吸附网格"), x, 403, full, 27, false, len(lc) == 0)
+					if c != nil && c.Vertex && !c.Relative && !group(c) {
+						for i, a := range []struct {
+							k, en, zh string
+							v         float64
+						}{{"x", "X", "X", c.Rect.X}, {"y", "Y", "Y", c.Rect.Y}, {"width", "Width", "宽度", c.Rect.W}, {"height", "Height", "高度", c.Rect.H}} {
+							b("geometry:"+a.k, fmtNum(a.v), left+rw*.43, 126+float64(i)*38, rw*.57-12, 28, false, locked)
+						}
 					}
 				}
 			}
@@ -460,13 +481,19 @@ func drawChrome(p Painter, s *Session, w, h float64) {
 				p.centered(Rect{x + 50, 190, rw - 100, 28}, 13, fmtNum(num(st["fontSize"], 12))+" pt", uiDark)
 				line(257, s.tr("Font color", "文本颜色"))
 			case "arrange":
-				line(119, s.tr("Position and size", "位置和大小"))
-				if c != nil && c.Vertex && !c.Relative && !group(c) {
-					for i, v := range []string{"X", "Y", s.tr("Width", "宽度"), s.tr("Height", "高度")} {
-						p.text(x+12, 145+float64(i)*38, 12, v, uiDark)
-					}
+				if len(s.Selected) > 1 {
+					line(119, s.tr("Layer order", "层内顺序"))
+					line(172, s.tr("Align", "对齐"))
+					line(256, s.tr("Distribute", "分布"))
 				} else {
-					p.text(x+12, 151, 12, s.tr("Select one shape", "请选择一个图形"), muted)
+					line(119, s.tr("Position and size", "位置和大小"))
+					if c != nil && c.Vertex && !c.Relative && !group(c) {
+						for i, v := range []string{"X", "Y", s.tr("Width", "宽度"), s.tr("Height", "高度")} {
+							p.text(x+12, 145+float64(i)*38, 12, v, uiDark)
+						}
+					} else {
+						p.text(x+12, 151, 12, s.tr("Select one shape", "请选择一个图形"), muted)
+					}
 				}
 			default:
 				line(122, s.tr("Fill", "填充"))

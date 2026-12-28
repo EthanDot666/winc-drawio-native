@@ -207,3 +207,28 @@ Actual Windows UI and precise total Winc/DWM memory remain unverified.
 
 Next round: align/distribute, z-order within a layer, selection-safe layout.
 Continue official UI observation and native acceptance; Feishu goals first.
+
+## 0.7.0 milestone: multi-selection arrangement
+Feishu goal sent 20:12 UTC+08 before the round. Directly operated original
+Arrange controls on a deliberately uneven group of three differently sized
+shapes: top alignment, center distribution, equal-gaps distribution, middle
+alignment; downloaded the actual original result. [Arrange acceptance](tests/ARRANGE.md).
+Native Arrange implements those axes and both horizontal/vertical
+distribution modes, grid snap and stable partition to front/back within
+each owning layer. Group/children stay together for sibling reordering;
+locked/hidden objects cannot be mutated, and parent and connection metadata
+remain intact. Relative, rotated and group-internal layout are conservative
+future work. Native spacing toggle remains selected until changed (original
+clears it after an operation). Native integration reproduced exact official
+saved geometry and retained the original first page. 31 Go tests, vet,
+6 compiled stdio protocol harnesses, Winc stable validation and both x64
+builds verified.
+
+Linux 1000×700 helper: core 39,788 kB, layers 45,660 kB, shape library
+40,092 kB, arrangement 41,088 kB. 1400×900 connector 47,552 kB. With frame
+reuse 20/200/1000 shape benchmark ~1,803,960/5,412,693/4,820,144 B/op,
+unchanged from v0.6.0 within variability. Windows Winc actual GUI and total
+DWM memory still pending.
+
+Next round: improve renderer memory and CPU overhead with concrete
+repeatable benchmark, preserving all rendering/interaction compatibility.

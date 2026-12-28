@@ -31,6 +31,7 @@ type Snapshot struct {
 	Page  int
 }
 type Session struct {
+	EqualSpacing                        bool
 	ShapeSearch                         string
 	ShapeScroll                         int
 	Tab                                 int64
@@ -294,7 +295,7 @@ func (s *Session) textAsk() {
 }
 func (s *Session) button(id string) {
 	s.sanitizeSelection()
-	if s.layerAction(id) || s.groupAction(id) || s.uiAction(id) {
+	if s.layerAction(id) || s.groupAction(id) || s.arrangeAction(id) || s.uiAction(id) {
 		return
 	}
 	switch id {
