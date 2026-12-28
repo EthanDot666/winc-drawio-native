@@ -2,7 +2,7 @@
 Independent native diagram editor plugin for Winc 0.4.0, supporting basic .drawio files (including compressed XML and embedded SVG/PNG data). Uses the stable canvas and staged file APIs; no browser, WebView, Electron or external desktop window. The executable is a compiled Go renderer and document model. Native Diagrams is not made, endorsed, or sponsored by draw.io Ltd or Winc. draw.io is a registered trademark of draw.io Ltd. The project implements its own native editor and does not embed the draw.io web editor. It intentionally targets basic diagrams first; full mxGraph compatibility is a longer-term goal. Use a copy for first testing.
 
 ## Features
-Classic-inspired editor layout: top toolbar, draggable shape library, gridded canvas, Style/Text/Arrange property panel and bottom page tabs. The right panel offers direct colors, line widths, dashed lines, font size and precise geometry inputs. Panes can be collapsed. No additional runtime or browser.
+Classic-inspired editor layout: top toolbar, draggable shape library, gridded canvas, Style/Text/Arrange property panel and bottom page tabs. The right panel offers direct colors, line widths, dashed lines, font size and precise geometry inputs. Panes can be collapsed. Click a library shape to insert it, drag it to place it, use eight resize handles and drag a selected/hovered shape’s connection arrows. Existing explicit connector waypoints can be moved; fixed terminal anchors are preserved. No additional runtime or browser.
 
 ## Screenshots
 
@@ -19,6 +19,20 @@ These are actual RGBA frames rendered by the compiled native plugin via Winc's c
 **Arrange** — inspect and edit position and dimensions.
 
 ![Arrange panel](docs/screenshots/arrange.png)
+
+**Connectors** — drag an existing orthogonal waypoint on a diagram originally created by the official editor.
+
+![Connector editing](docs/screenshots/connectors.png)
+
+## Roadmap and performance
+
+See [development roadmap](ROADMAP.md). Native frame reuse avoids allocating a new
+4.096 MB 1280×800 raster on every same-size frame. A representative 1000×700
+Linux protocol run measured approximately 36 MiB helper RSS; Windows and total
+Winc/DWM usage are not inferred from that number. A real diagram created in
+the official web editor was edited through the native protocol, then its
+saved graph XML was applied successfully in the official editor. This is a
+limited round-trip test, not general file/image parity.
 
 ## Install
 

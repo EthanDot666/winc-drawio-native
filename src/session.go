@@ -31,37 +31,41 @@ type Snapshot struct {
 	Page  int
 }
 type Session struct {
-	Tab                                int64
-	Path                               string
-	Remote                             any
-	Doc                                *Diagram
-	Page                               int
-	Version                            int
-	Saved                              []byte
-	Message                            string
-	Selected                           map[string]bool
-	Undo, Redo                         []Snapshot
-	HistoryBytes                       int
-	SavedHash                          [32]byte
-	CurrentHash                        [32]byte
-	ReadOnly                           bool
-	Chinese                            bool
-	Zoom, PanX, PanY, LayoutW, LayoutH float64
-	Grid                               bool
-	Tool                               string
-	DragMode                           string
-	Start, End, Last                   Pt
-	Before                             []byte
-	BeforePage                         int
-	StartRects                         map[string]Rect
-	LinkFrom                           string
-	Ask                                *Ask
-	Pending                            map[int64][]byte
-	Clipboard                          []*Node
-	InitialView                        bool
-	HideShapes, HideFormat             bool
-	PropertyTab, Hover, PaletteDrag    string
-	Pointer                            Pt
+	Tab                                 int64
+	Path                                string
+	Remote                              any
+	Doc                                 *Diagram
+	Page                                int
+	Version                             int
+	Saved                               []byte
+	Message                             string
+	Selected                            map[string]bool
+	Undo, Redo                          []Snapshot
+	HistoryBytes                        int
+	SavedHash                           [32]byte
+	CurrentHash                         [32]byte
+	ReadOnly                            bool
+	Chinese                             bool
+	Zoom, PanX, PanY, LayoutW, LayoutH  float64
+	Grid                                bool
+	Tool                                string
+	DragMode                            string
+	Start, End, Last                    Pt
+	Before                              []byte
+	BeforePage                          int
+	StartRects                          map[string]Rect
+	LinkFrom                            string
+	Ask                                 *Ask
+	Pending                             map[int64][]byte
+	Clipboard                           []*Node
+	InitialView                         bool
+	HideShapes, HideFormat              bool
+	PropertyTab, Hover, PaletteDrag     string
+	Pointer                             Pt
+	HoverCell, ResizeSide, WaypointEdge string
+	WaypointIndex                       int
+	LinkPort                            Pt
+	PaletteStart                        Pt
 }
 
 func newSession(tab int64, path string, remote any) *Session {
@@ -78,6 +82,7 @@ func (s *Session) load(data []byte) error {
 	}
 	s.Doc = d
 	s.Page = 0
+	s.Grid = s.page().Model.get("grid") != "0"
 	s.Selected = map[string]bool{}
 	s.Undo = nil
 	s.Redo = nil
@@ -430,6 +435,7 @@ func (s *Session) input(events []Event) {
 			s.Before = nil
 			s.DragMode = ""
 			s.PaletteDrag = ""
+			s.LinkFrom = ""
 		case "down":
 			if e.Button == "left" {
 				found := false
@@ -441,6 +447,7 @@ func (s *Session) input(events []Event) {
 								s.PaletteDrag = strings.TrimPrefix(b.ID, "shape:")
 								s.DragMode = "palette"
 								s.Pointer = q
+								s.PaletteStart = q
 							}
 						}
 						found = true
@@ -496,17 +503,8 @@ func (s *Session) input(events []Event) {
 				continue
 			}
 			m := cellMap(s.page())
-			if id := s.only(); id != "" {
-				if c := m[id]; c != nil && c.Vertex && !c.Relative {
-					r := s.screenRect(absRect(c, m))
-					if math.Abs(e.X-r.X-r.W) < 8 && math.Abs(e.Y-r.Y-r.H) < 8 {
-						s.DragMode = "resize"
-						s.Before = s.data()
-						s.BeforePage = s.Page
-						s.StartRects = map[string]Rect{id: c.Rect}
-						continue
-					}
-				}
+			if s.startControl(q, m) {
+				continue
 			}
 			id := s.hit(e.X, e.Y)
 			if id == "" {
@@ -549,7 +547,24 @@ func (s *Session) input(events []Event) {
 					break
 				}
 			}
+			if s.DragMode == "" && s.Tool == "select" {
+				if s.canvasRect().contains(q.X, q.Y) {
+					if id := s.hit(q.X, q.Y); id != "" {
+						s.HoverCell = id
+					} else if c := cellMap(s.page())[s.HoverCell]; c != nil {
+						r := s.screenRect(absRect(c, cellMap(s.page())))
+						if !(Rect{r.X - 25, r.Y - 25, r.W + 50, r.H + 50}).contains(q.X, q.Y) {
+							s.HoverCell = ""
+						}
+					}
+				} else {
+					s.HoverCell = ""
+				}
+			}
 			s.End = world
+			if s.DragMode == "waypoint" {
+				s.applyWaypoint(world)
+			}
 			if s.DragMode == "pan" {
 				s.PanX += q.X - s.Last.X
 				s.PanY += q.Y - s.Last.Y
@@ -561,14 +576,28 @@ func (s *Session) input(events []Event) {
 		case "up":
 			if s.DragMode == "palette" {
 				shape := s.PaletteDrag
-				if shape != "" && s.canvasRect().contains(q.X, q.Y) && !s.ReadOnly {
-					size := shapeSize(shape)
-					r := Rect{world.X - size.W/2, world.Y - size.H/2, size.W, size.H}
-					s.change(func() { id := s.page().addVertex(shape, "", r); s.Selected = map[string]bool{id: true} })
-					s.Tool = "select"
+				if shape != "" && !s.ReadOnly {
+					if s.canvasRect().contains(q.X, q.Y) {
+						s.placePalette(shape, world, false)
+					} else if near(q, s.PaletteStart, 5) {
+						r := s.canvasRect()
+						s.placePalette(shape, s.world(Pt{r.X + r.W/2, r.Y + r.H/2}), true)
+					}
 				}
 				s.PaletteDrag = ""
 				s.DragMode = ""
+				continue
+			}
+			if s.DragMode == "quicklink" {
+				s.finishQuickLink(q)
+				s.DragMode = ""
+				continue
+			}
+			if s.DragMode == "waypoint" {
+				s.applyWaypoint(world)
+				s.push(s.Before, s.BeforePage)
+				s.DragMode = ""
+				s.Before = nil
 				continue
 			}
 			if s.DragMode == "move" || s.DragMode == "resize" {
@@ -658,9 +687,9 @@ func (s *Session) applyDrag(q Pt) {
 		if c := m[id]; c != nil && c.G != nil {
 			c.Rect = r
 			if s.DragMode == "resize" {
-				c.resize(r.W+dx, r.H+dy)
+				c.setRect(resized(r, s.ResizeSide, s.snap(dx), s.snap(dy)))
 			} else {
-				c.move(dx, dy)
+				c.move(s.snap(dx), s.snap(dy))
 			}
 		}
 	}

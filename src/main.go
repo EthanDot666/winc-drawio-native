@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"image"
 	"io"
 	"math"
 	"os"
@@ -28,6 +29,7 @@ type Server struct {
 	Chinese  bool
 	Writer   *bufio.Writer
 	Tabs     map[int64]*Session
+	Frame    *image.NRGBA
 	Requests map[int64]func(json.RawMessage, error)
 	Next     int64
 }
@@ -288,6 +290,9 @@ func (s *Server) handle(m Message) bool {
 		}
 	case "winc/pageClosed":
 		delete(s.Tabs, tab)
+		if len(s.Tabs) == 0 {
+			s.Frame = nil
+		}
 	case "winc/exit":
 		s.reply(m.ID, nil)
 		return false
@@ -318,11 +323,13 @@ func (s *Server) handle(m Message) bool {
 			t.initView()
 			t.input(q.Events)
 		}
-		im := renderFrame(t, q.Width, q.Height, q.Scale)
-		if q.Format == "rgbaBase64" && len(im.Pix) > 778240 {
-			factor := math.Sqrt(778240 / float64(q.Width*q.Height*4))
-			im = renderFrame(t, max(1, int(float64(q.Width)*factor)), max(1, int(float64(q.Height)*factor)), q.Scale*factor)
+		w, h, scale := q.Width, q.Height, q.Scale
+		if q.Format == "rgbaBase64" && int64(w)*int64(h)*4 > 778240 {
+			factor := math.Sqrt(778240 / float64(w*h*4))
+			w, h, scale = max(1, int(float64(w)*factor)), max(1, int(float64(h)*factor)), scale*factor
 		}
+		im := renderFrameInto(t, w, h, scale, s.Frame)
+		s.Frame = im
 		if q.Format == "rgbaFile" && q.Target.Path != "" {
 			f, e := os.OpenFile(q.Target.Path, os.O_WRONLY|os.O_TRUNC, 0)
 			if e == nil {
@@ -352,7 +359,7 @@ func (s *Server) handle(m Message) bool {
 			s.fail(m.ID, "Diagram not loaded")
 			break
 		}
-		if t.DragMode == "move" || t.DragMode == "resize" {
+		if t.DragMode == "move" || t.DragMode == "resize" || t.DragMode == "waypoint" || t.DragMode == "quicklink" {
 			s.fail(m.ID, "Finish dragging before saving")
 			break
 		}

@@ -328,13 +328,57 @@ func drawShape(c *Cell) (string, bool) {
 	}
 	return "rect", true
 }
-func edgePoint(r Rect, t Pt) Pt {
+func edgePoint(c *Cell, r Rect, t Pt, st map[string]string, prefix string, orth, guide bool) Pt {
 	cx, cy := r.X+r.W/2, r.Y+r.H/2
+	if x, ok := st[prefix+"X"]; ok {
+		if y, ok := st[prefix+"Y"]; ok {
+			fx, fy := math.Max(0, math.Min(1, num(x, .5))), math.Max(0, math.Min(1, num(y, .5)))
+			return Pt{r.X + fx*r.W + num(st[prefix+"Dx"], 0), r.Y + fy*r.H + num(st[prefix+"Dy"], 0)}
+		}
+	}
 	dx, dy := t.X-cx, t.Y-cy
 	if dx == 0 && dy == 0 {
 		return Pt{cx, cy}
 	}
-	k := 1. / math.Max(math.Abs(dx)/math.Max(r.W/2, 1), math.Abs(dy)/math.Max(r.H/2, 1))
+	if orth {
+		if math.Abs(dx)/math.Max(r.W/2, 1) >= math.Abs(dy)/math.Max(r.H/2, 1) {
+			y := cy
+			if guide && t.Y >= r.Y && t.Y <= r.Y+r.H {
+				y = t.Y
+			}
+			x := r.W / 2
+			sh, _ := drawShape(c)
+			v := math.Abs(y-cy) / math.Max(r.H/2, 1)
+			if sh == "ellipse" {
+				x *= math.Sqrt(math.Max(0, 1-v*v))
+			} else if sh == "diamond" {
+				x *= math.Max(0, 1-v)
+			}
+			return Pt{cx + math.Copysign(x, dx), y}
+		}
+		x := cx
+		if guide && t.X >= r.X && t.X <= r.X+r.W {
+			x = t.X
+		}
+		y := r.H / 2
+		sh, _ := drawShape(c)
+		v := math.Abs(x-cx) / math.Max(r.W/2, 1)
+		if sh == "ellipse" {
+			y *= math.Sqrt(math.Max(0, 1-v*v))
+		} else if sh == "diamond" {
+			y *= math.Max(0, 1-v)
+		}
+		return Pt{x, cy + math.Copysign(y, dy)}
+	}
+	sh, _ := drawShape(c)
+	x, y := math.Abs(dx)/math.Max(r.W/2, 1), math.Abs(dy)/math.Max(r.H/2, 1)
+	k := 1 / math.Max(x, y)
+	if sh == "ellipse" {
+		k = 1 / math.Hypot(x, y)
+	}
+	if sh == "diamond" {
+		k = 1 / (x + y)
+	}
 	return Pt{cx + dx*k, cy + dy*k}
 }
 func pointFrom(n *Node) Pt { return Pt{num(n.get("x"), 0), num(n.get("y"), 0)} }
@@ -386,17 +430,64 @@ func edgePath(c *Cell, m map[string]*Cell) []Pt {
 		aTo = way[0]
 		bTo = way[len(way)-1]
 	}
+	st := styleMap(c.Style)
+	orth := st["edgeStyle"] == "orthogonalEdgeStyle"
 	if src != nil {
-		a = edgePoint(absRect(src, m), aTo)
+		a = edgePoint(src, absRect(src, m), aTo, st, "exit", orth, len(way) > 0)
 	}
 	if dst != nil {
-		b = edgePoint(absRect(dst, m), bTo)
+		b = edgePoint(dst, absRect(dst, m), bTo, st, "entry", orth, len(way) > 0)
 	}
-	if len(way) == 0 && strings.Contains(c.Style, "orthogonalEdgeStyle") && math.Abs(a.X-b.X) > 1 && math.Abs(a.Y-b.Y) > 1 {
-		mid := (a.X + b.X) / 2
-		way = []Pt{{mid, a.Y}, {mid, b.Y}}
+	if len(way) == 0 && orth && math.Abs(a.X-b.X) > 1 && math.Abs(a.Y-b.Y) > 1 {
+		srcVertical := false
+		dstVertical := false
+		if src != nil {
+			r := absRect(src, m)
+			srcVertical = math.Abs(a.Y-r.Y) < .1 || math.Abs(a.Y-r.Y-r.H) < .1
+		}
+		if dst != nil {
+			r := absRect(dst, m)
+			dstVertical = math.Abs(b.Y-r.Y) < .1 || math.Abs(b.Y-r.Y-r.H) < .1
+		}
+		switch {
+		case srcVertical && dstVertical:
+			mid := (a.Y + b.Y) / 2
+			way = []Pt{{a.X, mid}, {b.X, mid}}
+		case srcVertical && !dstVertical:
+			way = []Pt{{a.X, b.Y}}
+		case !srcVertical && dstVertical:
+			way = []Pt{{b.X, a.Y}}
+		default:
+			mid := (a.X + b.X) / 2
+			way = []Pt{{mid, a.Y}, {mid, b.Y}}
+		}
 	}
-	return append(append([]Pt{a}, way...), b)
+	path := append(append([]Pt{a}, way...), b)
+	if !orth || len(path) < 2 {
+		return path
+	}
+	// Keep stored user waypoints intact, but display every orthogonal segment
+	// as horizontal/vertical, including after a waypoint moves off-axis.
+	out := []Pt{path[0]}
+	vertical := false
+	for _, next := range path[1:] {
+		prev := out[len(out)-1]
+		if math.Abs(prev.X-next.X) > .001 && math.Abs(prev.Y-next.Y) > .001 {
+			if vertical {
+				out = append(out, Pt{next.X, prev.Y})
+				vertical = true
+			} else {
+				out = append(out, Pt{prev.X, next.Y})
+				vertical = false
+			}
+		} else if prev != next {
+			vertical = math.Abs(prev.X-next.X) < .001
+		}
+		if out[len(out)-1] != next {
+			out = append(out, next)
+		}
+	}
+	return out
 }
 func arrow(p Painter, a, b Pt, c color.NRGBA) {
 	d := math.Hypot(b.X-a.X, b.Y-a.Y)
@@ -407,6 +498,12 @@ func arrow(p Painter, a, b Pt, c color.NRGBA) {
 	p.poly([]Pt{b, {b.X - 10*ux + 4*uy, b.Y - 10*uy - 4*ux}, {b.X - 10*ux - 4*uy, b.Y - 10*uy + 4*ux}}, c)
 }
 func renderFrame(s *Session, w, h int, scale float64) *image.NRGBA {
+	return renderFrameInto(s, w, h, scale, nil)
+}
+
+// The server serializes canvas frames; one reusable buffer across tabs avoids
+// allocating a full 4-9 MiB raster on every pointer event.
+func renderFrameInto(s *Session, w, h int, scale float64, reuse *image.NRGBA) *image.NRGBA {
 	// Logical sizing remains constant when limiting the raster memory budget.
 	if scale <= 0 {
 		scale = 1
@@ -416,7 +513,10 @@ func renderFrame(s *Session, w, h int, scale float64) *image.NRGBA {
 	factor = math.Min(factor, math.Min(1920/float64(w), 1440/float64(h)))
 	w = max(1, int(float64(w)*factor))
 	h = max(1, int(float64(h)*factor))
-	im := image.NewNRGBA(image.Rect(0, 0, w, h))
+	im := reuse
+	if im == nil || im.Bounds() != image.Rect(0, 0, w, h) {
+		im = image.NewNRGBA(image.Rect(0, 0, w, h))
+	}
 	p := Painter{im, float64(w) / logicalW}
 	p.rect(Rect{0, 0, logicalW, logicalH}, white)
 	if s.Doc == nil {
@@ -428,7 +528,7 @@ func renderFrame(s *Session, w, h int, scale float64) *image.NRGBA {
 	s.initView()
 	r := s.canvasRect()
 	if s.Grid && s.Zoom >= .3 {
-		step := 10 * s.Zoom
+		step := math.Max(1, math.Min(100, num(s.page().Model.get("gridSize"), 10))) * s.Zoom
 		if step < 4 {
 			step *= 2
 		}
@@ -470,6 +570,7 @@ func renderFrame(s *Session, w, h int, scale float64) *image.NRGBA {
 		preview := Rect{s.Pointer.X - size.W*s.Zoom/2, s.Pointer.Y - size.H*s.Zoom/2, size.W * s.Zoom, size.H * s.Zoom}
 		p.stroke(shapePts(preview, s.PaletteDrag), 1.5, uiAccent, true, true)
 	}
+	drawInteraction(p, s)
 	drawChrome(p, s, logicalW, logicalH)
 
 	return im
@@ -547,7 +648,8 @@ func drawGraph(p Painter, s *Session, logicalW, logicalH, minX, minY float64) {
 		p.centered(Rect{r.X + 4, r.Y + 2, math.Max(1, r.W-8), math.Max(1, r.H-4)}, math.Max(7, math.Min(65, num(st["fontSize"], 12)*s.Zoom)), label, parseColor(st["fontColor"], ink))
 		if s.Selected[c.ID] {
 			p.stroke(rectPts(r), 1.6, blue, true, true)
-			for _, q := range []Pt{{r.X + r.W, r.Y + r.H}} {
+			for _, h := range resizeHandles(r) {
+				q := h.At
 				p.rect(Rect{q.X - 3.5, q.Y - 3.5, 7, 7}, white)
 				p.stroke(rectPts(Rect{q.X - 3.5, q.Y - 3.5, 7, 7}), 1, blue, true, false)
 			}

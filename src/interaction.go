@@ -1,0 +1,240 @@
+package main
+
+import (
+	"image/color"
+	"math"
+)
+
+type resizeHandle struct {
+	Name string
+	At   Pt
+}
+
+func resizeHandles(r Rect) []resizeHandle {
+	return []resizeHandle{{"nw", Pt{r.X, r.Y}}, {"n", Pt{r.X + r.W/2, r.Y}}, {"ne", Pt{r.X + r.W, r.Y}}, {"e", Pt{r.X + r.W, r.Y + r.H/2}}, {"se", Pt{r.X + r.W, r.Y + r.H}}, {"s", Pt{r.X + r.W/2, r.Y + r.H}}, {"sw", Pt{r.X, r.Y + r.H}}, {"w", Pt{r.X, r.Y + r.H/2}}}
+}
+func near(a, b Pt, distance float64) bool {
+	return math.Abs(a.X-b.X) <= distance && math.Abs(a.Y-b.Y) <= distance
+}
+func resized(r Rect, side string, dx, dy float64) Rect {
+	left, top, right, bottom := r.X, r.Y, r.X+r.W, r.Y+r.H
+	switch side {
+	case "nw", "w", "sw":
+		left = math.Min(right-12, left+dx)
+	case "ne", "e", "se":
+		right = math.Max(left+12, right+dx)
+	}
+	switch side {
+	case "nw", "n", "ne":
+		top = math.Min(bottom-12, top+dy)
+	case "sw", "s", "se":
+		bottom = math.Max(top+12, bottom+dy)
+	}
+	return Rect{left, top, right - left, bottom - top}
+}
+func (c *Cell) setRect(r Rect) {
+	if c.G == nil || c.Relative || !c.Vertex {
+		return
+	}
+	c.G.set("x", fmtNum(r.X))
+	c.G.set("y", fmtNum(r.Y))
+	c.G.set("width", fmtNum(r.W))
+	c.G.set("height", fmtNum(r.H))
+}
+
+type port struct {
+	Side       string
+	Anchor, At Pt
+	Frac       Pt
+}
+
+func ports(r Rect) []port {
+	return []port{{"n", Pt{r.X + r.W/2, r.Y}, Pt{r.X + r.W/2, r.Y - 16}, Pt{.5, 0}},
+		{"e", Pt{r.X + r.W, r.Y + r.H/2}, Pt{r.X + r.W + 16, r.Y + r.H/2}, Pt{1, .5}},
+		{"s", Pt{r.X + r.W/2, r.Y + r.H}, Pt{r.X + r.W/2, r.Y + r.H + 16}, Pt{.5, 1}},
+		{"w", Pt{r.X, r.Y + r.H/2}, Pt{r.X - 16, r.Y + r.H/2}, Pt{0, .5}}}
+}
+func nearestPort(r Rect, q Pt) port {
+	best := ports(r)[0]
+	d := math.Inf(1)
+	for _, b := range ports(r) {
+		if v := math.Hypot(q.X-b.Anchor.X, q.Y-b.Anchor.Y); v < d {
+			best = b
+			d = v
+		}
+	}
+	return best
+}
+func (s *Session) portOwner(m map[string]*Cell) *Cell {
+	if s.Doc == nil || s.ReadOnly || s.Tool != "select" || s.DragMode != "" {
+		return nil
+	}
+	if c := m[s.HoverCell]; c != nil && c.Vertex && !c.Relative {
+		return c
+	}
+	if c := m[s.only()]; c != nil && c.Vertex && !c.Relative {
+		return c
+	}
+	return nil
+}
+func (s *Session) startControl(q Pt, m map[string]*Cell) bool {
+	if c := m[s.only()]; c != nil {
+		if c.Vertex && !c.Relative {
+			for _, h := range resizeHandles(s.screenRect(absRect(c, m))) {
+				if near(q, h.At, 6) {
+					s.DragMode = "resize"
+					s.ResizeSide = h.Name
+					s.Before = s.data()
+					s.BeforePage = s.Page
+					s.StartRects = map[string]Rect{c.ID: c.Rect}
+					return true
+				}
+			}
+		}
+		if c.Edge {
+			for i, k := range explicitWaypoints(c) {
+				if near(q, s.screen(pointFrom(k)), 7) {
+					s.DragMode = "waypoint"
+					s.WaypointEdge = c.ID
+					s.WaypointIndex = i
+					s.Before = s.data()
+					s.BeforePage = s.Page
+					return true
+				}
+			}
+		}
+	}
+	if c := s.portOwner(m); c != nil {
+		for _, p := range ports(s.screenRect(absRect(c, m))) {
+			if near(q, p.At, 9) {
+				s.DragMode = "quicklink"
+				s.LinkFrom = c.ID
+				s.LinkPort = p.Frac
+				s.Pointer = q
+				s.Selected = map[string]bool{c.ID: true}
+				return true
+			}
+		}
+	}
+	return false
+}
+func explicitWaypoints(c *Cell) []*Node {
+	var out []*Node
+	if c.G != nil {
+		for _, n := range c.G.Kids {
+			if n.Name.Local == "Array" && n.get("as") == "points" {
+				for _, k := range n.Kids {
+					if k.Name.Local == "mxPoint" {
+						out = append(out, k)
+					}
+				}
+			}
+		}
+	}
+	return out
+}
+func (s *Session) applyWaypoint(q Pt) {
+	c := cellMap(s.page())[s.WaypointEdge]
+	if c == nil {
+		return
+	}
+	way := explicitWaypoints(c)
+	if s.WaypointIndex < 0 || s.WaypointIndex >= len(way) {
+		return
+	}
+	way[s.WaypointIndex].set("x", fmtNum(s.snap(q.X)))
+	way[s.WaypointIndex].set("y", fmtNum(s.snap(q.Y)))
+}
+func (s *Session) finishQuickLink(q Pt) {
+	from := s.LinkFrom
+	target := s.hit(q.X, q.Y)
+	m := cellMap(s.page())
+	a, b := m[from], m[target]
+	if !s.canvasRect().contains(q.X, q.Y) || a == nil || b == nil || !b.Vertex || from == target {
+		s.LinkFrom = ""
+		s.Message = s.tr("Drag a connector onto another shape", "将连接线拖到另一个图形")
+		return
+	}
+	dst := nearestPort(s.screenRect(absRect(b, m)), q)
+	s.change(func() {
+		id := s.page().addEdge(from, target)
+		if id == "" {
+			return
+		}
+		c := cellMap(s.page())[id]
+		for k, v := range map[string]float64{"exitX": s.LinkPort.X, "exitY": s.LinkPort.Y, "entryX": dst.Frac.X, "entryY": dst.Frac.Y} {
+			updateStyle(c, k, fmtNum(v))
+		}
+		s.Selected = map[string]bool{id: true}
+	})
+	s.LinkFrom = ""
+}
+func (s *Session) snap(v float64) float64 {
+	if !s.Grid || s.Doc == nil {
+		return v
+	}
+	step := math.Max(1, math.Min(100, num(s.page().Model.get("gridSize"), 10)))
+	return math.Round(v/step) * step
+}
+func (s *Session) placePalette(shape string, center Pt, stagger bool) {
+	size := shapeSize(shape)
+	r := Rect{s.snap(center.X - size.W/2), s.snap(center.Y - size.H/2), size.W, size.H}
+	// Repeated click-insert will be staggered rather than hiding the prior shape.
+	if stagger {
+		m := cellMap(s.page())
+		for _, c := range m {
+			if c.Vertex {
+				a := absRect(c, m)
+				if math.Abs(a.X-r.X) < .01 && math.Abs(a.Y-r.Y) < .01 {
+					r.X += 20
+					r.Y += 20
+				}
+			}
+		}
+	}
+	s.change(func() { id := s.page().addVertex(shape, "", r); s.Selected = map[string]bool{id: true} })
+	s.Tool = "select"
+}
+func drawInteraction(p Painter, s *Session) {
+	if s.Doc == nil || (s.DragMode == "" && s.HoverCell == "" && len(s.Selected) == 0) {
+		return
+	}
+	m := cellMap(s.page())
+	if s.DragMode == "quicklink" {
+		if c := m[s.LinkFrom]; c != nil {
+			r := s.screenRect(absRect(c, m))
+			a := Pt{r.X + r.W*s.LinkPort.X, r.Y + r.H*s.LinkPort.Y}
+			b := s.Pointer
+			mid := (a.X + b.X) / 2
+			p.stroke([]Pt{a, {mid, a.Y}, {mid, b.Y}, b}, 1.5, uiAccent, false, true)
+			arrow(p, Pt{mid, b.Y}, b, uiAccent)
+		}
+		return
+	}
+	if s.DragMode != "" {
+		return
+	}
+	if c := m[s.only()]; c != nil && c.Edge {
+		for _, k := range explicitWaypoints(c) {
+			q := s.screen(pointFrom(k))
+			p.rect(Rect{q.X - 4, q.Y - 4, 8, 8}, white)
+			p.stroke(rectPts(Rect{q.X - 4, q.Y - 4, 8, 8}), 1.4, uiAccent, true, false)
+		}
+	}
+	if c := s.portOwner(m); c != nil {
+		r := s.screenRect(absRect(c, m))
+		if r.W < 18 || r.H < 18 {
+			return
+		}
+		for _, port := range ports(r) {
+			if !s.canvasRect().contains(port.At.X, port.At.Y) {
+				continue
+			}
+			color := color.NRGBA{56, 145, 183, 255}
+			q := port.At
+			a := Pt{(port.Anchor.X + q.X) / 2, (port.Anchor.Y + q.Y) / 2}
+			p.line(a, q, 1.5, color)
+			arrow(p, a, q, color)
+		}
+	}
+}

@@ -169,7 +169,7 @@ func canExport(p *Page) error {
 		}
 	}
 	allowed := map[string]bool{}
-	for _, k := range strings.Fields("rounded whiteSpace html fillColor strokeColor fontColor fontSize shape text ellipse rhombus triangle hexagon note strokeWidth dashed endArrow edgeStyle") {
+	for _, k := range strings.Fields("rounded whiteSpace html fillColor strokeColor fontColor fontSize shape text ellipse rhombus triangle hexagon note strokeWidth dashed endArrow edgeStyle entryX entryY entryDx entryDy exitX exitY exitDx exitDy") {
 		allowed[k] = true
 	}
 	m := cellMap(p)

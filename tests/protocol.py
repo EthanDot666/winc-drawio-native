@@ -47,7 +47,7 @@ with tempfile.TemporaryDirectory() as dir:
     def click(x,y,clicks=1):return [dict(type="down",button="left",clicks=clicks,x=x,y=y,buttons=["left"],modifiers=[]),dict(type="up",button="left",x=x,y=y,buttons=[],modifiers=[])]
     def drag(x1,y1,x2,y2):return [dict(type="down",button="left",clicks=1,x=x1,y=y1,buttons=["left"],modifiers=[]),dict(type="move",x=x2,y=y2,buttons=["left"],modifiers=[]),dict(type="up",button="left",x=x2,y=y2,buttons=[],modifiers=[])]
     render([],True)
-    render(click(34,140)+drag(250,180,380,250))
+    render(drag(34,140,315,215))
     r=get(method="winc/setDirty");v=r["params"]["version"];assert r["params"]["dirty"]
     render(click(315,215,2))
     r=get(method="winc/showInput");send(dict(id=r["id"],result={"value":"Input / 输入"}))
@@ -68,7 +68,7 @@ with tempfile.TemporaryDirectory() as dir:
     r=get(method="winc/showInput");send(dict(id=r["id"],result={"value":"100"}))
     # Setting width to its existing value may be a no-op; use the redraw confirmation.
     get(method="winc/setDirty");get(method="winc/redrawCanvas")
-    render(click(140,268)+click(315,215)+click(585,215))
+    render(click(315,215)+drag(383,215,585,215))
     r=get(method="winc/setDirty");v=r["params"]["version"]
     # Save into Winc-owned temporary output, never write original file directly.
     out=d/'stage';out.touch()
@@ -76,6 +76,8 @@ with tempfile.TemporaryDirectory() as dir:
     r=get(id=900)["result"];assert r["bytes"]==out.stat().st_size and orig.read_bytes()==b""
     graph=ET.parse(out).getroot();cells=graph.findall(".//mxCell");assert len([x for x in cells if x.get("vertex")=="1"])==2 and len([x for x in cells if x.get("edge")=="1"])==1
     assert sorted(x.get("value","") for x in cells if x.get("vertex")=="1")==["Input / 输入","Output / 输出"]
+    edge=next(x for x in cells if x.get("edge")=="1")
+    assert "exitX=1" in edge.get("style") and "entryX=" in edge.get("style")
     c=next(x for x in cells if x.get("value")=="Output / 输出")
     assert "fillColor=#d5e8d4" in c.get("style") and "fontSize=13" in c.get("style")
     assert c.find("mxGeometry").get("width")=="100"

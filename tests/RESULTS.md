@@ -18,3 +18,10 @@
 - Winc 0.4.0 CLI check/pack and Windows/Linux native builds.
 - Xorg dummy display could not establish local listening sockets in cloud environment; full Winc window and original-editor reopen remain unverified. The README explicitly identifies the images as native plugin protocol frames, not full desktop screenshots.
 - Existing internal plugin ID and executable command names are kept for upgrade continuity; MITNC-1.0 unchanged.
+
+## 0.3.0
+- 16 Go unit tests and go vet. Winc 0.4.0 plugin check/pack and native cross-build.
+- Linux native protocol: shape drag, direct quick link with fixed anchors, properties, staged saving; helper VmRSS 37,112 kB at 1000x700.
+- Real official-editor-generated synthetic XML, native waypoint and label edit, staged save, source untouched. Applied resulting graph XML in actual official editor Settings → Edit diagram: changed label and orthogonal connection visibly accepted. Local file chooser unavailable; not full file reopen.
+- 1280x800 frame-buffer reuse saves ~4.096 MB allocation/frame; see ROADMAP benchmark. Does not establish Windows memory results.
+- Windows UI still unverified.
