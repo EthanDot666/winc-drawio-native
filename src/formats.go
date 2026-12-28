@@ -15,6 +15,7 @@ import (
 	"io"
 	"math"
 	"net/url"
+	"strconv"
 	"strings"
 )
 
@@ -173,8 +174,10 @@ func bounds(p *Page) Rect {
 			}
 			if c.Value != "" {
 				lb := generalLabelRect(r, sh, st, num(st["fontSize"], 12), 1)
-				add(lb.X, lb.Y)
-				add(lb.X+lb.W, lb.Y+lb.H)
+				for _, pt := range rectPts(lb) {
+					pt = rotatePoint(pt, lb, rotationAngle(st))
+					add(pt.X, pt.Y)
+				}
 			}
 		} else if c.Edge {
 			path := edgePath(c, m)
@@ -252,7 +255,31 @@ func canExport(p *Page) error {
 		if c.Edge && len(edgePath(c, m)) < 2 {
 			return fmt.Errorf("edge %s has unsupported endpoints", c.ID)
 		}
-		for k, v := range styleMap(c.Style) {
+		st := styleMap(c.Style)
+		if c.Vertex {
+			overall, fo, so := shapeOpacity(st)
+			styled := overall < 1 || fo < 1 || so < 1
+			if styled && st["dashed"] == "1" {
+				return errors.New("translucent dashed outline export is not verified")
+			}
+			// The ordinary view may approximate exceptionally large group masks;
+			// exporting such an approximation would misrepresent the file.
+			if overall < 1 && st["opacityGroup"] == "1" {
+				outline, _ := transformedShape(absRect(c, m), sh, st)
+				box := polyBounds(outline)
+				margin := num(st["strokeWidth"], 1) + 5
+				if (math.Ceil(box.W+2*margin)+3)*(math.Ceil(box.H+2*margin)+3) > 512*1024 {
+					return errors.New("opacity group exceeds local compositing budget")
+				}
+			}
+			if rotationAngle(st) != 0 && c.Value != "" {
+				lb := generalLabelRect(absRect(c, m), sh, st, num(st["fontSize"], 12), 1)
+				if lb.W > 2048 || lb.H > 2048 || math.Ceil(lb.W)*math.Ceil(lb.H) > 512*1024 || measure(c.Value, int(math.Round(num(st["fontSize"], 12)))) > lb.W || lb.H < num(st["fontSize"], 12)*1.25 {
+					return errors.New("rotated label exceeds safe one-line export bounds")
+				}
+			}
+		}
+		for k, v := range st {
 			if !allowed[k] && !generalExportStyle(c, sh, k, v) {
 				return fmt.Errorf("style %s is not supported in image export; save as .drawio", k)
 			}
@@ -277,6 +304,16 @@ func canExport(p *Page) error {
 // the official General palette are admitted. Never accept arbitrary stencils.
 func generalExportStyle(c *Cell, sh, k, v string) bool {
 	switch k {
+	case "opacity", "fillOpacity", "strokeOpacity":
+		return c.Vertex && num(v, -1) >= 0 && num(v, -1) <= 100
+	case "opacityGroup":
+		return c.Vertex && (v == "0" || v == "1")
+	case "rotation":
+		return c.Vertex && math.Abs(num(v, 361)) <= 360
+	case "direction":
+		return c.Vertex && (v == "east" || v == "south" || v == "west" || v == "north")
+	case "flipH", "flipV":
+		return c.Vertex && (v == "0" || v == "1")
 	case "perimeter":
 		return sh == "step" && v == "stepPerimeter" || sh == "callout" && v == "calloutPerimeter"
 	case "shapeInside":
@@ -306,6 +343,9 @@ func generalExportStyle(c *Cell, sh, k, v string) bool {
 	}
 	return false
 }
+func svgOpacity(v float64) string {
+	return strconv.FormatFloat(math.Round(v*1000000)/1000000, 'f', -1, 64)
+}
 func colorSVG(v color.NRGBA) string {
 	if v.A == 0 {
 		return "none"
@@ -323,8 +363,12 @@ func exportSVG(p *Page, data []byte, r Rect) ([]byte, error) {
 			fmt.Fprintf(&b, "%s,%s ", fmtNum(t.X), fmtNum(t.Y))
 		}
 	}
-	label := func(x, y, size float64, v string, cl color.NRGBA) {
-		fmt.Fprintf(&b, "<text x=\"%s\" y=\"%s\" font-size=\"%s\" text-anchor=\"middle\" dominant-baseline=\"middle\" font-family=\"sans-serif\" fill=\"%s\">", fmtNum(x), fmtNum(y), fmtNum(size), colorSVG(cl))
+	label := func(x, y, size float64, v string, cl color.NRGBA, angle float64) {
+		fmt.Fprintf(&b, "<text x=\"%s\" y=\"%s\" font-size=\"%s\" text-anchor=\"middle\" dominant-baseline=\"middle\" font-family=\"sans-serif\" fill=\"%s\"", fmtNum(x), fmtNum(y), fmtNum(size), colorSVG(cl))
+		if angle != 0 {
+			fmt.Fprintf(&b, " transform=\"rotate(%s %s %s)\"", fmtNum(angle), fmtNum(x), fmtNum(y))
+		}
+		b.WriteString(">")
 		xml.EscapeText(&b, []byte(v))
 		b.WriteString("</text>")
 	}
@@ -350,7 +394,7 @@ func exportSVG(p *Page, data []byte, r Rect) ([]byte, error) {
 				}
 				b.WriteString("/>")
 				if c.Value != "" {
-					label((q[0].X+q[1].X)/2, (q[0].Y+q[1].Y)/2, num(st["fontSize"], 12), c.Value, parseColor(st["fontColor"], ink))
+					label((q[0].X+q[1].X)/2, (q[0].Y+q[1].Y)/2, num(st["fontSize"], 12), c.Value, parseColor(st["fontColor"], ink), 0)
 				}
 				continue
 			}
@@ -380,7 +424,7 @@ func exportSVG(p *Page, data []byte, r Rect) ([]byte, error) {
 			}
 			if c.Value != "" {
 				v := q[len(q)/2]
-				label(v.X, v.Y-8, num(st["fontSize"], 12), c.Value, parseColor(st["fontColor"], ink))
+				label(v.X, v.Y-8, num(st["fontSize"], 12), c.Value, parseColor(st["fontColor"], ink), 0)
 			}
 			continue
 		}
@@ -395,6 +439,14 @@ func exportSVG(p *Page, data []byte, r Rect) ([]byte, error) {
 			fill = parseColor(st["fillColor"], transparent)
 			stroke = parseColor(st["strokeColor"], transparent)
 		}
+		overall, fo, so := shapeOpacity(st)
+		grouped := overall < 1 && st["opacityGroup"] == "1"
+		if grouped {
+			fmt.Fprintf(&b, "<g opacity=\"%s\">", svgOpacity(overall))
+		} else {
+			fo *= overall
+			so *= overall
+		}
 		b.WriteString("<polygon points=\"")
 		outline, details := transformedShape(r, sh, st)
 		if sh == "actor" {
@@ -402,6 +454,12 @@ func exportSVG(p *Page, data []byte, r Rect) ([]byte, error) {
 		}
 		points(outline)
 		fmt.Fprintf(&b, "\" fill=\"%s\" stroke=\"%s\" stroke-width=\"%s\"", colorSVG(fill), colorSVG(stroke), fmtNum(num(st["strokeWidth"], 1)))
+		if fo != 1 {
+			fmt.Fprintf(&b, " fill-opacity=\"%s\"", svgOpacity(fo))
+		}
+		if so != 1 {
+			fmt.Fprintf(&b, " stroke-opacity=\"%s\" stroke-linejoin=\"bevel\"", svgOpacity(so))
+		}
 		if st["dashed"] == "1" {
 			b.WriteString(" stroke-dasharray=\"6 4\"")
 		}
@@ -409,12 +467,19 @@ func exportSVG(p *Page, data []byte, r Rect) ([]byte, error) {
 		for _, detail := range details {
 			b.WriteString("<polyline fill=\"none\" points=\"")
 			points(detail)
-			fmt.Fprintf(&b, "\" stroke=\"%s\" stroke-width=\"%s\"/>", colorSVG(stroke), fmtNum(num(st["strokeWidth"], 1)))
+			fmt.Fprintf(&b, "\" stroke=\"%s\" stroke-width=\"%s\"", colorSVG(stroke), fmtNum(num(st["strokeWidth"], 1)))
+			if so != 1 {
+				fmt.Fprintf(&b, " stroke-opacity=\"%s\"", svgOpacity(so))
+			}
+			b.WriteString("/>")
+		}
+		if grouped {
+			b.WriteString("</g>")
 		}
 		if c.Value != "" {
 			size := num(st["fontSize"], 12)
 			lb := generalLabelRect(r, sh, st, size, 1)
-			label(lb.X+lb.W/2, lb.Y+lb.H/2, size, c.Value, parseColor(st["fontColor"], ink))
+			label(lb.X+lb.W/2, lb.Y+lb.H/2, size, c.Value, parseColor(st["fontColor"], ink), rotationAngle(st))
 		}
 	}
 	b.WriteString("</svg>")

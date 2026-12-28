@@ -42,3 +42,5 @@ license and notices are in licenses/. The name draw.io is a registered
 trademark of draw.io Ltd.
 
 Basic General shapes and straight wide arrows can now be saved as editable SVG/PNG with complete multipage XML; unknown styles, complex geometry, and rich text still refuse.
+
+Verified direct-layer vertex rotation/mirror and basic independent/group opacity now image-export, with bounded local masks and non-destructive limits.

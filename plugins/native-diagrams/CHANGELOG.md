@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.22.0
+- Verified direct-vertex rotation, direction, mirrors and opacity in editable SVG/PNG, with separate rotated labels and full model.
+- Independent geometry opacity and bounded local group transparencies, translucent closed-stroke union coverage, rotated label bounds and conservative refusal of unverified or oversized export.
+- Actual official styled SVG/PNG, six-pixel RGB comparison, native staged save/reopen.
+
 ## 0.21.0
 - Open real official editable SVG 1.1 and PNG images with all model pages; recognize the fixed declaration without external loading.
 - Export current visual of verified General shape subset, adjusted wedge/actor bounds, gates and simple straight flex arrows, with full editable multi-page XML.

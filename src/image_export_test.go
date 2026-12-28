@@ -2,8 +2,12 @@ package main
 
 import (
 	"bytes"
+	"image"
+	"image/color"
 	"image/png"
+	"math"
 	"os"
+	"strings"
 	"testing"
 )
 
@@ -104,5 +108,141 @@ func TestSVGEnvelopeDoesNotResolveExternalResources(t *testing.T) {
 	v := `<svg xmlns="http://www.w3.org/2000/svg" content="&lt;mxGraphModel&gt;&lt;root/&gt;&lt;/mxGraphModel&gt;"><image href="file:///does-not-exist"/><script>throw 1</script></svg>`
 	if e := newSession(1, "safe.svg", nil).load([]byte(v)); e != nil {
 		t.Fatal(e)
+	}
+}
+
+func TestOfficialStyledImageExport(t *testing.T) {
+	var canonical []byte
+	var officialPNG image.Image
+	b, e := os.ReadFile("../tests/fixtures/official-styled-editable.drawio.png")
+	if e != nil {
+		t.Fatal(e)
+	}
+	officialPNG, e = png.Decode(bytes.NewReader(b))
+	if e != nil {
+		t.Fatal(e)
+	}
+	for _, ext := range []string{"svg", "png"} {
+		b, e := os.ReadFile("../tests/fixtures/official-styled-editable.drawio." + ext)
+		if e != nil {
+			t.Fatal(e)
+		}
+		s := newSession(1, "styled.drawio."+ext, nil)
+		if e = s.load(b); e != nil {
+			t.Fatal(e)
+		}
+		if len(s.Doc.Pages) != 6 {
+			t.Fatal(len(s.Doc.Pages))
+		}
+		if canonical != nil && !bytes.Equal(canonical, s.data()) {
+			t.Fatal("official model mismatch")
+		}
+		canonical = s.data()
+		s.selectPage(5)
+		r := bounds(s.page())
+		for _, o := range []string{"svg", "png"} {
+			out, model, e := s.saveBytes("native.drawio." + o)
+			if e != nil {
+				t.Fatal(o, e)
+			}
+			reopened := newSession(2, "native.drawio."+o, nil)
+			if e = reopened.load(out); e != nil || !bytes.Equal(reopened.data(), model) || !bytes.Equal(canonical, model) {
+				t.Fatal(o, e)
+			}
+			if o == "svg" {
+				xml, e := parseXML(out)
+				if e != nil {
+					t.Fatal(e)
+				}
+				group := xml.child("g")
+				if group == nil || group.get("opacity") != "0.55" {
+					t.Fatal("missing group opacity")
+				}
+				q := group.child("polygon")
+				if q == nil || q.get("fill-opacity") != "0.65" || q.get("stroke-opacity") != "0.4" {
+					t.Fatal("incorrect inner opacity")
+				}
+				label := xml.child("text")
+				if label == nil || !strings.HasPrefix(label.get("transform"), "rotate(25 ") {
+					t.Fatal("label must independently rotate outside group")
+				}
+				found := false
+				for _, n := range xml.Kids {
+					if n.Name.Local == "polygon" && n.get("fill-opacity") == "0.56" && n.get("stroke-opacity") == "0.595" {
+						found = true
+					}
+				}
+				if !found {
+					t.Fatal("independent opacity products")
+				}
+			} else {
+				im, e := png.Decode(bytes.NewReader(out))
+				if e != nil {
+					t.Fatal(e)
+				}
+				for _, pt := range []Pt{{280, 220}, {350, 242}, {410, 265}, {558, 438}, {391, 231}, {365, 219}} {
+					ax, ay := int(pt.X-258), int(pt.Y-198)
+					want := color.NRGBAModel.Convert(officialPNG.At(ax, ay)).(color.NRGBA)
+					got := color.NRGBAModel.Convert(im.At(int(pt.X-r.X), int(pt.Y-r.Y))).(color.NRGBA)
+					if got.A != 255 || math.Abs(float64(got.R)-float64(want.R)) > 5 || math.Abs(float64(got.G)-float64(want.G)) > 5 || math.Abs(float64(got.B)-float64(want.B)) > 5 {
+						t.Fatalf("world %v got %v official %v", pt, got, want)
+					}
+				}
+				// Dark glyph pixels are distinct from the translucent stroke and
+				// overlapping colored fills. Their positive covariance confirms
+				// the text baseline rotates in the PNG, independently of fill.
+				n, sx, sy, sxy := 0., 0., 0., 0.
+				for y := 243; y <= 273; y++ {
+					for x := 343; x <= 413; x++ {
+						q := color.NRGBAModel.Convert(im.At(int(float64(x)-r.X), int(float64(y)-r.Y))).(color.NRGBA)
+						if q.R < 80 && q.G < 80 && q.B < 80 {
+							n++
+							sx += float64(x)
+							sy += float64(y)
+							sxy += float64(x * y)
+						}
+					}
+				}
+				if n < 5 || sxy/n-sx*sy/(n*n) <= 0 {
+					t.Fatal("rotated label raster missing/wrong direction", n)
+				}
+			}
+		}
+	}
+}
+
+func TestStyledImageRefusesUnsafeFallback(t *testing.T) {
+	s := newSession(1, "safe.drawio", nil)
+	_ = s.load(nil)
+	id := s.addVertex("rect", "", Rect{0, 0, 800, 800})
+	c := s.graph().cells[id]
+	updateStyle(c, "opacity", "55")
+	updateStyle(c, "opacityGroup", "1")
+	if e := canExport(s.page()); e == nil {
+		t.Fatal("oversized group should refuse instead of preview downgrade")
+	}
+	updateStyle(c, "opacityGroup", "0")
+	updateStyle(c, "opacity", "invalid")
+	if e := canExport(s.page()); e == nil {
+		t.Fatal("invalid opacity accepted")
+	}
+	updateStyle(c, "opacity", "55")
+	updateStyle(c, "dashed", "1")
+	if e := canExport(s.page()); e == nil {
+		t.Fatal("unknown translucent dash accepted")
+	}
+}
+
+func TestTranslucentClosedOutlineSingleBlend(t *testing.T) {
+	im := image.NewNRGBA(image.Rect(0, 0, 100, 100))
+	p := newPainter(im, 1)
+	p.rect(Rect{0, 0, 100, 100}, white)
+	p.stroke(rectPts(Rect{20, 20, 60, 60}), 8, color.NRGBA{0, 0, 0, 128}, true, false)
+	// At the inner corner both straight strips overlap: still only one alpha blend.
+	for _, q := range []Pt{{22, 22}, {22, 40}, {40, 22}} {
+		c := im.NRGBAAt(int(q.X), int(q.Y))
+		if c.R < 125 || c.R > 130 || c.A != 255 {
+			t.Fatal(q, c)
+		}
 	}
 }

@@ -113,6 +113,10 @@ func (p Painter) stroke(pts []Pt, w float64, c color.NRGBA, close, dash bool) {
 	if len(pts) < 2 {
 		return
 	}
+	if close && !dash && c.A > 0 && c.A < 255 && len(pts) >= 3 {
+		p.alphaOutlineStroke(pts, w, c)
+		return
+	}
 	n := len(pts) - 1
 	if close {
 		n++
