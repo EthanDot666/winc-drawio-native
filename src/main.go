@@ -180,11 +180,11 @@ func (s *Server) ask(t *Session) {
 	}
 	if a.Kind == "reload" {
 		s.read(t, func(b []byte, e error) {
-			if s.Tabs[t.Tab] != t || t.Version != a.Rev {
+			if s.Tabs[t.Tab] != t || t.Version != a.Rev || t.Dirty() || t.Page != a.Page {
 				return
 			}
 			if e == nil {
-				e = t.load(b)
+				e = t.reloadSource(b)
 			}
 			if e != nil {
 				t.Message = e.Error()
@@ -206,6 +206,9 @@ func (s *Server) ask(t *Session) {
 		} else {
 			title = "编辑图形文字（纯文本）"
 		}
+	}
+	if a.Kind == "sourceXML" {
+		title = t.tr("Source XML (small single-line model; apply to tab, then save)", "源 XML（小型单行模型；应用到标签页后另行保存）")
 	}
 	if a.Kind == "fontColor" {
 		title = t.tr("Font color (#RRGGBB)", "文字颜色（#RRGGBB）")
@@ -273,6 +276,12 @@ func (s *Server) ask(t *Session) {
 		f := decode(v)
 		val, ok := f["value"].(string)
 		if !ok {
+			return
+		}
+		if a.Kind == "sourceXML" {
+			t.applySourceXML(a.Value, val)
+			s.dirty(t)
+			s.redraw(t)
 			return
 		}
 		if a.Kind == "pageGoto" {

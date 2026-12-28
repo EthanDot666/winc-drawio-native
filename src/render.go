@@ -645,9 +645,8 @@ func drawGraph(p Painter, s *Session, logicalW, logicalH, minX, minY float64) {
 						paint(p, overall)
 					}
 					if c.Value != "" {
-						q := Pt{(pts[0].X + pts[1].X) / 2, (pts[0].Y + pts[1].Y) / 2}
 						size := limit(num(st["fontSize"], 12)*s.Zoom, 7, 65)
-						p.cellLabel(Rect{q.X - 80, q.Y - size*.8, 160, size * 1.6}, size, c.Value, st, 0)
+						p.cellLabel(edgeLabelRect(pts, true, size), size, c.Value, st, 0)
 					}
 					continue
 				}
@@ -667,9 +666,8 @@ func drawGraph(p Painter, s *Session, logicalW, logicalH, minX, minY float64) {
 				paint(p, overall)
 			}
 			if c.Value != "" {
-				q := pts[len(pts)/2]
 				size := math.Max(7, math.Min(65, num(st["fontSize"], 12)*s.Zoom))
-				p.cellLabel(Rect{q.X - 80, q.Y - size*1.6, 160, size * 1.6}, size, c.Value, st, 0)
+				p.cellLabel(edgeLabelRect(pts, false, size), size, c.Value, st, 0)
 			}
 			continue
 		}

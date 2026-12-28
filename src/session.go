@@ -98,6 +98,14 @@ func (s *Session) load(data []byte) error {
 	if e != nil {
 		return e
 	}
+	return s.installDoc(d)
+}
+func (s *Session) installDoc(d *Diagram) error {
+	// Parse and serialize first: failed reloads must leave the old tab intact.
+	b, e := d.marshal()
+	if e != nil {
+		return e
+	}
 	s.Doc = d
 	s.Page = 0
 	s.Layer = ""
@@ -107,10 +115,9 @@ func (s *Session) load(data []byte) error {
 	s.Undo = nil
 	s.Redo = nil
 	s.HistoryBytes = 0
-	b, e := d.marshal()
-	if e != nil {
-		return e
-	}
+	s.Clipboard = nil
+	s.ClipboardPasteCount = 0
+	s.ClipboardWasCut = false
 	s.Saved = append([]byte(nil), b...)
 	s.SavedHash = sha256.Sum256(b)
 	s.CurrentHash = s.SavedHash
@@ -450,6 +457,8 @@ func (s *Session) button(id string) {
 		if !s.ReadOnly {
 			s.Ask = &Ask{Kind: "page", Value: s.page().label(s.Page), Page: s.Page, Rev: s.Version}
 		}
+	case "sourceXML":
+		s.askSourceXML()
 	case "reload":
 		if s.Dirty() {
 			s.Message = "Save or undo changes before reloading."

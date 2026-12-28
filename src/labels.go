@@ -60,10 +60,78 @@ func literalLabel(v string) string {
 var richTag = regexp.MustCompile(`(?is)<!--.*?-->|<(?:[^>"']|"[^"]*"|'[^']*')*>`)
 var richAttr = regexp.MustCompile(`(?i)([a-z][a-z0-9_-]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))`)
 
+// Basic label interchange is deliberately not an HTML interpreter. The official
+// editor uses plain text plus <div> and <br> for ordinary line breaks. Only
+// attribute-free, balanced divs and br tags enter the shared export layout.
+func basicLabelText(value string, markup bool) (string, bool) {
+	if len(value) > 65536 {
+		return "", false
+	}
+	if !markup {
+		return strings.ReplaceAll(strings.ReplaceAll(value, "\r\n", "\n"), "\r", "\n"), true
+	}
+	var b strings.Builder
+	depth := 0
+	generatedBreak := false
+	appendText := func(t string) bool {
+		if strings.ContainsAny(t, "<>") {
+			return false
+		}
+		if t != "" {
+			b.WriteString(html.UnescapeString(t))
+			generatedBreak = false
+		}
+		return true
+	}
+	pos := 0
+	for _, loc := range richTag.FindAllStringIndex(value, -1) {
+		if !appendText(value[pos:loc[0]]) {
+			return "", false
+		}
+		switch strings.ToLower(strings.TrimSpace(value[loc[0]:loc[1]])) {
+		case "<div>":
+			if depth != 0 {
+				return "", false
+			}
+			if b.Len() > 0 && !strings.HasSuffix(b.String(), "\n") {
+				b.WriteByte('\n')
+			}
+			depth = 1
+			generatedBreak = false
+		case "</div>":
+			if depth != 1 {
+				return "", false
+			}
+			if !strings.HasSuffix(b.String(), "\n") {
+				b.WriteByte('\n')
+				generatedBreak = true
+			}
+			depth = 0
+		case "<br>", "<br/>", "<br />":
+			b.WriteByte('\n')
+			generatedBreak = false
+		default:
+			return "", false
+		}
+		pos = loc[1]
+	}
+	if depth != 0 || !appendText(value[pos:]) {
+		return "", false
+	}
+	t := b.String()
+	if generatedBreak {
+		t = strings.TrimSuffix(t, "\n")
+	}
+	return strings.ReplaceAll(strings.ReplaceAll(t, "\r\n", "\n"), "\r", "\n"), true
+}
+
 // This bounded, inert preview parser is not an HTML engine. The original value
 // is preserved in the model; only text, simple inline styles and line breaks
 // are presented. No external resources, links, CSS rules or scripts execute.
 func parseLabel(v string, base labelStyle, markup bool) []labelRun {
+	if text, ok := basicLabelText(v, markup); ok {
+		return []labelRun{{literalLabel(text), base}}
+	}
 	if !markup {
 		return []labelRun{{literalLabel(v), base}}
 	}
@@ -137,6 +205,9 @@ func parseLabel(v string, base labelStyle, markup bool) []labelRun {
 				}
 			}
 			continue
+		}
+		if (name == "div" || name == "p") && len(out) > 0 && !strings.HasSuffix(out[len(out)-1].Text, "\n") {
+			add("\n", st)
 		}
 		if name == "br" {
 			add("\n", st)
@@ -338,23 +409,29 @@ func layoutLabel(runs []labelRun, maxw, scale float64, maxLines int) []labelLine
 	}
 	return ls
 }
-func drawLabelLines(dst draw.Image, bounds image.Rectangle, lines []labelLine, size, scale float64, hAlign, vAlign string) {
-	advance := size * scale * 1.25
-	y := float64(bounds.Min.Y) + float64(bounds.Dy())/2 - float64(len(lines)-1)*advance/2 + size*scale*.34
+func labelLineOrigin(bounds Rect, lines []labelLine, index int, size float64, hAlign, vAlign string) (float64, float64) {
+	advance := size * 1.25
+	y := bounds.Y + bounds.H/2 - float64(len(lines)-1)*advance/2 + size*.34
 	if vAlign == "top" {
-		y = float64(bounds.Min.Y) + size*scale
+		y = bounds.Y + size
 	}
 	if vAlign == "bottom" {
-		y = float64(bounds.Max.Y) - float64(len(lines)-1)*advance - size*scale*.18
+		y = bounds.Y + bounds.H - float64(len(lines)-1)*advance - size*.18
 	}
-	for _, l := range lines {
-		x := float64(bounds.Min.X) + (float64(bounds.Dx())-l.width)/2
-		if hAlign == "left" {
-			x = float64(bounds.Min.X)
-		}
-		if hAlign == "right" {
-			x = float64(bounds.Max.X) - l.width
-		}
+	x := bounds.X + (bounds.W-lines[index].width)/2
+	if hAlign == "left" {
+		x = bounds.X
+	}
+	if hAlign == "right" {
+		x = bounds.X + bounds.W - lines[index].width
+	}
+	return x, y + float64(index)*advance
+}
+
+func drawLabelLines(dst draw.Image, bounds image.Rectangle, lines []labelLine, size, scale float64, hAlign, vAlign string) {
+	r := Rect{float64(bounds.Min.X), float64(bounds.Min.Y), float64(bounds.Dx()), float64(bounds.Dy())}
+	for i, l := range lines {
+		x, y := labelLineOrigin(r, lines, i, size*scale, hAlign, vAlign)
 		for _, g := range l.glyphs {
 			f := styledFace(g.st, int(math.Round(g.st.Size*scale)), g.r)
 			if f != nil {
@@ -373,7 +450,6 @@ func drawLabelLines(dst draw.Image, bounds image.Rectangle, lines []labelLine, s
 			}
 			x += g.width
 		}
-		y += advance
 	}
 }
 func (p Painter) cellLabel(r Rect, size float64, value string, st map[string]string, angle float64) {
@@ -383,17 +459,22 @@ func (p Painter) cellLabel(r Rect, size float64, value string, st map[string]str
 	base := labelStyle{fontBits(st), size, labelColor(st["fontColor"], ink)}
 	h, v := alignment(st, "align", "center"), alignment(st, "verticalAlign", "middle")
 	markup := st["html"] == "1"
-	if base.Bits == 0 && h == "center" && v == "middle" && angle == 0 && (!markup || !strings.ContainsAny(value, "<&")) {
-		p.centered(r, size, literalLabel(value), base.Color)
-		return
+	if base.Bits == 0 && h == "center" && v == "middle" && angle == 0 && !strings.ContainsAny(value, "\r\n") && (!markup || !strings.ContainsAny(value, "<&")) {
+		text := literalLabel(value)
+		w := measure(text, int(math.Round(size*p.scale))) / p.scale
+		if w <= r.W {
+			p.text(r.X+(r.W-w)/2, r.Y+r.H/2+size*.34, size, text, base.Color)
+			return
+		}
 	}
 	runs := parseLabel(value, base, markup)
 	x, y := p.point(r.X, r.Y)
-	w, ht := p.point(r.W, r.H)
+	x2, y2 := p.point(r.X+r.W, r.Y+r.H)
+	w, ht := x2-x, y2-y
 	if w <= 0 || ht <= 0 {
 		return
 	}
-	ls := layoutLabel(runs, float64(w), p.scale, max(1, min(8, int(r.H/(size*1.25)))))
+	ls := layoutLabel(runs, r.W*p.scale, p.scale, max(1, min(8, int(r.H/(size*1.25)))))
 	bounds := image.Rect(x, y, x+w, y+ht)
 	// Rotation of labels is separate from shape direction and mirrors; raster
 	// allocation is capped, and the ordinary centered fast path is unchanged.

@@ -270,7 +270,7 @@ func canExport(p *Page) error {
 		}
 	}
 	allowed := map[string]bool{}
-	for _, k := range strings.Fields("rounded whiteSpace html fillColor strokeColor fontColor fontSize shape text ellipse rhombus triangle hexagon note strokeWidth dashed startArrow endArrow startSize endSize startFill endFill edgeStyle entryX entryY entryDx entryDy exitX exitY exitDx exitDy") {
+	for _, k := range strings.Fields("rounded whiteSpace html fillColor strokeColor fontColor fontSize fontStyle align verticalAlign shape text ellipse rhombus triangle hexagon note strokeWidth dashed startArrow endArrow startSize endSize startFill endFill edgeStyle entryX entryY entryDx entryDy exitX exitY exitDx exitDy") {
 		allowed[k] = true
 	}
 	m := cellMap(p)
@@ -312,7 +312,7 @@ func canExport(p *Page) error {
 			}
 			if rotationAngle(st) != 0 && c.Value != "" {
 				lb := generalLabelRect(absRect(c, m), sh, st, num(st["fontSize"], 12), 1)
-				if lb.W > 2048 || lb.H > 2048 || math.Ceil(lb.W)*math.Ceil(lb.H) > 512*1024 || measure(c.Value, int(math.Round(num(st["fontSize"], 12)))) > lb.W || lb.H < num(st["fontSize"], 12)*1.25 {
+				if lb.W > 2048 || lb.H > 2048 || math.Ceil(lb.W)*math.Ceil(lb.H) > 512*1024 || lb.H < num(st["fontSize"], 12)*1.25 {
 					return errors.New("rotated label exceeds safe one-line export bounds")
 				}
 			}
@@ -331,8 +331,15 @@ func canExport(p *Page) error {
 				return fmt.Errorf("unsupported connector style %s", v)
 			}
 		}
-		if strings.ContainsAny(c.Value, "<>\n\r") || styleMap(c.Style)["html"] == "1" && strings.Contains(c.Value, "&") || len([]rune(c.Value)) > 500 {
-			return errors.New("rich/large text cannot be faithfully exported yet; save as .drawio")
+		if c.Value != "" {
+			size := num(st["fontSize"], 12)
+			lb := generalLabelRect(absRect(c, m), sh, st, size, 1)
+			if c.Edge {
+				lb = edgeLabelRect(edgePath(c, m), flexCell(c), size)
+			}
+			if _, e := safeExportLabel(c.Value, st, lb, size, rotationAngle(st)); e != nil {
+				return e
+			}
 		}
 	}
 	return nil
@@ -403,14 +410,49 @@ func exportSVG(p *Page, data []byte, r Rect, bg color.NRGBA) ([]byte, error) {
 			fmt.Fprintf(&b, "%s,%s ", fmtNum(t.X), fmtNum(t.Y))
 		}
 	}
-	label := func(x, y, size float64, v string, cl color.NRGBA, angle float64) {
-		fmt.Fprintf(&b, "<text x=\"%s\" y=\"%s\" font-size=\"%s\" text-anchor=\"middle\" dominant-baseline=\"middle\" font-family=\"sans-serif\" fill=\"%s\"", fmtNum(x), fmtNum(y), fmtNum(size), colorSVG(cl))
-		if angle != 0 {
-			fmt.Fprintf(&b, " transform=\"rotate(%s %s %s)\"", fmtNum(angle), fmtNum(x), fmtNum(y))
+	label := func(lb Rect, size float64, value string, st map[string]string, angle float64) error {
+		lines, err := safeExportLabel(value, st, lb, size, angle)
+		if err != nil {
+			return err
 		}
-		b.WriteString(">")
-		xml.EscapeText(&b, []byte(v))
-		b.WriteString("</text>")
+		base := labelStyle{fontBits(st), size, labelColor(st["fontColor"], ink)}
+		for i, line := range lines {
+			if len(line.glyphs) == 0 {
+				continue
+			}
+			x, y := labelLineOrigin(lb, lines, i, size, alignment(st, "align", "center"), alignment(st, "verticalAlign", "middle"))
+			fmt.Fprintf(&b, "<text x=\"%s\" y=\"%s\" font-size=\"%s\" text-anchor=\"start\" font-family=\"sans-serif\" fill=\"%s\" xml:space=\"preserve\"", fmtNum(x), fmtNum(y), fmtNum(size), colorSVG(base.Color))
+			if line.width > 0 {
+				fmt.Fprintf(&b, " textLength=\"%s\" lengthAdjust=\"spacingAndGlyphs\"", fmtNum(line.width))
+			}
+			if base.Bits&fontBold != 0 {
+				b.WriteString(" font-weight=\"bold\"")
+			}
+			if base.Bits&fontItalic != 0 {
+				b.WriteString(" font-style=\"italic\"")
+			}
+			decor := []string{}
+			if base.Bits&fontUnderline != 0 {
+				decor = append(decor, "underline")
+			}
+			if base.Bits&fontStrike != 0 {
+				decor = append(decor, "line-through")
+			}
+			if len(decor) > 0 {
+				fmt.Fprintf(&b, " text-decoration=\"%s\"", strings.Join(decor, " "))
+			}
+			if angle != 0 {
+				fmt.Fprintf(&b, " transform=\"rotate(%s %s %s)\"", fmtNum(angle), fmtNum(lb.X+lb.W/2), fmtNum(lb.Y+lb.H/2))
+			}
+			b.WriteString(">")
+			var content strings.Builder
+			for _, glyph := range line.glyphs {
+				content.WriteRune(glyph.r)
+			}
+			xml.EscapeText(&b, []byte(content.String()))
+			b.WriteString("</text>")
+		}
+		return nil
 	}
 	g := indexGraph(p)
 	m := g.cells
@@ -434,7 +476,10 @@ func exportSVG(p *Page, data []byte, r Rect, bg color.NRGBA) ([]byte, error) {
 				}
 				b.WriteString("/>")
 				if c.Value != "" {
-					label((q[0].X+q[1].X)/2, (q[0].Y+q[1].Y)/2, num(st["fontSize"], 12), c.Value, parseColor(st["fontColor"], ink), 0)
+					size := num(st["fontSize"], 12)
+					if e := label(edgeLabelRect(q, true, size), size, c.Value, st, 0); e != nil {
+						return nil, e
+					}
 				}
 				continue
 			}
@@ -463,8 +508,10 @@ func exportSVG(p *Page, data []byte, r Rect, bg color.NRGBA) ([]byte, error) {
 				fmt.Fprintf(&b, "\" stroke=\"%s\" stroke-width=\"%s\" fill=\"%s\"/>", colorSVG(stroke), fmtNum(num(st["strokeWidth"], 1)), fill)
 			}
 			if c.Value != "" {
-				v := q[len(q)/2]
-				label(v.X, v.Y-8, num(st["fontSize"], 12), c.Value, parseColor(st["fontColor"], ink), 0)
+				size := num(st["fontSize"], 12)
+				if e := label(edgeLabelRect(q, false, size), size, c.Value, st, 0); e != nil {
+					return nil, e
+				}
 			}
 			continue
 		}
@@ -520,7 +567,9 @@ func exportSVG(p *Page, data []byte, r Rect, bg color.NRGBA) ([]byte, error) {
 		if c.Value != "" {
 			size := num(st["fontSize"], 12)
 			lb := generalLabelRect(r, sh, st, size, 1)
-			label(lb.X+lb.W/2, lb.Y+lb.H/2, size, c.Value, parseColor(st["fontColor"], ink), rotationAngle(st))
+			if e := label(lb, size, c.Value, st, rotationAngle(st)); e != nil {
+				return nil, e
+			}
 		}
 	}
 	b.WriteString("</svg>")

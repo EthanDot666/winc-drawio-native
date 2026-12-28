@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.25.0
+- Verified official multiline Latin/CJK XML and seven-page SVG/PNG fixtures; shared bounded whole-label formatting, alignment and ordinary line-wrap export, complex inline markup conservatively refused.
+- Native bounded source XML input, version/lock/graph validation, undoable edits, atomic explicit clean reload; no live source synchronization.
+- Finite package B supported subset passes native protocol and format tests; actual Windows GUI and original editor reverse-open remain for C.
+
 ## 0.24.0
 - Tab-local subgraph clipboard: direct-layer vertices, compatible internal connectors, translated waypoints, new IDs and label offsets; safe Cut and repeated Paste.
 - Refuse external cut links, protected or unsupported cells and recognizable unknown references; copy stays non-mutating.

@@ -41,10 +41,12 @@ Author: Ethan Dot. Project LicenseRef-MITNC-1.0; third-party original
 license and notices are in licenses/. The name draw.io is a registered
 trademark of draw.io Ltd.
 
-Basic General shapes and straight wide arrows can now be saved as editable SVG/PNG with complete multipage XML; unknown styles, complex geometry, and rich text still refuse.
+Basic General shapes and straight wide arrows can now be saved as editable SVG/PNG with complete multipage XML; unknown styles, complex geometry, and complex inline rich text still refuse.
 
 Verified direct-layer vertex rotation/mirror and basic independent/group opacity now image-export, with bounded local masks and non-destructive limits.
 
 Export tab (no selection): drawing/paper crop, transparent background, border. Session-only options preserve source model and version.
 
 Copy/Cut/Paste supported same-layer subgraphs and their internal connectors through the tab-local clipboard; protected or complex selections refuse.
+
+Bounded source XML (16 KiB single-line native dialog), explicit clean Reload with validation, and shared whole-label formatting/wrapping for editable PNG/SVG. Complex markup is preserved as source. No live XML synchronization; see full README for safe external XML editing.

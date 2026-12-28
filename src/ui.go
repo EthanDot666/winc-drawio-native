@@ -141,6 +141,7 @@ func (s *Session) buttons(w, h float64) []Button {
 		}
 	}
 	if w >= 670 {
+		b("sourceXML", "XML", w-231, 3, 45, 25, false, false)
 		b("cut", s.tr("Cut", "剪切"), w-182, 3, 48, 25, false, locked || no)
 		b("toggleLayers", s.tr("Layers", "图层"), w-129, 3, 88, 25, s.PropertyTab == "layers", false)
 	}
