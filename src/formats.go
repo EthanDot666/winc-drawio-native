@@ -178,7 +178,7 @@ func canExport(p *Page) error {
 		}
 	}
 	allowed := map[string]bool{}
-	for _, k := range strings.Fields("rounded whiteSpace html fillColor strokeColor fontColor fontSize shape text ellipse rhombus triangle hexagon note strokeWidth dashed endArrow edgeStyle entryX entryY entryDx entryDy exitX exitY exitDx exitDy") {
+	for _, k := range strings.Fields("rounded whiteSpace html fillColor strokeColor fontColor fontSize shape text ellipse rhombus triangle hexagon note strokeWidth dashed startArrow endArrow startSize endSize startFill endFill edgeStyle entryX entryY entryDx entryDy exitX exitY exitDx exitDy") {
 		allowed[k] = true
 	}
 	m := cellMap(p)
@@ -195,7 +195,7 @@ func canExport(p *Page) error {
 			if !allowed[k] {
 				return fmt.Errorf("style %s is not supported in image export; save as .drawio", k)
 			}
-			if k == "edgeStyle" && v != "orthogonalEdgeStyle" || k == "endArrow" && v != "block" && v != "classic" && v != "none" {
+			if k == "edgeStyle" && v != "orthogonalEdgeStyle" || (k == "endArrow" || k == "startArrow") && !supportedMarker(v) {
 				return fmt.Errorf("unsupported connector style %s", v)
 			}
 		}
@@ -246,15 +246,22 @@ func exportSVG(p *Page, data []byte, r Rect) ([]byte, error) {
 				b.WriteString(" stroke-dasharray=\"6 4\"")
 			}
 			b.WriteString("/>")
-			if st["endArrow"] != "none" {
-				a, z := q[len(q)-2], q[len(q)-1]
-				d := math.Hypot(z.X-a.X, z.Y-a.Y)
-				if d > 0 {
-					ux, uy := (z.X-a.X)/d, (z.Y-a.Y)/d
-					b.WriteString("<polygon points=\"")
-					points([]Pt{z, {z.X - 10*ux + 4*uy, z.Y - 10*uy - 4*ux}, {z.X - 10*ux - 4*uy, z.Y - 10*uy + 4*ux}})
-					fmt.Fprintf(&b, "\" fill=\"%s\"/>", colorSVG(stroke))
+			for _, start := range []bool{true, false} {
+				mk := edgeMarker(q, st, start, 1)
+				if len(mk.points) == 0 {
+					continue
 				}
+				tag := "polyline"
+				if mk.closed {
+					tag = "polygon"
+				}
+				fmt.Fprintf(&b, "<%s points=\"", tag)
+				points(mk.points)
+				fill := "none"
+				if mk.fill {
+					fill = colorSVG(stroke)
+				}
+				fmt.Fprintf(&b, "\" stroke=\"%s\" stroke-width=\"%s\" fill=\"%s\"/>", colorSVG(stroke), fmtNum(num(st["strokeWidth"], 1)), fill)
 			}
 			if c.Value != "" {
 				v := q[len(q)/2]

@@ -67,6 +67,9 @@ type Session struct {
 	Pointer                             Pt
 	HoverCell, ResizeSide, WaypointEdge string
 	WaypointIndex                       int
+	EndpointEnd                         string
+	SegmentIndex                        int
+	SegmentPath                         []Pt
 	LinkPort                            Pt
 	PaletteStart                        Pt
 }
@@ -467,6 +470,7 @@ func (s *Session) input(events []Event) {
 			s.Before = nil
 			s.DragMode = ""
 			s.PaletteDrag = ""
+			s.SegmentPath = nil
 			s.LinkFrom = ""
 		case "down":
 			if e.Button == "left" {
@@ -611,6 +615,9 @@ func (s *Session) input(events []Event) {
 				}
 			}
 			s.End = world
+			if s.DragMode == "segment" {
+				s.applySegment(world)
+			}
 			if s.DragMode == "waypoint" {
 				s.applyWaypoint(world)
 			}
@@ -623,6 +630,31 @@ func (s *Session) input(events []Event) {
 				s.applyDrag(world)
 			}
 		case "up":
+			if s.DragMode == "endpoint" {
+				if !near(q, s.screen(s.Start), 3) {
+					s.finishEndpoint(q)
+				}
+				s.push(s.Before, s.BeforePage)
+				s.DragMode = ""
+				s.Before = nil
+				s.EndpointEnd = ""
+				continue
+			}
+			if s.DragMode == "segment" {
+				a, b := s.SegmentPath[s.SegmentIndex-1], s.SegmentPath[s.SegmentIndex]
+				moved := (math.Abs(a.Y-b.Y) < .01 && math.Abs(world.Y-s.Start.Y) > 2/s.Zoom) || (math.Abs(a.X-b.X) < .01 && math.Abs(world.X-s.Start.X) > 2/s.Zoom)
+				if moved {
+					s.applySegment(world)
+				} else if d, e := loadDiagram(s.Before); e == nil {
+					s.Doc = d
+					s.Page = s.BeforePage
+				}
+				s.push(s.Before, s.BeforePage)
+				s.DragMode = ""
+				s.Before = nil
+				s.SegmentPath = nil
+				continue
+			}
 			if s.DragMode == "palette" {
 				shape := s.PaletteDrag
 				if shape != "" && !s.ReadOnly {

@@ -600,9 +600,8 @@ func drawGraph(p Painter, s *Session, logicalW, logicalH, minX, minY float64) {
 			}
 			sw := math.Max(1, math.Min(12, num(st["strokeWidth"], 1)*s.Zoom))
 			p.stroke(pts, sw, col, false, st["dashed"] == "1")
-			if st["endArrow"] != "none" {
-				arrow(p, pts[len(pts)-2], pts[len(pts)-1], col)
-			}
+			drawMarker(p, edgeMarker(pts, st, true, s.Zoom), col, sw)
+			drawMarker(p, edgeMarker(pts, st, false, s.Zoom), col, sw)
 			if c.Value != "" {
 				q := pts[len(pts)/2]
 				size := math.Max(7, math.Min(65, num(st["fontSize"], 12)*s.Zoom))

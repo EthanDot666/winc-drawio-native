@@ -183,6 +183,24 @@ func (s *Session) buttons(w, h float64) []Button {
 				c := s.single()
 				dashed := c != nil && styleMap(c.Style)["dashed"] == "1"
 				b("toggle:dashed", s.tr("Dashed", "虚线"), left+12, 380, rw-24, 29, dashed, propertyLocked)
+				if c != nil && c.Edge {
+					opts := []struct{ k, label string }{{"none", "—"}, {"classic", "➤"}, {"block", "▶"}, {"open", "→"}, {"diamond", "◆"}, {"oval", "●"}}
+					st := styleMap(c.Style)
+					bw := (rw - 24) / 6
+					for j, k := range []string{"startArrow", "endArrow"} {
+						curr := st[k]
+						if curr == "" {
+							if j == 0 {
+								curr = "none"
+							} else {
+								curr = "classic"
+							}
+						}
+						for i, op := range opts {
+							b("marker:"+k+":"+op.k, op.label, left+12+float64(i)*bw, 440+float64(j)*56, bw-2, 26, curr == op.k, locked)
+						}
+					}
+				}
 			case "text":
 				b("label", s.tr("Edit label…", "编辑文字…"), left+12, 130, rw-24, 31, false, propertyLocked || s.only() == "")
 				b("adjust:fontSize:-1", "−", left+12, 190, 36, 28, false, propertyLocked)
@@ -265,6 +283,12 @@ func (s *Session) uiAction(id string) bool {
 		return true
 	}
 	parts := strings.Split(id, ":")
+	if len(parts) == 3 && parts[0] == "marker" {
+		if c := s.single(); c != nil && c.Edge && s.graph().editable(c.ID) && supportedMarker(parts[2]) && (parts[1] == "startArrow" || parts[1] == "endArrow") {
+			s.change(func() { updateStyle(c, parts[1], parts[2]) })
+		}
+		return true
+	}
 	if len(parts) == 3 && parts[0] == "set" {
 		s.change(func() {
 			for _, c := range cells(s.page()) {
@@ -406,6 +430,10 @@ func drawChrome(p Painter, s *Session, w, h float64) {
 				line(232, s.tr("Line", "线条"))
 				p.text(x+12, 322, 12, s.tr("Stroke width", "线宽"), uiDark)
 				p.centered(Rect{x + 50, 330, rw - 100, 28}, 13, fmtNum(num(st["strokeWidth"], 1))+" pt", uiDark)
+				if c != nil && c.Edge {
+					line(427, s.tr("Start arrow", "起点箭头"))
+					line(483, s.tr("End arrow", "终点箭头"))
+				}
 			}
 		}
 	}

@@ -92,17 +92,8 @@ func (s *Session) startControl(q Pt, m map[string]*Cell) bool {
 				}
 			}
 		}
-		if c.Edge {
-			for i, k := range explicitWaypoints(c) {
-				if near(q, s.screen(pointFrom(k)), 7) {
-					s.DragMode = "waypoint"
-					s.WaypointEdge = c.ID
-					s.WaypointIndex = i
-					s.Before = s.data()
-					s.BeforePage = s.Page
-					return true
-				}
-			}
+		if c.Edge && s.startEdgeControl(q, s.graph(), c) {
+			return true
 		}
 	}
 	if c := s.portOwner(m); c != nil {
@@ -221,11 +212,7 @@ func drawInteraction(p Painter, s *Session) {
 		return
 	}
 	if c := m[s.only()]; c != nil && c.Edge {
-		for _, k := range explicitWaypoints(c) {
-			q := s.screen(pointFrom(k))
-			p.rect(Rect{q.X - 4, q.Y - 4, 8, 8}, white)
-			p.stroke(rectPts(Rect{q.X - 4, q.Y - 4, 8, 8}), 1.4, uiAccent, true, false)
-		}
+		drawEdgeControls(p, s, c, s.graph())
 	}
 	if c := s.portOwner(m); c != nil {
 		r := s.screenRect(absRect(c, m))

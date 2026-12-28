@@ -2,7 +2,7 @@
 Independent native diagram editor plugin for Winc 0.4.0, supporting basic .drawio files (including compressed XML and embedded SVG/PNG data). Uses the stable canvas and staged file APIs; no browser, WebView, Electron or external desktop window. The executable is a compiled Go renderer and document model. Native Diagrams is not made, endorsed, or sponsored by draw.io Ltd or Winc. draw.io is a registered trademark of draw.io Ltd. The project implements its own native editor and does not embed the draw.io web editor. It intentionally targets basic diagrams first; full mxGraph compatibility is a longer-term goal. Use a copy for first testing.
 
 ## Features
-Classic-inspired editor layout: top toolbar, draggable shape library, gridded canvas, Style/Text/Arrange property panel and bottom page tabs. The right panel offers direct colors, line widths, dashed lines, font size and precise geometry inputs. Panes can be collapsed. Click a library shape to insert it, drag it to place it, use eight resize handles and drag a selected/hovered shape’s connection arrows. Existing explicit connector waypoints can be moved; fixed terminal anchors are preserved. No additional runtime or browser.
+Classic-inspired editor layout: top toolbar, draggable shape library, gridded canvas, Style/Text/Arrange property panel and bottom page tabs. The right panel offers direct colors, line widths, dashed lines, font size and precise geometry inputs. Panes can be collapsed. Click a library shape to insert it, drag it to place it, use eight resize handles and drag a selected/hovered shape’s connection arrows. Existing explicit connector waypoints can be moved; selected layer-owned connectors show source/target and orthogonal segment handles. Drag an endpoint to another visible editable shape or empty canvas; drag a long segment perpendicular to its direction without moving fixed terminals. The Style panel has native start/end marker presets (none, classic, block, open, diamond, oval). Routing remains approximate. No additional runtime or browser.
 
 The Layers button opens a native layer panel with visibility, lock, active-layer selection, creation, rename and stacking controls. Hidden attached endpoints suppress the cross-layer connector without losing its XML. Locked shapes stay visible but cannot be selected or modified. Arrange → Group/Ungroup supports plain top-level sibling vertices; select a group normally, Alt-click to edit its unlocked child. Grouped children retain their original geometry and external references. Complex nested-group transforms and multi-layer image export are deliberately not supported yet.
 
@@ -29,6 +29,10 @@ These are actual RGBA frames rendered by the compiled native plugin via Winc's c
 **Layers** — original-editor fixture, cross-layer connector, stacking and native layer controls.
 
 ![Layers panel](docs/screenshots/layers.png)
+
+**Connection controls** — actual official fixture, terminal reconnection, segment handles and arrow presets.
+
+![Connection controls](docs/screenshots/connector-controls.png)
 
 ## Roadmap and performance
 

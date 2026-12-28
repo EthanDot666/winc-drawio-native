@@ -150,3 +150,35 @@ acceptance tests before expanding functionality.
 Final post-optimization native protocol measurements (1000×700, one
 representative run each): core manipulation 37,240 kB VmRSS, layer editing
 43,332 kB VmRSS. Actual Windows Winc/DWM not measured.
+
+## 0.5.0 milestone: connector editing
+
+Round start goal delivered to Feishu on 2026-12-28 19:54 UTC+08 before
+working on this increment. The original editor was operated again:
+reconnect a target to a different rectangle, detach to empty canvas,
+shift an orthogonal segment while retaining the free endpoint, then select
+a different line-end style. The actual downloaded fixture and observations
+are in [connector acceptance tests](tests/CONNECTORS.md).
+Native implementation supports selected layer-owned connector endpoints,
+disconnect-to-free-point, nearest side midpoint or floating attachment,
+long orthogonal segment shift, explicit bend editing, and common start/end
+marker presets. The other terminal, edge owner and unrelated metadata remain.
+The approximate route retains the existing bends when reconnecting, rather
+than claiming exact upstream rerouting; unknown waypoint metadata prevents
+segment replacement. Group-owned edge coordinates, self-loop creation,
+curve/line-jump and complete marker controls remain future work.
+SVG uses shared native marker geometry for supported styles and rejects
+unsupported styles; complex layer/image export is still conservative.
+
+25 Go tests plus vet and four actual native stdio harnesses passed; fixture
+protocol edited segment, reconnected target and selected open / diamond
+markers, saved staged XML while preserving source/edge owner/group parent.
+Core 1000×700 Linux VmRSS 37,632 kB; layer test 43,864 kB; connector test
+1400×900 45,916 kB. Same-size frame allocation benchmark with reuse
+20/200/1000 vertices = 1,582,629 / 5,191,362 / 4,598,824 B/op, unchanged
+within measurement variability from 0.4.0. Actual Windows Winc GUI and
+total DWM memory still not verified.
+
+Next round: general shape library breadth, search, lightweight stencil
+rendering and property defaults. Start each round by sending goals in
+Feishu, then continue without waiting for approval.
