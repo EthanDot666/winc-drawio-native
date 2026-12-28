@@ -32,9 +32,20 @@ var (
 )
 
 type Painter struct {
-	im    *image.NRGBA
-	scale float64
+	im *image.NRGBA
+	// All output pixels are opaque: RGBA and NRGBA have identical memory
+	// representations at alpha=255. Alias the single raster for vector/text
+	// fast paths, without allocating a second frame.
+	rgba    *image.RGBA
+	scratch *vector.Rasterizer
+	scale   float64
 }
+
+func newPainter(im *image.NRGBA, scale float64) Painter {
+	return Painter{im: im, rgba: &image.RGBA{Pix: im.Pix, Stride: im.Stride, Rect: im.Rect}, scratch: &vector.Rasterizer{}, scale: scale}
+}
+
+const retainedRasterPixels = 128 * 1024
 
 func (p Painter) point(x, y float64) (int, int) {
 	return int(math.Round(x * p.scale)), int(math.Round(y * p.scale))
@@ -45,7 +56,11 @@ func (p Painter) rect(r Rect, c color.NRGBA) {
 	}
 	x, y := p.point(r.X, r.Y)
 	x2, y2 := p.point(r.X+r.W, r.Y+r.H)
-	draw.Draw(p.im, image.Rect(x, y, x2, y2).Intersect(p.im.Bounds()), image.NewUniform(c), image.Point{}, draw.Src)
+	op := draw.Src
+	if c.A != 255 {
+		op = draw.Over
+	}
+	draw.Draw(p.rgba, image.Rect(x, y, x2, y2).Intersect(p.im.Bounds()), image.NewUniform(c), image.Point{}, op)
 }
 func (p Painter) line(a, b Pt, w float64, c color.NRGBA) {
 	if c.A == 0 {
@@ -78,7 +93,11 @@ func (p Painter) poly(pts []Pt, c color.NRGBA) {
 	if x1 <= x0 || y1 <= y0 {
 		return
 	}
-	z := vector.NewRasterizer(x1-x0, y1-y0)
+	z := p.scratch
+	if (x1-x0)*(y1-y0) > retainedRasterPixels {
+		z = &vector.Rasterizer{}
+	}
+	z.Reset(x1-x0, y1-y0)
 	for i, q := range pts {
 		x, y := float32(q.X*p.scale-float64(x0)), float32(q.Y*p.scale-float64(y0))
 		if i == 0 {
@@ -88,7 +107,7 @@ func (p Painter) poly(pts []Pt, c color.NRGBA) {
 		}
 	}
 	z.ClosePath()
-	z.Draw(p.im, image.Rect(x0, y0, x1, y1), image.NewUniform(c), image.Point{})
+	z.Draw(p.rgba, image.Rect(x0, y0, x1, y1), image.NewUniform(c), image.Point{})
 }
 func (p Painter) stroke(pts []Pt, w float64, c color.NRGBA, close, dash bool) {
 	if len(pts) < 2 {
@@ -251,7 +270,7 @@ func (p Painter) text(x, y, size float64, t string, c color.NRGBA) {
 		return
 	}
 	px, py := p.point(x, y)
-	d := font.Drawer{Dst: p.im, Src: image.NewUniform(c), Dot: fixed.P(px, py)}
+	d := font.Drawer{Dst: p.rgba, Src: image.NewUniform(c), Dot: fixed.P(px, py)}
 	for _, r := range t {
 		d.Face = glyphFace(a, r)
 		d.DrawString(string(r))
@@ -303,8 +322,8 @@ func plain(s string) string {
 	}
 	return s
 }
-func drawShape(c *Cell) (string, bool) {
-	s := styleMap(c.Style)
+func drawShape(c *Cell) (string, bool) { return shapeFromStyle(styleMap(c.Style)) }
+func shapeFromStyle(s map[string]string) (string, bool) {
 	switch s["shape"] {
 	case "cylinder", "cylinder3":
 		return "cylinder", true
@@ -528,7 +547,7 @@ func renderFrameInto(s *Session, w, h int, scale float64, reuse *image.NRGBA) *i
 	if im == nil || im.Bounds() != image.Rect(0, 0, w, h) {
 		im = image.NewNRGBA(image.Rect(0, 0, w, h))
 	}
-	p := Painter{im, float64(w) / logicalW}
+	p := newPainter(im, float64(w)/logicalW)
 	p.rect(Rect{0, 0, logicalW, logicalH}, white)
 	if s.Doc == nil {
 		p.text(20, 45, 14, s.Message, ink)
@@ -628,7 +647,7 @@ func drawGraph(p Painter, s *Session, logicalW, logicalH, minX, minY float64) {
 			continue
 		}
 		st := styleMap(c.Style)
-		sh, ok := drawShape(c)
+		sh, ok := shapeFromStyle(st)
 		pts := shapePts(r, sh)
 		rotation := num(st["rotation"], 0)
 		rotatePts(pts, r, rotation)

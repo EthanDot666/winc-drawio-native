@@ -179,6 +179,9 @@ func sortedKeys(m map[string]string) []string {
 	return a
 }
 func num(s string, def float64) float64 {
+	if s == "" {
+		return def
+	}
 	f, e := strconv.ParseFloat(s, 64)
 	if e != nil || math.IsNaN(f) || math.IsInf(f, 0) || math.Abs(f) > 1e7 {
 		return def
@@ -192,6 +195,7 @@ type Page struct {
 	Compressed   bool
 	Original     string
 	ModelBefore  []byte
+	IDCounter    uint64
 }
 type Diagram struct {
 	Root  *Node
@@ -480,22 +484,50 @@ func (c *Cell) resize(w, h float64) {
 	c.G.set("height", fmtNum(math.Max(12, h)))
 }
 func (p *Page) id() string {
-	used := map[string]bool{}
-	for _, outer := range p.Model.child("root").Kids {
-		if outer.Kind != 0 {
-			continue
+	// IDs are only allocated here; loaded and undo/redo pages start at zero
+	// and scan once. Avoid thousands of candidate strings and map entries on
+	// every insertion into a large drawing.
+	if p.IDCounter == 0 {
+		p.IDCounter = 1
+		inspect := func(id string) {
+			if v, ok := strings.CutPrefix(id, "dot-"); ok {
+				if n, e := strconv.ParseUint(v, 10, 64); e == nil && n > p.IDCounter {
+					p.IDCounter = n
+				}
+			}
 		}
-		used[outer.get("id")] = true
-		if c := outer.child("mxCell"); c != nil {
-			used[c.get("id")] = true
+		for _, outer := range p.Model.child("root").Kids {
+			if outer.Kind != 0 {
+				continue
+			}
+			inspect(outer.get("id"))
+			if n := outer.child("mxCell"); n != nil {
+				inspect(n.get("id"))
+			}
 		}
 	}
-	for i := 2; ; i++ {
-		id := fmt.Sprintf("dot-%d", i)
-		if !used[id] {
-			return id
+	if p.IDCounter == ^uint64(0) {
+		// An imported document can contain a maximal numeric ID. Rare
+		// fallback scans actual string IDs and finds an unused low ID.
+		used := map[string]bool{}
+		for _, outer := range p.Model.child("root").Kids {
+			if outer.Kind != 0 {
+				continue
+			}
+			used[outer.get("id")] = true
+			if n := outer.child("mxCell"); n != nil {
+				used[n.get("id")] = true
+			}
+		}
+		for i := uint64(2); ; i++ {
+			id := "dot-" + strconv.FormatUint(i, 10)
+			if !used[id] {
+				return id
+			}
 		}
 	}
+	p.IDCounter++
+	return "dot-" + strconv.FormatUint(p.IDCounter, 10)
 }
 func (p *Page) layer() string {
 	for _, c := range p.Model.child("root").Kids {
@@ -590,7 +622,9 @@ func updateStyle(c *Cell, key, val string) {
 }
 func styleMap(s string) map[string]string {
 	m := map[string]string{}
-	for _, v := range strings.Split(s, ";") {
+	for s != "" {
+		v, rest, _ := strings.Cut(s, ";")
+		s = rest
 		a, b, ok := strings.Cut(v, "=")
 		if ok {
 			m[a] = b

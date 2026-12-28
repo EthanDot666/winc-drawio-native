@@ -46,7 +46,7 @@ These are actual RGBA frames rendered by the compiled native plugin via Winc's c
 
 ## Roadmap and performance
 
-See [development roadmap](ROADMAP.md). Native frame reuse avoids allocating a new
+See [development roadmap](ROADMAP.md). v0.8.0 reuses a bounded vector rasterizer and uses the opaque RGBA fast path without a second frame buffer. In same-host v0.7.0 vs v0.8.0 1280×800 benchmarks (15 iterations, 1000 shapes, buffer reuse), total allocation fell from 4.82 MB to 1.42 MB/frame and CPU time from 20.6 ms to 5.56 ms/frame. The 20/200-shape allocation reductions were approximately 93%/94%. Eight regenerated/previous canvas screenshots plus two previews compared pixel-identical, with opaque alpha. Linux 1000×700 core helper RSS fell from 39,788 to 31,288 kB; actual Windows/DWM not measured. See [performance details](tests/PERFORMANCE.md). Native frame reuse avoids allocating a new
 4.096 MB 1280×800 raster on every same-size frame. A representative 1000×700
 Linux protocol run measured approximately 37 MiB helper RSS (about 42 MiB after the extended layers test); Windows and total
 Winc/DWM usage are not inferred from that number. A real diagram created in

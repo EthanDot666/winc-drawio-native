@@ -326,7 +326,7 @@ func (s *Session) saveBytes(path string) ([]byte, []byte, error) {
 		return b, model, e
 	}
 	im := image.NewNRGBA(image.Rect(0, 0, int(math.Ceil(r.W)), int(math.Ceil(r.H))))
-	p := Painter{im, 1}
+	p := newPainter(im, 1)
 	p.rect(Rect{0, 0, r.W + 1, r.H + 1}, white)
 	temp := &Session{Doc: s.Doc, Page: s.Page, Zoom: 1, PanX: -r.X, PanY: -r.Y, Selected: map[string]bool{}}
 	drawGraph(p, temp, r.W, r.H, 0, 0)

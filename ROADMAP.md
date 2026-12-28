@@ -232,3 +232,17 @@ DWM memory still pending.
 
 Next round: improve renderer memory and CPU overhead with concrete
 repeatable benchmark, preserving all rendering/interaction compatibility.
+
+## 0.8.0 milestone: renderer allocation and CPU improvements
+[Performance details and reproducible benchmark](tests/PERFORMANCE.md).
+Feishu goal sent 20:19 UTC+08, profile performed before making changes.
+Same cloud host 15× 1280×800 frame benchmark vs tagged v0.7.0: allocations
+20/200/1000 shapes reduced 93%/94%/71%; 1000-shape time 20.61→5.56 ms/op,
+4.82→1.42 MB/op; 10 actual before/after rendered PNGs pixel-identical and
+opaque, preserving the single frame buffer and bounded scratch. Core
+1000×700 representative RSS 39,788→31,288 kB; layers 45,660→31,784 kB.
+33 Go tests, vet, six actual stdio harnesses, Winc 0.4.0 CLI, both x64
+builds verified. This is not a Windows or overall Winc/DWM measurement.
+
+Next round: original editor rotation/flip and geometry constraints, with
+safe handling of selected/nested/locked shapes and export fidelity.
