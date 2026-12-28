@@ -34,19 +34,21 @@ type Painter struct {
 	// All output pixels are opaque: RGBA and NRGBA have identical memory
 	// representations at alpha=255. Alias the single raster for vector/text
 	// fast paths, without allocating a second frame.
-	rgba    *image.RGBA
-	scratch *vector.Rasterizer
-	scale   float64
+	rgba           *image.RGBA
+	scratch        *vector.Rasterizer
+	scale          float64
+	ox, oy         int
+	opacityScratch *[]byte
 }
 
 func newPainter(im *image.NRGBA, scale float64) Painter {
-	return Painter{im: im, rgba: &image.RGBA{Pix: im.Pix, Stride: im.Stride, Rect: im.Rect}, scratch: &vector.Rasterizer{}, scale: scale}
+	return Painter{im: im, rgba: &image.RGBA{Pix: im.Pix, Stride: im.Stride, Rect: im.Rect}, scratch: &vector.Rasterizer{}, scale: scale, opacityScratch: new([]byte)}
 }
 
 const retainedRasterPixels = 128 * 1024
 
 func (p Painter) point(x, y float64) (int, int) {
-	return int(math.Round(x * p.scale)), int(math.Round(y * p.scale))
+	return int(math.Round(x*p.scale)) - p.ox, int(math.Round(y*p.scale)) - p.oy
 }
 func (p Painter) rect(r Rect, c color.NRGBA) {
 	if c.A == 0 {
@@ -84,10 +86,10 @@ func (p Painter) poly(pts []Pt, c color.NRGBA) {
 		maxX = math.Max(maxX, q.X)
 		maxY = math.Max(maxY, q.Y)
 	}
-	x0 := int(math.Max(0, math.Floor(minX*p.scale)))
-	y0 := int(math.Max(0, math.Floor(minY*p.scale)))
-	x1 := int(math.Min(float64(p.im.Bounds().Dx()), math.Ceil(maxX*p.scale)+1))
-	y1 := int(math.Min(float64(p.im.Bounds().Dy()), math.Ceil(maxY*p.scale)+1))
+	x0 := int(math.Max(0, math.Floor(minX*p.scale)-float64(p.ox)))
+	y0 := int(math.Max(0, math.Floor(minY*p.scale)-float64(p.oy)))
+	x1 := int(math.Min(float64(p.im.Bounds().Dx()), math.Ceil(maxX*p.scale)-float64(p.ox)+1))
+	y1 := int(math.Min(float64(p.im.Bounds().Dy()), math.Ceil(maxY*p.scale)-float64(p.oy)+1))
 	if x1 <= x0 || y1 <= y0 {
 		return
 	}
@@ -97,7 +99,7 @@ func (p Painter) poly(pts []Pt, c color.NRGBA) {
 	}
 	z.Reset(x1-x0, y1-y0)
 	for i, q := range pts {
-		x, y := float32(q.X*p.scale-float64(x0)), float32(q.Y*p.scale-float64(y0))
+		x, y := float32(q.X*p.scale-float64(x0+p.ox)), float32(q.Y*p.scale-float64(y0+p.oy))
 		if i == 0 {
 			z.MoveTo(x, y)
 		} else {
@@ -618,9 +620,21 @@ func drawGraph(p Painter, s *Session, logicalW, logicalH, minX, minY float64) {
 				col = blue
 			}
 			sw := math.Max(1, math.Min(12, num(st["strokeWidth"], 1)*s.Zoom))
-			p.stroke(pts, sw, col, false, st["dashed"] == "1")
-			drawMarker(p, edgeMarker(pts, st, true, s.Zoom), col, sw)
-			drawMarker(p, edgeMarker(pts, st, false, s.Zoom), col, sw)
+			overall, _, lineOpacity := shapeOpacity(st)
+			m0, m1 := edgeMarker(pts, st, true, s.Zoom), edgeMarker(pts, st, false, s.Zoom)
+			paint := func(q Painter, alpha float64) {
+				edgeColor := alphaColor(col, lineOpacity*alpha)
+				q.styleStroke(pts, sw, edgeColor, false, st, false)
+				drawMarker(q, m0, edgeColor, sw)
+				drawMarker(q, m1, edgeColor, sw)
+			}
+			if overall < 1 && st["opacityGroup"] == "1" {
+				br := polyBounds(pts)
+				margin := math.Max(80*s.Zoom, sw+3)
+				p.withOpacity(Rect{br.X - margin, br.Y - margin, br.W + 2*margin, br.H + 2*margin}, overall, paint)
+			} else {
+				paint(p, overall)
+			}
 			if c.Value != "" {
 				q := pts[len(pts)/2]
 				size := math.Max(7, math.Min(65, num(st["fontSize"], 12)*s.Zoom))
@@ -668,10 +682,21 @@ func drawGraph(p Painter, s *Session, logicalW, logicalH, minX, minY float64) {
 			fill = color.NRGBA{255, 247, 237, 255}
 			stroke = color.NRGBA{234, 88, 12, 255}
 		}
-		p.poly(pts, fill)
-		p.stroke(pts, math.Max(.9, math.Min(12, num(st["strokeWidth"], 1)*s.Zoom)), stroke, true, st["dashed"] == "1" || !ok)
-		for _, d := range details {
-			p.stroke(d, math.Max(.9, math.Min(12, num(st["strokeWidth"], 1)*s.Zoom)), stroke, false, st["dashed"] == "1")
+		overall, fillOpacity, lineOpacity := shapeOpacity(st)
+		sw := math.Max(.9, math.Min(12, num(st["strokeWidth"], 1)*s.Zoom))
+		paint := func(q Painter, alpha float64) {
+			fc, sc := alphaColor(fill, fillOpacity*alpha), alphaColor(stroke, lineOpacity*alpha)
+			q.poly(pts, fc)
+			q.styleStroke(pts, sw, sc, true, st, !ok)
+			for _, d := range details {
+				q.styleStroke(d, sw, sc, false, st, false)
+			}
+		}
+		if overall < 1 && st["opacityGroup"] == "1" {
+			margin := sw + 3
+			p.withOpacity(Rect{box.X - margin, box.Y - margin, box.W + 2*margin, box.H + 2*margin}, overall, paint)
+		} else {
+			paint(p, overall)
 		}
 		label := c.Value
 		if !ok {

@@ -210,6 +210,21 @@ func (s *Server) ask(t *Session) {
 	if a.Kind == "fontColor" {
 		title = t.tr("Font color (#RRGGBB)", "文字颜色（#RRGGBB）")
 	}
+	if a.Kind == "fillColor" {
+		title = t.tr("Fill color (#RRGGBB or none)", "填充颜色（#RRGGBB 或 none）")
+	}
+	if a.Kind == "strokeColor" {
+		title = t.tr("Line color (#RRGGBB or none)", "线条颜色（#RRGGBB 或 none）")
+	}
+	if a.Kind == "opacity" {
+		title = t.tr("Shape opacity (0–100)", "整体不透明度（0–100）")
+	}
+	if a.Kind == "fillOpacity" {
+		title = t.tr("Fill opacity (0–100)", "填充不透明度（0–100）")
+	}
+	if a.Kind == "strokeOpacity" {
+		title = t.tr("Line opacity (0–100)", "线条不透明度（0–100）")
+	}
 	if a.Kind == "markup" {
 		title = t.tr("Edit label markup (original HTML)", "编辑原始文字标记（HTML）")
 	}
@@ -253,8 +268,28 @@ func (s *Server) ask(t *Session) {
 					c.label(val)
 				}
 			} else if c := cellMap(t.page())[a.Target]; c != nil && indexGraph(t.page()).editable(c.ID) {
-				if a.Kind == "fontColor" {
+				if a.Kind == "opacity" || a.Kind == "fillOpacity" || a.Kind == "strokeOpacity" {
+					if group(c) || a.Kind == "fillOpacity" && !c.Vertex {
+						return
+					}
+					n, e := strconv.ParseFloat(strings.TrimSpace(val), 64)
+					if e != nil || math.IsNaN(n) || math.IsInf(n, 0) || n < 0 || n > 100 {
+						t.Message = t.tr("Enter opacity 0–100", "请输入 0–100 的数值")
+						return
+					}
+					updateStyle(c, a.Kind, fmtNum(n))
+					if a.Kind == "opacity" {
+						updateStyle(c, "opacityGroup", "1")
+					}
+				} else if a.Kind == "fontColor" || a.Kind == "fillColor" || a.Kind == "strokeColor" {
+					if group(c) || a.Kind == "fillColor" && !c.Vertex {
+						return
+					}
 					val = strings.TrimSpace(val)
+					if a.Kind != "fontColor" && strings.EqualFold(val, "none") {
+						updateStyle(c, a.Kind, "none")
+						return
+					}
 					if len(val) != 7 || val[0] != '#' {
 						t.Message = t.tr("Use #RRGGBB", "请输入 #RRGGBB")
 						return
@@ -263,7 +298,7 @@ func (s *Server) ask(t *Session) {
 						t.Message = t.tr("Invalid color", "无效颜色")
 						return
 					}
-					updateStyle(c, "fontColor", strings.ToLower(val))
+					updateStyle(c, a.Kind, strings.ToLower(val))
 				} else if a.Kind == "rotation" {
 					if !t.transformable(c) {
 						return

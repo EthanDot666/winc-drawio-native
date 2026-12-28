@@ -211,11 +211,33 @@ func (s *Session) buttons(w, h float64) []Button {
 				for i, v := range strokes {
 					b("set:strokeColor:"+v, "", left+12+float64(i%5)*sw, 247+float64(i/5)*27, sw-4, 23, false, propertyLocked)
 				}
-				b("adjust:strokeWidth:-1", "−", left+12, 330, 36, 28, false, propertyLocked)
-				b("adjust:strokeWidth:1", "+", left+rw-48, 330, 36, 28, false, propertyLocked)
 				c := s.single()
-				dashed := c != nil && styleMap(c.Style)["dashed"] == "1"
-				b("toggle:dashed", s.tr("Dashed", "虚线"), left+12, 380, rw-24, 29, dashed, propertyLocked)
+				st := map[string]string{}
+				if c != nil {
+					st = styleMap(c.Style)
+				}
+				half := (rw - 26) / 2
+				b("fillColorInput", s.tr("Custom…", "自定义…"), left+12, 191, half, 25, false, propertyLocked || c == nil || !c.Vertex)
+				b("opacity:fillOpacity", s.tr("Opacity ", "不透明 ")+fmtNum(opacityPercent(st, "fillOpacity"))+"%", left+14+half, 191, half, 25, false, propertyLocked || c == nil || !c.Vertex)
+				b("strokeColorInput", s.tr("Custom…", "自定义…"), left+12, 298, half, 22, false, propertyLocked || c == nil)
+				b("opacity:strokeOpacity", s.tr("Opacity ", "不透明 ")+fmtNum(opacityPercent(st, "strokeOpacity"))+"%", left+14+half, 298, half, 22, false, propertyLocked || c == nil)
+				b("adjust:strokeWidth:-1", "−", left+12, 338, 36, 28, false, propertyLocked)
+				b("adjust:strokeWidth:1", "+", left+rw-48, 338, 36, 28, false, propertyLocked)
+				dashed := st["dashed"] == "1"
+				dotted := dashed && st["dashPattern"] == "1 3"
+				bwPattern := (rw - 28) / 3
+				for i, op := range []string{"solid", "dashed", "dotted"} {
+					b("linePattern:"+op, s.tr([]string{"Solid", "Dash", "Dot"}[i], []string{"实线", "虚线", "点线"}[i]), left+12+float64(i)*(bwPattern+2), 380, bwPattern, 29, []bool{!dashed, dashed && !dotted, dotted}[i], propertyLocked)
+				}
+				opY := 418.
+				if c != nil && c.Edge {
+					opY = 535
+				}
+				b("opacity:opacity", s.tr("Opacity ", "不透明度 ")+fmtNum(opacityPercent(st, "opacity"))+"%", left+12, opY, rw-24, 29, false, propertyLocked || c == nil)
+				if c != nil && c.Vertex {
+					sh, _ := shapeFromStyle(st)
+					b("toggle:rounded", s.tr("Rounded corners", "圆角"), left+12, 456, rw-24, 29, st["rounded"] == "1", propertyLocked || (sh != "rect" && sh != "round"))
+				}
 				if c != nil && c.Edge {
 					opts := []struct{ k, label string }{{"none", "—"}, {"classic", "➤"}, {"block", "▶"}, {"open", "→"}, {"diamond", "◆"}, {"oval", "●"}}
 					st := styleMap(c.Style)
@@ -377,17 +399,61 @@ func (s *Session) uiAction(id string) bool {
 		}
 		return true
 	}
-	if id == "fontColorInput" {
+	if id == "fontColorInput" || id == "fillColorInput" || id == "strokeColorInput" {
 		if c := s.single(); c != nil && !group(c) && !s.ReadOnly && s.graph().editable(c.ID) {
-			val := styleMap(c.Style)["fontColor"]
+			key := strings.TrimSuffix(id, "Input")
+			if key == "fillColor" && !c.Vertex {
+				return true
+			}
+			val := styleMap(c.Style)[key]
 			if val == "" {
 				val = "#000000"
+				if key == "fillColor" {
+					val = "#ffffff"
+				}
 			}
-			s.Ask = &Ask{Kind: "fontColor", Value: val, Target: c.ID, Page: s.Page, Rev: s.Version}
+			s.Ask = &Ask{Kind: key, Value: val, Target: c.ID, Page: s.Page, Rev: s.Version}
 		}
 		return true
 	}
 	parts := strings.Split(id, ":")
+	if len(parts) == 2 && parts[0] == "opacity" {
+		key := parts[1]
+		if key != "opacity" && key != "fillOpacity" && key != "strokeOpacity" {
+			return true
+		}
+		if c := s.single(); c != nil && !group(c) && !s.ReadOnly && s.graph().editable(c.ID) && (key != "fillOpacity" || c.Vertex) {
+			s.Ask = &Ask{Kind: key, Value: fmtNum(opacityPercent(styleMap(c.Style), key)), Target: c.ID, Page: s.Page, Rev: s.Version}
+		}
+		return true
+	}
+	if len(parts) == 2 && parts[0] == "linePattern" {
+		op := parts[1]
+		if op != "solid" && op != "dashed" && op != "dotted" {
+			return true
+		}
+		s.change(func() {
+			for _, c := range cells(s.page()) {
+				if s.Selected[c.ID] && !group(c) {
+					if op == "solid" {
+						updateStyle(c, "dashed", "0")
+					} else {
+						updateStyle(c, "dashed", "1")
+					}
+					pat := ""
+					if op == "dotted" {
+						pat = "1 3"
+					} else if op == "dashed" {
+						pat = "3 3"
+					}
+					if pat != "" {
+						updateStyle(c, "dashPattern", pat)
+					}
+				}
+			}
+		})
+		return true
+	}
 	if len(parts) == 2 && parts[0] == "fontBit" {
 		n, e := strconv.Atoi(parts[1])
 		if e != nil || (n != 1 && n != 2 && n != 4 && n != 8) {
@@ -467,6 +533,12 @@ func (s *Session) uiAction(id string) bool {
 		s.change(func() {
 			for _, c := range cells(s.page()) {
 				if s.Selected[c.ID] && !group(c) {
+					if parts[1] == "rounded" {
+						sh, _ := drawShape(c)
+						if !c.Vertex || (sh != "rect" && sh != "round") {
+							continue
+						}
+					}
 					value := "1"
 					if styleMap(c.Style)[parts[1]] == "1" {
 						value = "0"
@@ -578,8 +650,8 @@ func drawChrome(p Painter, s *Session, w, h float64) {
 			default:
 				line(122, s.tr("Fill", "填充"))
 				line(232, s.tr("Line", "线条"))
-				p.text(x+12, 322, 12, s.tr("Stroke width", "线宽"), uiDark)
-				p.centered(Rect{x + 50, 330, rw - 100, 28}, 13, fmtNum(num(st["strokeWidth"], 1))+" pt", uiDark)
+				p.text(x+12, 333, 12, s.tr("Stroke width", "线宽"), uiDark)
+				p.centered(Rect{x + 50, 338, rw - 100, 28}, 13, fmtNum(num(st["strokeWidth"], 1))+" pt", uiDark)
 				if c != nil && c.Edge {
 					line(427, s.tr("Start arrow", "起点箭头"))
 					line(483, s.tr("End arrow", "终点箭头"))

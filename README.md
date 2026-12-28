@@ -2,7 +2,7 @@
 Independent native diagram editor plugin for Winc 0.4.0, supporting basic .drawio files (including compressed XML and embedded SVG/PNG data). Uses the stable canvas and staged file APIs; no browser, WebView, Electron or external desktop window. The executable is a compiled Go renderer and document model. Native Diagrams is not made, endorsed, or sponsored by draw.io Ltd or Winc. draw.io is a registered trademark of draw.io Ltd. The project implements its own native editor and does not embed the draw.io web editor. It intentionally targets basic diagrams first; full mxGraph compatibility is a longer-term goal. Use a copy for first testing.
 
 ## Features
-Classic-inspired editor layout: top toolbar, scrollable searchable native shape library, gridded canvas, Style/Text/Arrange property panel and bottom page tabs. The right panel offers direct colors, line widths, dashed lines, font size and precise geometry inputs. Panes can be collapsed. Click a library shape to insert it, drag it to place it, use eight resize handles and drag a selected/hovered shape’s connection arrows. Existing explicit connector waypoints can be moved; selected layer-owned connectors show source/target and orthogonal segment handles. Drag an endpoint to another visible editable shape or empty canvas; drag a long segment perpendicular to its direction without moving fixed terminals. The Style panel has native start/end marker presets (none, classic, block, open, diamond, oval). Routing remains approximate. No additional runtime or browser.
+Classic-inspired editor layout: top toolbar, scrollable searchable native shape library, gridded canvas, Style/Text/Arrange property panel and bottom page tabs. The right panel offers direct colors, independent custom fill/line colors, overall/fill/line opacity, solid/dashed/dotted line presets, rounded rectangle corners, font size and precise geometry inputs. Panes can be collapsed. Click a library shape to insert it, drag it to place it, use eight resize handles and drag a selected/hovered shape’s connection arrows. Existing explicit connector waypoints can be moved; selected layer-owned connectors show source/target and orthogonal segment handles. Drag an endpoint to another visible editable shape or empty canvas; drag a long segment perpendicular to its direction without moving fixed terminals. The Style panel has native start/end marker presets (none, classic, block, open, diamond, oval). Routing remains approximate. No additional runtime or browser.
 
 The bundled shape catalog has 17 items, including database/cylinder, data/parallelogram, document, trapezoid, cloud, cube, internal storage and predefined process. Search supports English and Chinese aliases through a native input, without network access. General primitives use recognizable native geometry; complex official shape attributes are retained in .drawio but exact image export is still limited.
 
@@ -10,13 +10,15 @@ The Layers button opens a native layer panel with visibility, lock, active-layer
 
 The Text panel supports whole-label B/I/U/S, horizontal and vertical alignment, a font size control, color presets and a custom #RRGGBB input. Imported HTML labels preview a small inert subset: bold, italic, underline, strike, font colors, inline style colors, and basic line breaks. Inline styles override the cell-level defaults. Raw HTML values (including unknown tags/attributes) remain intact; explicitly editing markup opens the original value, not a flattened preview. This is not a WYSIWYG HTML editor: font families/sizes inside HTML, complex formatting, images and links, complete writing-direction/Unicode shaping and styled CJK fallback are not equivalent. Preview is bounded to 500 runes, at most 8 lines and a capped rotated text mask. Complex rich/formatted or rotated image export remains conservative; save the source as .drawio.
 
+New Style controls apply to individual selected cells (line patterns also support multi-selection); source font, markup and unrelated attributes are retained. The renderer blends transparent geometry over the opaque canvas; cell-level grouped opacity uses a reusable bounded local premultiplied mask, not a second full-frame image. Text remains separately formatted, as observed in the original editor. Very large cell masks fall back to per-primitive opacity. Custom fill patterns, gradients, shadows, nested-group opacity and complex new style image export remain unsupported or approximate.
+
 ## Screenshots
 
 These are actual RGBA frames rendered by the compiled native plugin via Winc's canvas protocol, using a synthetic demo diagram. They show the plug-in area only, not the full Winc desktop window: this test environment cannot start a graphical display. Full-window screenshots from Windows Winc will be added after verification.
 
-**Style** — select a shape, change fill and line colors.
+**Style** — independent fill/line colors, three opacity controls and basic line/corner styles.
 
-![Style panel](docs/screenshots/style.png)
+![Style panel](docs/screenshots/style-opacity.png)
 
 **Text** — basic imported rich text, whole-label formatting, color and alignment, with rotated labels.
 

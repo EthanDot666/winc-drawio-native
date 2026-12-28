@@ -304,3 +304,39 @@ Next milestone: stable-native Style panel improvements, including
 whole-cell opacity and custom fill/stroke color, plus representative official
 diagram compatibility checks. Continue rejecting unsupported image
 export until proven faithful, and preserve original source attributes.
+
+
+## 0.11.0 milestone: Style panel color and geometry opacity
+Round goal delivered to Feishu 20:45–20:46 UTC+08. Original Classic editor
+was operated on the synthetic Start shape: overall opacity 55%, separate
+custom color controls (visible fill #FF9B19 and stroke #3299FF), and
+0–100 fill/stroke opacity dialogs. The original editor's exposed Edit style
+showed opacity=55 and opacityGroup=1, and adding fillOpacity=65 and
+strokeOpacity=40 through it changed the visible preview. Native style
+widgets edit those properties, custom #RRGGBB or none, solid/dash/dot and
+rectangle rounding; original unrelated attributes, markup and font styling
+survive, with undo and locked layer protection. New complex style image
+export stays conservative.
+
+Opaque frames preserve alpha=255. Grouped cell geometry opacity is drawn
+into a premultiplied local RGBA mask, retaining at most 128k pixels of
+per-frame scratch capacity, with throwaway masks <=512k pixels and a
+per-primitive opacity fallback for larger cells. No whole-frame duplicate,
+new runtime, or network access. Ordinary opacity multiplies fill/stroke
+opacity; labels keep separate text formatting. Nested-group opacity,
+gradient/pattern fills, shadow, complex joins, and high-fidelity formatted
+image export are not implemented. Pixel tests verify compositing over
+opaque frame, overlapping child primitives, independent alpha, mask reuse,
+dotted lines and undo/read-only protection.
+
+41 Go tests and vet, nine live native stdio harnesses, Winc 0.4.0
+check/pack, Windows/Linux x64 builds. Linux 1000×700 core helper RSS
+31,384 kB; overlapping transparent shapes helper 32,460 kB. At 1280×800
+15 iterations 1000 shapes, same-frame reuse plain allocation 1,332,349
+B/op, 4.86 ms; 1000 group-opacity shapes 1,477,375 B/op, 8.78 ms.
+This validates a specific Linux helper workload, not Windows GUI/RAM.
+Native screenshot excludes Winc desktop chrome.
+
+Next round: page format and view controls (page size, background, page
+view/grid spacing) guided by actual official Classic interaction, model
+attribute preservation, and bounded renderer behavior.

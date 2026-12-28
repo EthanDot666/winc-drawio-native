@@ -32,3 +32,25 @@ func BenchmarkNativeFrame(b *testing.B) {
 		}
 	}
 }
+
+func BenchmarkOpacityFrame(b *testing.B) {
+	for _, n := range []int{20, 200, 1000} {
+		b.Run(fmt.Sprintf("shapes%d", n), func(b *testing.B) {
+			s := newSession(1, "opacity-bench.drawio", nil)
+			_ = s.load(nil)
+			for i := 0; i < n; i++ {
+				id := s.page().addVertex("rect", "", Rect{float64(30 + (i%10)*100), float64(30 + (i/10)*70), 90, 60})
+				c := cellMap(s.page())[id]
+				updateStyle(c, "opacity", "55")
+				updateStyle(c, "opacityGroup", "1")
+				updateStyle(c, "fillOpacity", "65")
+			}
+			frame := renderFrameInto(s, 1280, 800, 1, nil)
+			b.ResetTimer()
+			b.ReportAllocs()
+			for i := 0; i < b.N; i++ {
+				frame = renderFrameInto(s, 1280, 800, 1, frame)
+			}
+		})
+	}
+}
