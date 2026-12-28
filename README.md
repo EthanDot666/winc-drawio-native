@@ -7,3 +7,7 @@ Classic-inspired editor layout: top toolbar, draggable shape library, gridded ca
 See [Chinese documentation](README.zh-CN.md) and [compatibility gate](tests/COMPATIBILITY.md).
 
 Author: Ethan Dot.
+
+## License
+
+Starting with v0.2.1, this project uses [MIT + NO CLAUDE (MITNC-1.0)](LICENSE), a source-available license (not OSI-approved open source). Versions through v0.2.0 remain available under the MIT license supplied with those versions. Third-party code and fonts retain their original licenses in `licenses/`. The MITNC-1.0 text is from [the original version](https://github.com/the-shop/mitnc/blob/main/versions/MITNC-1.0/LICENSE); only the copyright holder line was adapted.
