@@ -192,6 +192,9 @@ func canExport(p *Page) error {
 				return fmt.Errorf("shape %s uses unsupported geometry; save as .drawio instead", c.ID)
 			}
 		}
+		if flexCell(c) {
+			return fmt.Errorf("wide arrow %s cannot be faithfully image-exported yet; save as .drawio", c.ID)
+		}
 		if c.Edge && len(edgePath(c, m)) < 2 {
 			return fmt.Errorf("edge %s has unsupported endpoints", c.ID)
 		}

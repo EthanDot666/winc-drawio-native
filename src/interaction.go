@@ -200,7 +200,12 @@ func (s *Session) placePalette(shape string, center Pt, stagger bool) {
 		}
 	}
 	s.change(func() {
-		id := s.addVertex(shape, "", r)
+		var id string
+		if flexID(shape) {
+			id = s.addFlex(shape, r)
+		} else {
+			id = s.addVertex(shape, "", r)
+		}
 		if id != "" {
 			s.Selected = map[string]bool{id: true}
 		}

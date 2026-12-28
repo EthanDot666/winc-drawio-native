@@ -32,6 +32,7 @@ var shapeAliases = map[string]string{
 	"wedge":         "wedge callout wedge speech 尖角标注 楔形气泡",
 	"actor":         "actor uml actor person user 角色 参与者 演员 人形",
 	"dataStorage":   "data storage direct access storage 数据存储 直接存取 存储",
+	"gateOr":        "OR gate logic 或门 逻辑或", "gateAnd": "AND gate logic 与门 逻辑与", "flexArrow": "single arrow thick filled block 单向箭头 粗箭头", "flexArrowBoth": "bidirectional arrow thick filled block 双向箭头 粗箭头",
 }
 
 func (s *Session) catalog() []string {
@@ -79,6 +80,10 @@ func shapeStyle(id string) string {
 		return "shape=internalStorage;backgroundOutline=1;"
 	case "process":
 		return "shape=process;backgroundOutline=1;"
+	case "gateOr":
+		return "shape=xor;shapeInside=1;"
+	case "gateAnd":
+		return "shape=or;shapeInside=1;"
 	case "step":
 		return "shape=step;perimeter=stepPerimeter;shapeInside=1;fixedSize=1;"
 	case "tape":
@@ -97,6 +102,9 @@ func shapeStyle(id string) string {
 	return ""
 }
 func extendedOutline(r Rect, id string) ([]Pt, bool) {
+	if id == "gateOr" || id == "gateAnd" {
+		return gateOutline(r, id), true
+	}
 	if isNewGeneral(id) {
 		return generalOutline(r, id)
 	}

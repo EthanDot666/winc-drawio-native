@@ -138,7 +138,7 @@ func shapeRayIntersection(c *Cell, r Rect, t Pt) Pt {
 }
 func isNewGeneralShapeStyle(style string) bool {
 	sh := styleValue(style, "shape")
-	return isNewGeneral(sh) || sh == "umlActor" || sh == "wedgeCallout"
+	return isNewGeneral(sh) || sh == "umlActor" || sh == "wedgeCallout" || sh == "xor" || sh == "or"
 }
 func fixedAnchor(c *Cell, r Rect, fx, fy, dx, dy float64) Pt {
 	q := fixedAnchorRaw(c, r, fx, fy, dx, dy)

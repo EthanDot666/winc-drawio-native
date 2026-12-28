@@ -313,6 +313,10 @@ func (p Painter) centered(r Rect, size float64, t string, c color.NRGBA) {
 func drawShape(c *Cell) (string, bool) { return shapeFromStyle(styleMap(c.Style)) }
 func shapeFromStyle(s map[string]string) (string, bool) {
 	switch s["shape"] {
+	case "xor":
+		return "gateOr", true
+	case "or":
+		return "gateAnd", true
 	case "cylinder", "cylinder3":
 		return "cylinder", true
 	case "internalStorage":
@@ -566,7 +570,11 @@ func renderFrameInto(s *Session, w, h int, scale float64, reuse *image.NRGBA) *i
 	if s.DragMode == "palette" && s.PaletteDrag != "" && r.contains(s.Pointer.X, s.Pointer.Y) {
 		size := shapeSize(s.PaletteDrag)
 		preview := Rect{s.Pointer.X - size.W*s.Zoom/2, s.Pointer.Y - size.H*s.Zoom/2, size.W * s.Zoom, size.H * s.Zoom}
-		p.stroke(shapePts(preview, s.PaletteDrag), 1.5, uiAccent, true, true)
+		if flexID(s.PaletteDrag) {
+			p.stroke(flexOutline(flexRectPath(preview), styleMap(flexStyle(s.PaletteDrag)), s.Zoom), 1.5, uiAccent, true, true)
+		} else {
+			p.stroke(shapePts(preview, s.PaletteDrag), 1.5, uiAccent, true, true)
+		}
 	}
 	drawInteraction(p, s)
 	drawChrome(p, s, logicalW, logicalH)
@@ -596,6 +604,29 @@ func drawGraph(p Painter, s *Session, logicalW, logicalH, minX, minY float64) {
 			}
 			sw := math.Max(1, math.Min(12, num(st["strokeWidth"], 1)*s.Zoom))
 			overall, _, lineOpacity := shapeOpacity(st)
+			if flexCell(c) {
+				if outline := flexOutline(pts, st, s.Zoom); outline != nil {
+					overall, fo, so := shapeOpacity(st)
+					fill := parseColor(st["fillColor"], white)
+					paint := func(q Painter, alpha float64) {
+						q.poly(outline, alphaColor(fill, fo*alpha))
+						q.styleStroke(outline, sw, alphaColor(col, so*alpha), true, st, false)
+					}
+					if overall < 1 && st["opacityGroup"] == "1" {
+						br := polyBounds(outline)
+						margin := sw + 3
+						p.withOpacity(Rect{br.X - margin, br.Y - margin, br.W + 2*margin, br.H + 2*margin}, overall, paint)
+					} else {
+						paint(p, overall)
+					}
+					if c.Value != "" {
+						q := Pt{(pts[0].X + pts[1].X) / 2, (pts[0].Y + pts[1].Y) / 2}
+						size := limit(num(st["fontSize"], 12)*s.Zoom, 7, 65)
+						p.cellLabel(Rect{q.X - 80, q.Y - size*.8, 160, size * 1.6}, size, c.Value, st, 0)
+					}
+					continue
+				}
+			}
 			m0, m1 := edgeMarker(pts, st, true, s.Zoom), edgeMarker(pts, st, false, s.Zoom)
 			paint := func(q Painter, alpha float64) {
 				edgeColor := alphaColor(col, lineOpacity*alpha)

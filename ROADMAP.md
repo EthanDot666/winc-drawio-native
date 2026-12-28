@@ -467,3 +467,27 @@ Linux 1000×700 shape-handle scenario observed 36,696 kB RSS;
 1000-shape 1280×800 reuse benchmark 1,333,852 B/op, 7.69 ms,
 opacity 1,479,161 B/op, 10.54 ms (15 iterations, not a cross-run
 speed comparison). The protocol screenshot is not a full Winc desktop.
+
+## 0.17.0 milestone: General logic gates and wide arrows
+Actually dragged four General palette shapes into a new official Classic
+synthetic page. [Real sample](tests/fixtures/official-logic-arrows.drawio)
+demonstrates the historically surprising mapping of General OR to
+shape=xor and AND to shape=or, and the two broad arrows as true
+shape=flexArrow edge cells with explicit sourcePoint/targetPoint (not
+vertices). New native approximate gate polygons support outline
+hit/anchors/rotation/labels; straight wide arrows have a closed filled
+outline and native reconnect/detach, fill/stroke opacity/labels.
+Complex routed wide arrows or unverified head markers fall back to
+ordinary connector preview with every source property retained;
+no false conversion or precise image export. Both new edge palette
+entries generate actual independent editable edge models, support
+Chinese aliases, and bounds fitting includes their ink. Total 28 items.
+
+53 Go tests and vet, 14 actual compiled native helper protocol
+harnesses; new fixture test edits a gate label and color, colors a broad
+arrow and reconnects its target to AND, inserts a genuine free arrow,
+and keeps other pages/cells and unknown properties intact.
+Linux helper RSS 33,952 kB; normal 1000-shape reused frame at 1280×800
+1,339,333 B/op and 5.36 ms, opacity scenario 1,484,747 B/op and
+8.50 ms (15 iterations, timings not a controlled cross-release comparison).
+Full Windows GUI/DWM still unverified.

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.17.0
+- General OR/AND native outlines and single-/double-head wide flexArrow edges, verified against actual official fixture.
+- Free and connected endpoints, native palette search, basic straight arrow fill, stroke and opacity, labels, fit bounds and real XML roundtrip. Complex wide arrow paths retain source and fall back to ordinary connectors; conservative image export refusal.
+
 ## 0.16.0
 - Yellow geometry handles for verified fixed-size Step, Card, Callout base/depth and Wedge Callout tip.
 - Style parameters use source units with zoom/rotation/flip, live outline hit and connection attachment, undo/redo and cancel. Other shape controls and exact image export remain unsupported.

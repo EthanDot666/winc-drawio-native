@@ -144,10 +144,20 @@ func (s *Session) fit() {
 	minx, miny, maxx, maxy := 0., 0., 600., 360.
 	first := true
 	for _, c := range cs {
-		if !c.Vertex || !g.visible[c.ID] {
+		if (!c.Vertex && !flexCell(c)) || !g.visible[c.ID] {
 			continue
 		}
 		r := absRect(c, m)
+		if flexCell(c) {
+			a := edgePath(c, m)
+			if len(a) < 2 {
+				continue
+			}
+			if p := flexOutline(a, styleMap(c.Style), 1); p != nil {
+				a = p
+			}
+			r = polyBounds(a)
+		}
 		if styleValue(c.Style, "shape") == "wedgeCallout" {
 			a, _ := transformedShape(r, "wedge", styleMap(c.Style))
 			r = polyBounds(a)
@@ -270,6 +280,9 @@ func (s *Session) hit(x, y float64) string {
 		}
 		if c.Edge {
 			a := edgePath(c, g.cells)
+			if flexCell(c) && insidePoly(q, flexOutline(a, styleMap(c.Style), 1)) {
+				return c.ID
+			}
 			for j := 1; j < len(a); j++ {
 				if distance(q, a[j-1], a[j]) < 6/s.Zoom {
 					return c.ID

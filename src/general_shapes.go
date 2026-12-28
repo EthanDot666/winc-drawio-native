@@ -9,7 +9,7 @@ var newGeneralShapes = []string{"step", "tape", "card", "callout", "wedge", "act
 
 func isNewGeneral(sh string) bool {
 	switch sh {
-	case "step", "tape", "card", "callout", "wedge", "actor", "dataStorage":
+	case "step", "tape", "card", "callout", "wedge", "actor", "dataStorage", "gateOr", "gateAnd":
 		return true
 	}
 	return false

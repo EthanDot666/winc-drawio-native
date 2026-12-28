@@ -16,14 +16,14 @@ var uiAccent = color.NRGBA{23, 104, 190, 255}
 var gridMinor = color.NRGBA{241, 243, 245, 255}
 var gridMajor = color.NRGBA{218, 222, 225, 255}
 
-var uiShapes = append(append([]string{"rect", "round", "text", "ellipse", "diamond", "note", "triangle", "hexagon", "connect"}, extraShapes...), newGeneralShapes...)
+var uiShapes = append(append(append([]string{"rect", "round", "text", "ellipse", "diamond", "note", "triangle", "hexagon", "connect"}, extraShapes...), newGeneralShapes...), logicArrowShapes...)
 var shapeNames = map[string][2]string{
 	"rect": {"Rectangle", "矩形"}, "round": {"Rounded", "圆角"}, "text": {"Text", "文本"}, "ellipse": {"Ellipse", "椭圆"},
 	"diamond": {"Diamond", "菱形"}, "note": {"Note", "便笺"}, "triangle": {"Triangle", "三角形"}, "hexagon": {"Hexagon", "六边形"}, "connect": {"Connector", "连接线"},
 }
 
 func init() {
-	for _, a := range [][3]string{{"parallelogram", "Data", "数据"}, {"cylinder", "Database", "数据库"}, {"document", "Document", "文档"}, {"trapezoid", "Trapezoid", "梯形"}, {"cloud", "Cloud", "云朵"}, {"cube", "Cube", "立方体"}, {"storage", "Storage", "存储"}, {"process", "Process", "子程序"}, {"step", "Step", "步骤"}, {"tape", "Tape", "纸带"}, {"card", "Card", "卡片"}, {"callout", "Callout", "标注"}, {"wedge", "Wedge callout", "尖角标注"}, {"actor", "Actor", "参与者"}, {"dataStorage", "Data storage", "数据存储"}} {
+	for _, a := range [][3]string{{"parallelogram", "Data", "数据"}, {"cylinder", "Database", "数据库"}, {"document", "Document", "文档"}, {"trapezoid", "Trapezoid", "梯形"}, {"cloud", "Cloud", "云朵"}, {"cube", "Cube", "立方体"}, {"storage", "Storage", "存储"}, {"process", "Process", "子程序"}, {"step", "Step", "步骤"}, {"tape", "Tape", "纸带"}, {"card", "Card", "卡片"}, {"callout", "Callout", "标注"}, {"wedge", "Wedge callout", "尖角标注"}, {"actor", "Actor", "参与者"}, {"dataStorage", "Data storage", "数据存储"}, {"gateOr", "OR", "或门"}, {"gateAnd", "AND", "与门"}, {"flexArrow", "Arrow", "单向粗箭头"}, {"flexArrowBoth", "Both arrows", "双向粗箭头"}} {
 		shapeNames[a[0]] = [2]string{a[1], a[2]}
 	}
 }
@@ -46,8 +46,12 @@ func shapeSize(id string) Rect {
 		return Rect{0, 0, 120, 40}
 	case "note":
 		return Rect{0, 0, 100, 90}
-	case "cylinder":
+	case "cylinder", "gateOr", "gateAnd":
 		return Rect{0, 0, 60, 80}
+	case "flexArrow":
+		return Rect{0, 0, 50, 50}
+	case "flexArrowBoth":
+		return Rect{0, 0, 100, 100}
 	case "document", "cloud", "cube", "step", "callout", "wedge":
 		return Rect{0, 0, 120, 80}
 	case "storage":
@@ -79,9 +83,9 @@ func (s *Session) canvasRect() Rect {
 	return Rect{s.leftW(), toolbarH, math.Max(1, s.LayoutW-s.leftW()-s.rightW()), math.Max(1, s.LayoutH-toolbarH-footerH)}
 }
 func (s *Session) single() *Cell { return s.graph().cells[s.only()] }
-func (s *Session) hasVertex() bool {
+func (s *Session) hasFillable() bool {
 	for _, c := range s.graph().order {
-		if s.Selected[c.ID] && c.Vertex {
+		if s.Selected[c.ID] && fillable(c) {
 			return true
 		}
 	}
@@ -262,7 +266,7 @@ func (s *Session) buttons(w, h float64) []Button {
 			case "style":
 				sw := (rw - 28) / 5
 				for i, v := range fills {
-					b("set:fillColor:"+v, "", left+12+float64(i%5)*sw, 137+float64(i/5)*27, sw-4, 23, false, propertyLocked || !s.hasVertex())
+					b("set:fillColor:"+v, "", left+12+float64(i%5)*sw, 137+float64(i/5)*27, sw-4, 23, false, propertyLocked || !s.hasFillable())
 				}
 				for i, v := range strokes {
 					b("set:strokeColor:"+v, "", left+12+float64(i%5)*sw, 247+float64(i/5)*27, sw-4, 23, false, propertyLocked)
@@ -273,8 +277,8 @@ func (s *Session) buttons(w, h float64) []Button {
 					st = styleMap(c.Style)
 				}
 				half := (rw - 26) / 2
-				b("fillColorInput", s.tr("Custom…", "自定义…"), left+12, 191, half, 25, false, propertyLocked || c == nil || !c.Vertex)
-				b("opacity:fillOpacity", s.tr("Opacity ", "不透明 ")+fmtNum(opacityPercent(st, "fillOpacity"))+"%", left+14+half, 191, half, 25, false, propertyLocked || c == nil || !c.Vertex)
+				b("fillColorInput", s.tr("Custom…", "自定义…"), left+12, 191, half, 25, false, propertyLocked || c == nil || !fillable(c))
+				b("opacity:fillOpacity", s.tr("Opacity ", "不透明 ")+fmtNum(opacityPercent(st, "fillOpacity"))+"%", left+14+half, 191, half, 25, false, propertyLocked || c == nil || !fillable(c))
 				b("strokeColorInput", s.tr("Custom…", "自定义…"), left+12, 298, half, 22, false, propertyLocked || c == nil)
 				b("opacity:strokeOpacity", s.tr("Opacity ", "不透明 ")+fmtNum(opacityPercent(st, "strokeOpacity"))+"%", left+14+half, 298, half, 22, false, propertyLocked || c == nil)
 				b("adjust:strokeWidth:-1", "−", left+12, 338, 36, 28, false, propertyLocked)
@@ -308,7 +312,7 @@ func (s *Session) buttons(w, h float64) []Button {
 							}
 						}
 						for i, op := range opts {
-							b("marker:"+k+":"+op.k, op.label, left+12+float64(i)*bw, 440+float64(j)*56, bw-2, 26, curr == op.k, locked)
+							b("marker:"+k+":"+op.k, op.label, left+12+float64(i)*bw, 440+float64(j)*56, bw-2, 26, curr == op.k, locked || (flexCell(c) && op.k != "none" && op.k != "classic"))
 						}
 					}
 				}
@@ -462,7 +466,7 @@ func (s *Session) uiAction(id string) bool {
 	if id == "fontColorInput" || id == "fillColorInput" || id == "strokeColorInput" {
 		if c := s.single(); c != nil && !group(c) && !s.ReadOnly && s.graph().editable(c.ID) {
 			key := strings.TrimSuffix(id, "Input")
-			if key == "fillColor" && !c.Vertex {
+			if key == "fillColor" && !fillable(c) {
 				return true
 			}
 			val := styleMap(c.Style)[key]
@@ -482,7 +486,7 @@ func (s *Session) uiAction(id string) bool {
 		if key != "opacity" && key != "fillOpacity" && key != "strokeOpacity" {
 			return true
 		}
-		if c := s.single(); c != nil && !group(c) && !s.ReadOnly && s.graph().editable(c.ID) && (key != "fillOpacity" || c.Vertex) {
+		if c := s.single(); c != nil && !group(c) && !s.ReadOnly && s.graph().editable(c.ID) && (key != "fillOpacity" || fillable(c)) {
 			s.Ask = &Ask{Kind: key, Value: fmtNum(opacityPercent(styleMap(c.Style), key)), Target: c.ID, Page: s.Page, Rev: s.Version}
 		}
 		return true
@@ -554,7 +558,7 @@ func (s *Session) uiAction(id string) bool {
 		return true
 	}
 	if len(parts) == 3 && parts[0] == "marker" {
-		if c := s.single(); c != nil && c.Edge && s.graph().editable(c.ID) && supportedMarker(parts[2]) && (parts[1] == "startArrow" || parts[1] == "endArrow") {
+		if c := s.single(); c != nil && c.Edge && s.graph().editable(c.ID) && supportedMarker(parts[2]) && (!flexCell(c) || parts[2] == "classic" || parts[2] == "none") && (parts[1] == "startArrow" || parts[1] == "endArrow") {
 			s.change(func() { updateStyle(c, parts[1], parts[2]) })
 		}
 		return true
@@ -563,7 +567,7 @@ func (s *Session) uiAction(id string) bool {
 		s.change(func() {
 			for _, c := range cells(s.page()) {
 				if s.Selected[c.ID] && !group(c) {
-					if parts[1] != "fillColor" || c.Vertex {
+					if parts[1] != "fillColor" || fillable(c) {
 						updateStyle(c, parts[1], parts[2])
 					}
 				}
@@ -630,6 +634,10 @@ func drawShapeGlyph(p Painter, r Rect, id string, col color.NRGBA) {
 		for _, d := range actorDetails(a) {
 			p.stroke(d, 1, col, false, false)
 		}
+	case "flexArrow", "flexArrowBoth":
+		pts := flexOutline(flexRectPath(a), styleMap(flexStyle(id)), .4)
+		p.poly(pts, white)
+		p.stroke(pts, 1, col, true, false)
 	case "connect":
 		start, end := Pt{a.X, a.Y + a.H*.8}, Pt{a.X + a.W, a.Y + a.H*.2}
 		p.line(start, end, 1.4, col)

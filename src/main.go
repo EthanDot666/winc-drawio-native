@@ -324,7 +324,7 @@ func (s *Server) ask(t *Session) {
 				}
 			} else if c := cellMap(t.page())[a.Target]; c != nil && indexGraph(t.page()).editable(c.ID) {
 				if a.Kind == "opacity" || a.Kind == "fillOpacity" || a.Kind == "strokeOpacity" {
-					if group(c) || a.Kind == "fillOpacity" && !c.Vertex {
+					if group(c) || a.Kind == "fillOpacity" && !fillable(c) {
 						return
 					}
 					n, e := strconv.ParseFloat(strings.TrimSpace(val), 64)
@@ -337,7 +337,7 @@ func (s *Server) ask(t *Session) {
 						updateStyle(c, "opacityGroup", "1")
 					}
 				} else if a.Kind == "fontColor" || a.Kind == "fillColor" || a.Kind == "strokeColor" {
-					if group(c) || a.Kind == "fillColor" && !c.Vertex {
+					if group(c) || a.Kind == "fillColor" && !fillable(c) {
 						return
 					}
 					val = strings.TrimSpace(val)
