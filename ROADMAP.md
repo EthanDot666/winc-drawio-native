@@ -517,3 +517,30 @@ Linux 1000×700 edited fixture helper 36,516 kB RSS. Ordinary 1000-shape
 1280×800 frame reuse benchmark 1,339,718 B/op and 5.51 ms; opacity
 1,484,761 B/op and 9.87 ms (15 iterations, not controlled comparison).
 No independent full Windows Winc GUI or DWM measurement.
+
+## 0.19.0 milestone: verified stack List row management
+Actually reordered Item 1 after Item 3, resized that row 30→55pt,
+deleted Item 2, and widened a row 140→190pt in the original General
+List editor. [Official edited sample](tests/fixtures/official-list-edited.drawio)
+shows preserved surviving IDs, physical XML sibling order, y coordinates
+30/60/115, shared 190pt width and parent 145pt height. Independent native
+implementation matches these exact dimensions and IDs in a unit test.
+
+Same-list row drag with insertion line, bottom/right handles and Arrange
+width/height fields, canonical sibling reflow and one-step undo/redo are
+implemented. Only verified untransformed compatible stacks (including
+variable row heights) are edited: cross-list drop is no-op; parent
+resize, unknown layout and arbitrary row X/Y remain unsupported.
+Deletion refuses last remaining row, noncanonical/locked layout,
+incident edges and recognizable references in XML, including other
+decoded pages, rather than losing linked data. Original row/edge
+identities and unknown XML remain intact; other elements keep their order.
+List append remains valid after varying height or width.
+
+59 Go tests and vet, 16 packaged native stdio protocol harnesses.
+New native event regression independently reproduces official order,
+height and width with drag and delete, undo/redo and untouched pages.
+Linux 1000×700 List edits observed 35,288 kB RSS; 1000-shape 1280×800
+reused frame 1,339,347 B/op and 5.28 ms; opacity 1,484,758 B/op and
+13.31 ms (15 iterations, uncontrolled timing comparison).
+No full desktop Winc or Windows DWM measurement.

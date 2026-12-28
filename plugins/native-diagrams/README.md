@@ -9,7 +9,7 @@ WebView or an external browser. Not affiliated with draw.io Ltd or Winc.
 Features: searchable native shape palette (33 items including step, tape, card, callout, wedge callout, UML actor, data storage, OR/AND and single-/double-head wide arrows, containers and list rows), drawing and selection, basic
 connector endpoints and waypoints, layer/group controls, align/distribute,
 rotation/flip, text alignment and basic markup preview, custom colors and
-opacity, adjustable geometry for four verified General shapes, grid/paper/background, page lifecycle with undo/redo, and
+opacity, adjustable geometry for four verified General shapes, grid/paper/background, verified List reorder/resize/guarded deletion, page lifecycle with undo/redo, and
 conservative image export. Exact compatibility with complex diagrams is
 not claimed. For details, screenshots and acceptance tests, see the
 [complete repository documentation](https://github.com/EthanDot666/winc-native-diagrams).

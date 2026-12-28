@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.19.0
+- Same-list row drag reorder, per-row height and shared parent/all-row width handles with canonical stack geometry.
+- Guarded deletion compacts rows and updates total height; final row, linked/referenced rows and unverified layouts refuse deletion.
+- Surviving row IDs, original connectors and unknown XML kept; verified against an actual official before/after fixture, undo/redo and reopen.
+
 ## 0.18.0
 - General containers and stack List/Item as actual nested swimlane vertex/cell models, native header preview and parent-relative movement.
 - New child insertion in safe plain containers, canonical list template and guarded 30pt row append, existing row label editing and managed geometry protection; collapsed imports hide descendants.

@@ -371,7 +371,11 @@ func (s *Server) ask(t *Session) {
 						t.Message = t.tr("Invalid number", "无效数字")
 						return
 					}
-					setGeometryNumber(c, k, n)
+					if listRow(indexGraph(t.page()), c) {
+						t.resizeListRow(c.ID, k, n)
+					} else {
+						setGeometryNumber(c, k, n)
+					}
 				} else {
 					if val == a.Value {
 						return

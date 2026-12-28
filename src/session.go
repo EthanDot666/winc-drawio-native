@@ -77,6 +77,8 @@ type Session struct {
 	PaletteStart                        Pt
 	AdjustID, AdjustHandle              string
 	AdjustStart                         Pt
+	ListRowID, ListResizeKey            string
+	ListStartRect                       Rect
 }
 
 func newSession(tab int64, path string, remote any) *Session {
@@ -348,6 +350,19 @@ func (s *Session) button(id string) {
 		}
 	case "delete":
 		if len(s.Selected) > 0 {
+			g := s.graph()
+			if c := g.cells[s.only()]; listRow(g, c) {
+				if s.listRowDeleteAllowed(g, c) {
+					s.change(func() {
+						if s.deleteListRow(c.ID) {
+							s.Selected = map[string]bool{}
+						}
+					})
+				} else {
+					s.Message = s.tr("List row is linked or layout is unsupported", "列表行有关联或布局不支持删除")
+				}
+				return
+			}
 			if s.canDelete() {
 				s.change(func() { s.page().remove(s.Selected); s.Selected = map[string]bool{} })
 			} else {
@@ -626,6 +641,10 @@ func (s *Session) input(events []Event) {
 				s.textAsk()
 				continue
 			}
+			if c := m[id]; c != nil && s.only() == id && validListRow(s.graph(), c) {
+				s.startListDrag(c, "list-reorder", "")
+				continue
+			}
 			if c := m[id]; c != nil && c.Vertex && !c.Relative && !listRow(s.graph(), c) {
 				s.DragMode = "move"
 				s.Before = s.data()
@@ -680,6 +699,10 @@ func (s *Session) input(events []Event) {
 				s.applyShapeAdjust(world)
 			}
 		case "up":
+			if s.DragMode == "list-reorder" || s.DragMode == "list-resize" {
+				s.finishListDrag(world)
+				continue
+			}
 			if s.DragMode == "shape-adjust" {
 				if !near(q, s.screen(s.Start), 2) {
 					s.applyShapeAdjust(world)

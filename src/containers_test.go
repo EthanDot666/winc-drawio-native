@@ -71,7 +71,7 @@ func TestOfficialContainerTreeAndAppend(t *testing.T) {
 	// Row geometry is managed by the stack. Keyboard and delete don't modify it.
 	s.Selected = map[string]bool{row: true}
 	q := s.data()
-	if s.canDelete() || allowGeometry(g, g.cells[row], "x") {
+	if !s.canDelete() || allowGeometry(g, g.cells[row], "x") {
 		t.Fatal("managed row protection")
 	}
 	s.input([]Event{{Type: "key", Key: "ArrowRight"}})

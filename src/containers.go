@@ -152,8 +152,23 @@ func (s *Session) dropLane(r Rect) (string, Rect, bool) {
 	return "", r, true
 }
 func simpleList(g *graphIndex, c *Cell) bool {
-	if !listLane(c) || !g.editable(c.ID) || c.Relative || hasTransformStyle(c.Style) || laneCollapsed(c) || c.G == nil || c.Rect.W <= 0 || c.Rect.H <= 0 || len(g.children[c.ID]) > 1000 {
+	if !listLane(c) || !g.editable(c.ID) || c.Relative || hasTransformStyle(c.Style) || laneCollapsed(c) || c.G == nil || c.Rect.W < 24 || c.Rect.W > 4000 || c.Rect.H < 30 || len(g.children[c.ID]) > 1000 {
 		return false
+	}
+	for id, n := c.Parent, 0; id != "" && n < 128; n++ {
+		p := g.cells[id]
+		if p == nil || layerCell(p) {
+			break
+		}
+		if p.Relative || hasTransformStyle(p.Style) || laneCollapsed(p) || styleValue(p.Style, "childLayout") != "" {
+			return false
+		}
+		id = p.Parent
+	}
+	for _, n := range c.G.Kids {
+		if n.Kind == 0 {
+			return false
+		}
 	}
 	st := styleMap(c.Style)
 	if st["horizontal"] != "1" || st["horizontalStack"] != "0" || st["startSize"] != "30" || st["resizeParent"] != "1" || st["resizeParentMax"] != "0" || st["resizeLast"] != "0" || st["marginBottom"] != "0" {
@@ -173,10 +188,15 @@ func simpleList(g *graphIndex, c *Cell) bool {
 	}
 	y := 30.
 	for _, row := range g.children[c.ID] {
-		if !g.editable(row.ID) || !row.Vertex || row.Relative || row.G == nil || len(g.children[row.ID]) > 0 || hasTransformStyle(row.Style) || styleValue(row.Style, "text") == "" || styleValue(row.Style, "rotatable") != "0" || math.Abs(row.Rect.X) > .01 || math.Abs(row.Rect.Y-y) > .01 || math.Abs(row.Rect.W-c.Rect.W) > .01 || math.Abs(row.Rect.H-30) > .01 {
+		if !g.editable(row.ID) || !row.Vertex || row.Relative || row.G == nil || len(g.children[row.ID]) > 0 || hasTransformStyle(row.Style) || styleValue(row.Style, "text") == "" || styleValue(row.Style, "rotatable") != "0" || math.Abs(row.Rect.X) > .01 || math.Abs(row.Rect.Y-y) > .01 || math.Abs(row.Rect.W-c.Rect.W) > .01 || row.Rect.H < 12 || row.Rect.H > 3000 || row.ID == "" || g.cells[row.ID] != row {
 			return false
 		}
-		y += 30
+		for _, n := range row.G.Kids {
+			if n.Kind == 0 {
+				return false
+			}
+		}
+		y += row.Rect.H
 	}
 	return math.Abs(c.Rect.H-y) < .01 && y < 30000
 }
@@ -197,7 +217,7 @@ func (s *Session) appendListAt(center Pt, stagger bool) string {
 			}
 		}
 	}
-	if !simpleList(g, c) || s.ReadOnly {
+	if !simpleList(g, c) || s.ReadOnly || len(g.children[c.ID]) >= 1000 || c.Rect.H > 29969 {
 		return ""
 	}
 	id := s.page().createListRow(c.ID, "List Item", Rect{0, c.Rect.H, c.Rect.W, 30})
@@ -205,8 +225,11 @@ func (s *Session) appendListAt(center Pt, stagger bool) string {
 	return id
 }
 func allowGeometry(g *graphIndex, c *Cell, key string) bool {
-	if c == nil || listRow(g, c) {
+	if c == nil {
 		return false
+	}
+	if listRow(g, c) {
+		return (key == "width" || key == "height") && validListRow(g, c)
 	}
 	if lane(c) && (key == "width" || key == "height") {
 		return false

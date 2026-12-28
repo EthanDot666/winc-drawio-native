@@ -767,7 +767,17 @@ func drawGraph(p Painter, s *Session, logicalW, logicalH, minX, minY float64) {
 			outline := rectPts(r)
 			rotatePts(outline, r, rotationAngle(st))
 			p.stroke(outline, 1.6, blue, true, true)
-			if group(c) || lane(c) || listRow(g, c) {
+			if listRow(g, c) {
+				if s.only() == c.ID && validListRow(g, c) {
+					for _, h := range rowHandles(r) {
+						q := h.At
+						p.rect(Rect{q.X - 3.5, q.Y - 3.5, 7, 7}, white)
+						p.stroke(rectPts(Rect{q.X - 3.5, q.Y - 3.5, 7, 7}), 1, blue, true, false)
+					}
+				}
+				continue
+			}
+			if group(c) || lane(c) {
 				continue
 			}
 			for _, h := range transformedHandles(c, r) {

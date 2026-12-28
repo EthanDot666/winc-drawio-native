@@ -59,7 +59,7 @@ with tempfile.TemporaryDirectory() as dir:
     # Edit a List row label and try to drag it (stack geometry is protected).
     render(click(520,452,2));r=get(method="winc/showInput")
     send(dict(id=r["id"],result={"value":"Updated Item 1"}));r=get(method="winc/setDirty");v=r["params"]["version"];get(method="winc/redrawCanvas")
-    render(drag(520,452,550,510))
+    render(drag(520,452,670,510))
     # Append a verified compatible stack-layout row by dragging the palette.
     render(click(70,86));r=get(method="winc/showInput");send(dict(id=r["id"],result={"value":"列表项"}));get(method="winc/redrawCanvas")
     render(drag(34,140,560,525));r=get(method="winc/setDirty");v=r["params"]["version"]

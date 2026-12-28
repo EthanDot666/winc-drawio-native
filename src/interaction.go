@@ -80,6 +80,14 @@ func (s *Session) portOwner(m map[string]*Cell) *Cell {
 }
 func (s *Session) startControl(q Pt, m map[string]*Cell) bool {
 	if c := m[s.only()]; c != nil && s.graph().editable(c.ID) {
+		if validListRow(s.graph(), c) {
+			for _, h := range rowHandles(s.screenRect(absRect(c, m))) {
+				if near(q, h.At, 6) {
+					s.startListDrag(c, "list-resize", h.Name)
+					return true
+				}
+			}
+		}
 		if c.Vertex && !c.Relative && !group(c) && !lane(c) && !listRow(s.graph(), c) {
 			if layerCell(s.graph().cells[c.Parent]) {
 				st := styleMap(c.Style)
@@ -236,6 +244,27 @@ func drawInteraction(p Painter, s *Session) {
 		return
 	}
 	m := s.graph().cells
+	if s.DragMode == "list-reorder" {
+		g := s.graph()
+		c := g.cells[s.ListRowID]
+		if _, y, ok := listDestination(g, c, s.listDragPoint(s.world(s.Pointer))); ok {
+			r := s.screenRect(absRect(g.cells[c.Parent], g.cells))
+			yy := s.screen(Pt{0, y}).Y
+			p.line(Pt{r.X, yy}, Pt{r.X + r.W, yy}, 2, uiAccent)
+		}
+		return
+	}
+	if s.DragMode == "list-resize" {
+		r := s.ListStartRect
+		v := s.listResizeValue(s.world(s.Pointer))
+		if s.ListResizeKey == "width" {
+			r.W = v
+		} else {
+			r.H = v
+		}
+		p.stroke(rectPts(s.screenRect(r)), 1.5, uiAccent, true, true)
+		return
+	}
 	if s.DragMode == "quicklink" {
 		if c := m[s.LinkFrom]; c != nil {
 			r := s.screenRect(absRect(c, m))

@@ -321,6 +321,9 @@ func reorderLayers(p *Page, g *graphIndex, a, b int) {
 // Refuse the entire mutation if any removed cell is locked.
 func (s *Session) canDelete() bool {
 	g := s.graph()
+	if c := g.cells[s.only()]; listRow(g, c) {
+		return s.listRowDeleteAllowed(g, c)
+	}
 	remove := map[string]bool{}
 	for id := range s.Selected {
 		if !g.editable(id) || (listRow(g, g.cells[id]) && !s.Selected[g.cells[id].Parent]) {
