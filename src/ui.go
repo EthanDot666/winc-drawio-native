@@ -16,11 +16,18 @@ var uiAccent = color.NRGBA{23, 104, 190, 255}
 var gridMinor = color.NRGBA{241, 243, 245, 255}
 var gridMajor = color.NRGBA{218, 222, 225, 255}
 
-var uiShapes = []string{"rect", "round", "text", "ellipse", "diamond", "note", "triangle", "hexagon", "connect"}
+var uiShapes = append([]string{"rect", "round", "text", "ellipse", "diamond", "note", "triangle", "hexagon", "connect"}, extraShapes...)
 var shapeNames = map[string][2]string{
 	"rect": {"Rectangle", "矩形"}, "round": {"Rounded", "圆角"}, "text": {"Text", "文本"}, "ellipse": {"Ellipse", "椭圆"},
 	"diamond": {"Diamond", "菱形"}, "note": {"Note", "便笺"}, "triangle": {"Triangle", "三角形"}, "hexagon": {"Hexagon", "六边形"}, "connect": {"Connector", "连接线"},
 }
+
+func init() {
+	for _, a := range [][3]string{{"parallelogram", "Data", "数据"}, {"cylinder", "Database", "数据库"}, {"document", "Document", "文档"}, {"trapezoid", "Trapezoid", "梯形"}, {"cloud", "Cloud", "云朵"}, {"cube", "Cube", "立方体"}, {"storage", "Storage", "存储"}, {"process", "Process", "子程序"}} {
+		shapeNames[a[0]] = [2]string{a[1], a[2]}
+	}
+}
+
 var fills = []string{"#ffffff", "#f5f5f5", "#dae8fc", "#d5e8d4", "#ffe6cc", "#fff2cc", "#f8cecc", "#e1d5e7", "none"}
 var strokes = []string{"#000000", "#666666", "#6c8ebf", "#82b366", "#d79b00", "#d6b656", "#b85450", "#9673a6", "none"}
 
@@ -39,6 +46,12 @@ func shapeSize(id string) Rect {
 		return Rect{0, 0, 120, 40}
 	case "note":
 		return Rect{0, 0, 100, 90}
+	case "cylinder":
+		return Rect{0, 0, 60, 80}
+	case "document", "cloud", "cube":
+		return Rect{0, 0, 120, 80}
+	case "storage":
+		return Rect{0, 0, 80, 80}
 	}
 	return Rect{0, 0, 120, 60}
 }
@@ -114,9 +127,29 @@ func (s *Session) buttons(w, h float64) []Button {
 	lw := s.leftW()
 	if lw > 0 {
 		cw := (lw - 20) / 3
-		for i, id := range uiShapes {
-			y := 110. + float64(i/3)*64
-			b("shape:"+id, s.shapeLabel(id), 8+float64(i%3)*cw, y, cw-3, 60, s.Tool == id, insertLocked)
+		catalog := s.catalog()
+		query := s.ShapeSearch
+		if query == "" {
+			query = s.tr("Search shapes…", "搜索图形…")
+		}
+		for len([]rune(query)) > 2 && measure(query, 12) > lw-48 {
+			query = string([]rune(query)[:len([]rune(query))-1])
+		}
+		b("shapeSearch", query, 8, 73, lw-42, 26, s.ShapeSearch != "", false)
+		b("shapeClear", "×", lw-30, 73, 24, 26, false, s.ShapeSearch == "")
+		rows := s.shapeRows()
+		first := min(s.ShapeScroll, max(0, (len(catalog)+2)/3-rows)) * 3
+		for i := first; i < min(len(catalog), first+3*rows); i++ {
+			id := catalog[i]
+			j := i - first
+			y := 110. + float64(j/3)*64
+			b("shape:"+id, s.shapeLabel(id), 8+float64(j%3)*cw, y, cw-3, 60, s.Tool == id, insertLocked)
+		}
+		maxRow := max(0, (len(catalog)+2)/3-rows)
+		if maxRow > 0 {
+			y := h - footerH - 32
+			b("shapeUp", "▲", 8, y, (lw-20)/2, 26, false, s.ShapeScroll == 0)
+			b("shapeDown", "▼", lw/2+2, y, (lw-20)/2, 26, false, s.ShapeScroll >= maxRow)
 		}
 	}
 	rw := s.rightW()
@@ -255,6 +288,19 @@ func (s *Session) buttons(w, h float64) []Button {
 }
 func (s *Session) uiAction(id string) bool {
 	switch id {
+	case "shapeSearch":
+		s.Ask = &Ask{Kind: "shapeSearch", Value: s.ShapeSearch, Page: s.Page, Rev: s.Version}
+		return true
+	case "shapeClear":
+		s.ShapeSearch = ""
+		s.ShapeScroll = 0
+		return true
+	case "shapeUp":
+		s.scrollShapes(-1)
+		return true
+	case "shapeDown":
+		s.scrollShapes(1)
+		return true
 	case "toggleShapes":
 		s.HideShapes = !s.HideShapes
 		return true
@@ -353,10 +399,8 @@ func drawShapeGlyph(p Painter, r Rect, id string, col color.NRGBA) {
 	default:
 		p.poly(shapePts(a, id), white)
 		p.stroke(shapePts(a, id), 1.3, col, true, false)
-		if id == "note" {
-			k := math.Min(10, a.W/4)
-			p.line(Pt{a.X + a.W - k, a.Y}, Pt{a.X + a.W - k, a.Y + k}, 1, col)
-			p.line(Pt{a.X + a.W - k, a.Y + k}, Pt{a.X + a.W, a.Y + k}, 1, col)
+		for _, detail := range shapeDetails(a, id) {
+			p.stroke(detail, 1, col, false, false)
 		}
 	}
 }
@@ -380,10 +424,9 @@ func drawChrome(p Painter, s *Session, w, h float64) {
 	if r.X > 0 {
 		p.rect(Rect{0, toolbarH, r.X, h - toolbarH - footerH}, uiBG)
 		p.line(Pt{r.X, toolbarH}, Pt{r.X, h - footerH}, 1, uiLine)
-		p.text(12, 88, 13, s.tr("▾  General shapes", "▾  通用图形"), uiDark)
-		p.line(Pt{8, 99}, Pt{r.X - 8, 99}, 1, uiLine)
-		if h > 365 {
-			p.text(12, 325, 11, s.tr("Click or drag to canvas", "点击或拖到画布"), muted)
+		p.line(Pt{8, 102}, Pt{r.X - 8, 102}, 1, uiLine)
+		if len(s.catalog()) == 0 {
+			p.text(12, 130, 12, s.tr("No matching shape", "无匹配图形"), muted)
 		}
 	}
 	if s.rightW() > 0 {
@@ -450,7 +493,11 @@ func drawChrome(p Painter, s *Session, w, h float64) {
 				fg = muted
 			}
 			drawShapeGlyph(p, b.R, strings.TrimPrefix(b.ID, "shape:"), fg)
-			p.centered(Rect{b.R.X, b.R.Y + b.R.H - 17, b.R.W, 17}, 10, b.Label, uiDark)
+			label := b.Label
+			for len([]rune(label)) > 2 && measure(label, 10) > b.R.W-2 {
+				label = string([]rune(label)[:len([]rune(label))-1])
+			}
+			p.centered(Rect{b.R.X, b.R.Y + b.R.H - 17, b.R.W, 17}, 10, label, uiDark)
 		} else if strings.HasPrefix(b.ID, "set:") {
 			a := strings.Split(b.ID, ":")
 			v := a[2]

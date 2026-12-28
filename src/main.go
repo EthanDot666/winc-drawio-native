@@ -210,6 +210,9 @@ func (s *Server) ask(t *Session) {
 	if strings.HasPrefix(a.Kind, "geometry:") {
 		title = t.tr("Edit position / size (number)", "编辑位置 / 大小（数字）")
 	}
+	if a.Kind == "shapeSearch" {
+		title = t.tr("Search native shapes", "搜索原生图形")
+	}
 	if a.Kind == "layer" {
 		title = t.tr("Rename layer", "重命名图层")
 	}
@@ -225,6 +228,12 @@ func (s *Server) ask(t *Session) {
 		f := decode(v)
 		val, ok := f["value"].(string)
 		if !ok {
+			return
+		}
+		if a.Kind == "shapeSearch" {
+			t.ShapeSearch = strings.TrimSpace(val)
+			t.ShapeScroll = 0
+			s.redraw(t)
 			return
 		}
 		t.change(func() {

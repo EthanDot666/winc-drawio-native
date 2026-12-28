@@ -524,6 +524,7 @@ func (p *Page) addVertex(shape, label string, r Rect) string {
 	case "hexagon":
 		style += "hexagon;"
 	}
+	style += shapeStyle(shape)
 	n := elem("mxCell", map[string]string{"id": id, "parent": p.layer(), "vertex": "1", "style": style, "value": label})
 	g := elem("mxGeometry", map[string]string{"as": "geometry", "x": fmtNum(r.X), "y": fmtNum(r.Y), "width": fmtNum(r.W), "height": fmtNum(r.H)})
 	n.Kids = []*Node{g}

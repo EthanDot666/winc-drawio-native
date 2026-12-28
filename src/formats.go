@@ -287,6 +287,11 @@ func exportSVG(p *Page, data []byte, r Rect) ([]byte, error) {
 			b.WriteString(" stroke-dasharray=\"6 4\"")
 		}
 		b.WriteString("/>")
+		for _, detail := range shapeDetails(r, sh) {
+			b.WriteString("<polyline fill=\"none\" points=\"")
+			points(detail)
+			fmt.Fprintf(&b, "\" stroke=\"%s\" stroke-width=\"%s\"/>", colorSVG(stroke), fmtNum(num(st["strokeWidth"], 1)))
+		}
 		if c.Value != "" {
 			label(r.X+r.W/2, r.Y+r.H/2, num(st["fontSize"], 12), c.Value, parseColor(st["fontColor"], ink))
 		}

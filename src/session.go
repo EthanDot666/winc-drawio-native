@@ -31,6 +31,8 @@ type Snapshot struct {
 	Page  int
 }
 type Session struct {
+	ShapeSearch                         string
+	ShapeScroll                         int
 	Tab                                 int64
 	Path                                string
 	Remote                              any
@@ -296,7 +298,7 @@ func (s *Session) button(id string) {
 		return
 	}
 	switch id {
-	case "select", "hand", "rect", "round", "ellipse", "diamond", "note", "text", "triangle", "hexagon", "connect":
+	case "select", "hand", "rect", "round", "ellipse", "diamond", "note", "text", "triangle", "hexagon", "connect", "parallelogram", "cylinder", "document", "trapezoid", "cloud", "cube", "storage", "process":
 		if id != "select" && id != "hand" && !s.canInsert() {
 			return
 		}
@@ -456,7 +458,13 @@ func (s *Session) input(events []Event) {
 		case "pinch":
 			s.zoomAt(e.Factor, e.X, e.Y)
 		case "wheel":
-			if s.canvasRect().contains(e.X, e.Y) {
+			if e.X < s.leftW() && e.Y >= toolbarH && e.Y < s.LayoutH-footerH {
+				if e.Dy > 0 {
+					s.scrollShapes(1)
+				} else if e.Dy < 0 {
+					s.scrollShapes(-1)
+				}
+			} else if s.canvasRect().contains(e.X, e.Y) {
 				s.PanX -= e.Dx
 				s.PanY -= e.Dy
 			}

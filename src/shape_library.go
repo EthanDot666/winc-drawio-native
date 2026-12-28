@@ -1,0 +1,154 @@
+package main
+
+import (
+	"math"
+	"strings"
+)
+
+// Small static catalog; no downloaded stencils, web process, or raster cache.
+var extraShapes = []string{"parallelogram", "cylinder", "document", "trapezoid", "cloud", "cube", "storage", "process"}
+var shapeAliases = map[string]string{
+	"rect":          "rectangle square box 方框 矩形 正方形",
+	"round":         "rounded rectangle rounded box 圆角",
+	"ellipse":       "circle oval ellipse 圆形 椭圆",
+	"diamond":       "decision rhombus decision diamond 菱形 判断 决策",
+	"note":          "note sticky 注释 便笺",
+	"text":          "text label textbox 文本 文字",
+	"triangle":      "triangle 三角形",
+	"hexagon":       "hexagon 六边形",
+	"connect":       "edge connector arrow link 连接线 箭头",
+	"parallelogram": "parallelogram data input output io 平行四边形 输入 输出 数据",
+	"cylinder":      "database cylinder sql datastore 数据库 圆柱 数据存储",
+	"document":      "document file paper report 文档 文件",
+	"trapezoid":     "trapezium trapezoid manual operation 梯形 手动操作",
+	"cloud":         "cloud network cloud storage 云 云朵 网络",
+	"cube":          "cube box 3d 立方体 三维 方块",
+	"storage":       "internalStorage storage memory internal memory 内部存储 存储器 内存",
+	"process":       "process predefined subroutine subprocess 程序 子程序 预定义过程",
+}
+
+func (s *Session) catalog() []string {
+	if s.ShapeSearch == "" {
+		return uiShapes
+	}
+	q := strings.Fields(strings.ToLower(strings.TrimSpace(s.ShapeSearch)))
+	out := make([]string, 0, len(uiShapes))
+	for _, id := range uiShapes {
+		n := shapeNames[id]
+		hay := strings.ToLower(id + " " + n[0] + " " + n[1] + " " + shapeAliases[id])
+		yes := true
+		for _, term := range q {
+			if !strings.Contains(hay, term) {
+				yes = false
+				break
+			}
+		}
+		if yes {
+			out = append(out, id)
+		}
+	}
+	return out
+}
+func (s *Session) shapeRows() int { return max(1, int((s.LayoutH-footerH-110-36)/64)) }
+func (s *Session) scrollShapes(d int) {
+	maxRow := max(0, (len(s.catalog())+2)/3-s.shapeRows())
+	s.ShapeScroll = max(0, min(maxRow, s.ShapeScroll+d))
+}
+func shapeStyle(id string) string {
+	switch id {
+	case "parallelogram":
+		return "shape=parallelogram;perimeter=parallelogramPerimeter;shapeInside=1;fixedSize=1;"
+	case "cylinder":
+		return "shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=15;"
+	case "document":
+		return "shape=document;boundedLbl=1;"
+	case "trapezoid":
+		return "shape=trapezoid;perimeter=trapezoidPerimeter;shapeInside=1;fixedSize=1;"
+	case "cloud":
+		return "ellipse;shape=cloud;perimeter=cloudPerimeter;"
+	case "cube":
+		return "shape=cube;boundedLbl=1;backgroundOutline=1;darkOpacity=0.05;darkOpacity2=0.1;"
+	case "storage":
+		return "shape=internalStorage;backgroundOutline=1;"
+	case "process":
+		return "shape=process;backgroundOutline=1;"
+	}
+	return ""
+}
+func extendedOutline(r Rect, id string) ([]Pt, bool) {
+	x, y, w, h := r.X, r.Y, r.W, r.H
+	pt := func(u, v float64) Pt { return Pt{x + w*u, y + h*v} }
+	switch id {
+	case "parallelogram":
+		return []Pt{pt(.16, 0), pt(1, 0), pt(.84, 1), pt(0, 1)}, true
+	case "trapezoid":
+		return []Pt{pt(.17, 0), pt(.83, 0), pt(1, 1), pt(0, 1)}, true
+	case "process", "storage":
+		return rectPts(r), true
+	case "cube":
+		return []Pt{pt(0, 0), pt(.83, 0), pt(1, .24), pt(1, 1), pt(.17, 1), pt(0, .76)}, true
+	case "cylinder":
+		const n = 14
+		var a []Pt
+		for i := 0; i <= n; i++ {
+			t := math.Pi + float64(i)*math.Pi/n
+			a = append(a, pt(.5+.5*math.Cos(t), .16+.16*math.Sin(t)))
+		}
+		for i := 0; i <= n; i++ {
+			t := float64(i) * math.Pi / n
+			a = append(a, pt(.5+.5*math.Cos(t), .84+.16*math.Sin(t)))
+		}
+		return a, true
+	case "document":
+		a := []Pt{pt(0, 0), pt(1, 0), pt(1, .87)}
+		for i := 1; i <= 24; i++ {
+			u := 1 - float64(i)/24
+			v := .87 + .12*math.Sin(2*math.Pi*u)
+			a = append(a, pt(u, v))
+		}
+		return a, true
+	case "cloud":
+		// Smooth, scalloped cloud silhouette using a bounded parametric outline.
+		a := make([]Pt, 80)
+		for i := range a {
+			t := 2 * math.Pi * float64(i) / float64(len(a))
+			rad := .91 + .085*math.Cos(7*t+.45) + .025*math.Sin(3*t)
+			a[i] = pt(.5+.5*rad*math.Cos(t), .5+.5*rad*math.Sin(t))
+		}
+		return a, true
+	}
+	return nil, false
+}
+func shapeDetails(r Rect, id string) [][]Pt {
+	pt := func(u, v float64) Pt { return Pt{r.X + r.W*u, r.Y + r.H*v} }
+	switch id {
+	case "cylinder":
+		a := make([]Pt, 29)
+		for i := range a {
+			t := 2 * math.Pi * float64(i) / float64(len(a)-1)
+			a[i] = pt(.5+.5*math.Cos(t), .16+.16*math.Sin(t))
+		}
+		return [][]Pt{a}
+	case "cube":
+		return [][]Pt{{pt(0, 0), pt(.17, .24), pt(1, .24)}, {pt(.17, .24), pt(.17, 1)}}
+	case "process":
+		return [][]Pt{{pt(.11, 0), pt(.11, 1)}, {pt(.89, 0), pt(.89, 1)}}
+	case "storage":
+		return [][]Pt{{pt(.25, 0), pt(.25, 1)}, {pt(0, .25), pt(1, .25)}}
+	case "note":
+		return [][]Pt{{Pt{r.X + r.W - math.Min(16, math.Min(r.W, r.H)/3), r.Y}, Pt{r.X + r.W - math.Min(16, math.Min(r.W, r.H)/3), r.Y + math.Min(16, math.Min(r.W, r.H)/3)}, Pt{r.X + r.W, r.Y + math.Min(16, math.Min(r.W, r.H)/3)}}}
+	}
+	return nil
+}
+func rotatePts(pts []Pt, r Rect, deg float64) {
+	if deg == 0 {
+		return
+	}
+	a := deg * math.Pi / 180
+	cx, cy := r.X+r.W/2, r.Y+r.H/2
+	sin, cos := math.Sincos(a)
+	for i, q := range pts {
+		dx, dy := q.X-cx, q.Y-cy
+		pts[i] = Pt{cx + dx*cos - dy*sin, cy + dx*sin + dy*cos}
+	}
+}

@@ -121,6 +121,9 @@ func rectPts(r Rect) []Pt {
 	return []Pt{{r.X, r.Y}, {r.X + r.W, r.Y}, {r.X + r.W, r.Y + r.H}, {r.X, r.Y + r.H}}
 }
 func shapePts(r Rect, shape string) []Pt {
+	if pts, ok := extendedOutline(r, shape); ok {
+		return pts
+	}
 	switch shape {
 	case "ellipse":
 		var a []Pt
@@ -302,6 +305,14 @@ func plain(s string) string {
 }
 func drawShape(c *Cell) (string, bool) {
 	s := styleMap(c.Style)
+	switch s["shape"] {
+	case "cylinder", "cylinder3":
+		return "cylinder", true
+	case "internalStorage":
+		return "storage", true
+	case "parallelogram", "document", "trapezoid", "cloud", "cube", "process":
+		return s["shape"], true
+	}
 	if s["ellipse"] != "" || s["shape"] == "ellipse" {
 		return "ellipse", true
 	}
@@ -619,14 +630,8 @@ func drawGraph(p Painter, s *Session, logicalW, logicalH, minX, minY float64) {
 		st := styleMap(c.Style)
 		sh, ok := drawShape(c)
 		pts := shapePts(r, sh)
-		if rot := num(st["rotation"], 0); rot != 0 {
-			a := rot * math.Pi / 180
-			cx, cy := r.X+r.W/2, r.Y+r.H/2
-			for i, q := range pts {
-				dx, dy := q.X-cx, q.Y-cy
-				pts[i] = Pt{cx + dx*math.Cos(a) - dy*math.Sin(a), cy + dx*math.Sin(a) + dy*math.Cos(a)}
-			}
-		}
+		rotation := num(st["rotation"], 0)
+		rotatePts(pts, r, rotation)
 		fill := parseColor(st["fillColor"], white)
 		stroke := parseColor(st["strokeColor"], ink)
 		if sh == "text" {
@@ -643,6 +648,10 @@ func drawGraph(p Painter, s *Session, logicalW, logicalH, minX, minY float64) {
 		}
 		p.poly(pts, fill)
 		p.stroke(pts, math.Max(.9, math.Min(12, num(st["strokeWidth"], 1)*s.Zoom)), stroke, true, st["dashed"] == "1" || !ok)
+		for _, d := range shapeDetails(r, sh) {
+			rotatePts(d, r, rotation)
+			p.stroke(d, math.Max(.9, math.Min(12, num(st["strokeWidth"], 1)*s.Zoom)), stroke, false, st["dashed"] == "1")
+		}
 		label := plain(c.Value)
 		if !ok {
 			label = "[" + st["shape"] + "] " + label

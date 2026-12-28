@@ -182,3 +182,28 @@ total DWM memory still not verified.
 Next round: general shape library breadth, search, lightweight stencil
 rendering and property defaults. Start each round by sending goals in
 Feishu, then continue without waiting for approval.
+
+## 0.6.0 milestone: general shape library and bilingual search
+Round goal sent to Feishu 20:04 UTC+08 before implementation. The official
+Classic shape search for database returned cylinder and related shapes.
+Dragged eight General/search primitives plus text into a new synthetic page;
+downloaded the actual two-page sample. [Shape acceptance](tests/SHAPES.md).
+Static native catalog now has 17 items, including eight independently
+implemented common flowchart/engineering primitives. English and Chinese
+aliases, search through the host input, clear, scroll, insert and drag/drop;
+no downloaded stencils or additional runtime. Shape contours and interior
+geometry are recognizable approximations, not exact all-size mxGraph style
+or label/perimeter parity. The original fixture's metadata and first page
+are preserved when a native shape is added to its second page. Image export
+still refuses unsupported style attributes rather than silently degrade.
+
+28 Go tests, vet, five actual native stdio protocol harnesses, Windows/Linux
+x64 builds and Winc 0.4.0 check/pack. Linux 1000×700 helper VmRSS: 39,968 kB
+core, 45,996 kB layers, 40,212 kB shape search/insertion. 1400×900 connector
+test 47,868 kB. Frame reuse benchmark 20/200/1000 shapes:
+1,803,832 / 5,412,720 / 4,820,133 B/op (approximately +0.22 MB/frame from
+additional rendered palette icons, still saves the ~4.096 MB raster).
+Actual Windows UI and precise total Winc/DWM memory remain unverified.
+
+Next round: align/distribute, z-order within a layer, selection-safe layout.
+Continue official UI observation and native acceptance; Feishu goals first.
