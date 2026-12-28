@@ -736,7 +736,14 @@ func drawGraph(p Painter, s *Session, logicalW, logicalH, minX, minY float64) {
 		}
 		paint := func(q Painter, alpha float64) {
 			fc, sc := alphaColor(fill, fillOpacity*alpha), alphaColor(stroke, lineOpacity*alpha)
-			q.poly(inkPts, fc)
+			if lane(c) && !shapeTransformed(st) {
+				head := laneHeadRect(r, st, s.Zoom)
+				if head.W > 0 && head.H > 0 {
+					q.poly(rectPts(head), fc)
+				}
+			} else {
+				q.poly(inkPts, fc)
+			}
 			q.styleStroke(inkPts, sw, sc, true, st, !ok)
 			for _, d := range details {
 				q.styleStroke(d, sw, sc, false, st, false)

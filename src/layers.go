@@ -13,6 +13,7 @@ type graphIndex struct {
 	order, layers            []*Cell
 	visible, locked, blocked map[string]bool
 	projected                map[string][2]string
+	exportParents            map[string]bool // only allocated on the read-only image scope
 }
 
 func styleValue(style, key string) string {

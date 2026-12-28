@@ -12,10 +12,20 @@ import (
 // staged editable image saves only.
 func (s *Session) exportAction(id string) bool {
 	switch id {
+	case "openExport":
+		s.PropertyTab = "export"
+		s.HideFormat = false
+		return true
 	case "export:drawing":
-		s.ExportPaper = false
+		s.ExportPaper, s.ExportSelection = false, false
 	case "export:paper":
-		s.ExportPaper = true
+		s.ExportPaper, s.ExportSelection = true, false
+	case "export:selection":
+		if len(s.Selected) == 0 {
+			s.Message = s.tr("Select artwork first", "请先选中图形")
+			return true
+		}
+		s.ExportPaper, s.ExportSelection = false, true
 	case "export:transparent":
 		s.ExportTransparent = !s.ExportTransparent
 	case "export:border":
@@ -37,10 +47,17 @@ func (s *Session) setExportBorder(v string) bool {
 	return true
 }
 func (s *Session) exportRect() (Rect, error) {
+	g, e := s.imageGraph()
+	if e != nil {
+		return Rect{}, e
+	}
+	return s.exportRectGraph(g)
+}
+func (s *Session) exportRectGraph(g *graphIndex) (Rect, error) {
 	if s.ExportBorder < 0 || s.ExportBorder > 512 {
 		return Rect{}, errors.New("invalid image export border")
 	}
-	r := drawingBounds(s.page())
+	r := drawingBoundsGraph(g)
 	if s.ExportPaper {
 		// Only one paper sheet at world origin has been implemented. Refuse
 		// off-paper objects rather than silently dropping their visual content.
@@ -51,7 +68,7 @@ func (s *Session) exportRect() (Rect, error) {
 			}
 		}
 		paper := paperWorld(s.page())
-		if len(cells(s.page())) > 0 && (r.X < 0 || r.Y < 0 || r.X+r.W > paper.W || r.Y+r.H > paper.H) {
+		if len(g.order) > 0 && (r.X < 0 || r.Y < 0 || r.X+r.W > paper.W || r.Y+r.H > paper.H) {
 			return Rect{}, errors.New("objects extend outside the first paper sheet; use drawing crop")
 		}
 		r = paper

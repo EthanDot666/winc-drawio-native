@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.26.0 (final feature-frozen test candidate)
+- Scoped image artwork, visible layer ordering and hidden endpoint suppression; supported untransformed direct groups, ordinary/vertical/horizontal swimlanes and canonical lists. Transparent body and header, preserved complete editable model.
+- Explicit .drawio.svg/.drawio.png only; all pages and hidden data stay embedded, not redacted. Refuse unverified route or geometry.
+- Original web editor actually reopens both generated synthetic seven-page outputs; selectable connector and editable label confirmed. Windows desktop Winc and original VS Code remain unverified. Feature scope frozen.
+
 ## 0.25.0
 - Verified official multiline Latin/CJK XML and seven-page SVG/PNG fixtures; shared bounded whole-label formatting, alignment and ordinary line-wrap export, complex inline markup conservatively refused.
 - Native bounded source XML input, version/lock/graph validation, undoable edits, atomic explicit clean reload; no live source synchronization.

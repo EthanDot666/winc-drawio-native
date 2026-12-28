@@ -149,7 +149,11 @@ func appendModelPNG(b, xmlData []byte) ([]byte, error) {
 	return out, nil
 }
 func drawingBounds(p *Page) Rect {
-	m := cellMap(p)
+	g := indexGraph(p)
+	return drawingBoundsGraph(g)
+}
+func drawingBoundsGraph(g *graphIndex) Rect {
+	m := g.cells
 	minX, minY, maxX, maxY := 0., 0., 0., 0.
 	first := true
 	add := func(x, y float64) {
@@ -163,7 +167,10 @@ func drawingBounds(p *Page) Rect {
 			maxY = math.Max(maxY, y)
 		}
 	}
-	for _, c := range cells(p) {
+	for _, c := range g.order {
+		if !g.visible[c.ID] || group(c) {
+			continue
+		}
 		if c.Vertex {
 			r := absRect(c, m)
 			st := styleMap(c.Style)
@@ -181,9 +188,9 @@ func drawingBounds(p *Page) Rect {
 				}
 			}
 			if c.Value != "" {
-				lb := generalLabelRect(r, sh, st, num(st["fontSize"], 12), 1)
+				lb, angle := exportLabelBox(c, r, sh, st, num(st["fontSize"], 12))
 				for _, pt := range rectPts(lb) {
-					pt = rotatePoint(pt, lb, rotationAngle(st))
+					pt = rotatePoint(pt, lb, angle)
 					add(pt.X, pt.Y)
 				}
 			}
@@ -207,12 +214,9 @@ func drawingBounds(p *Page) Rect {
 				}
 			}
 			if len(path) > 1 && c.Value != "" {
-				pt := path[len(path)/2]
-				if flexCell(c) {
-					pt = Pt{(path[0].X + path[1].X) / 2, (path[0].Y + path[1].Y) / 2}
-				}
-				add(pt.X-80, pt.Y-100)
-				add(pt.X+80, pt.Y+100)
+				lb := edgeLabelRect(path, flexCell(c), num(st["fontSize"], 12))
+				add(lb.X-2, lb.Y-2)
+				add(lb.X+lb.W+2, lb.Y+lb.H+2)
 			}
 		}
 	}
@@ -248,43 +252,60 @@ func exportBackground(p *Page) (color.NRGBA, error) {
 	return white, errors.New("unverified page background cannot be faithfully exported")
 }
 func canExport(p *Page) error {
+	g, e := exportScope(indexGraph(p), false, nil)
+	if e != nil {
+		return e
+	}
+	return canExportGraph(p, g)
+}
+func canExportGraph(p *Page, g *graphIndex) error {
 	if p.Model.get("shadow") == "1" || p.Model.get("math") == "1" {
 		return errors.New("page math/shadow effects cannot be faithfully image-exported")
 	}
 	if _, e := exportBackground(p); e != nil {
 		return e
 	}
-	g := indexGraph(p)
-	if len(g.layers) != 1 {
-		return errors.New("multiple layers are not supported in image export yet; save as .drawio")
+	// Validate root/IDs/parent references before filtering hidden artwork.
+	if e := validateSourceGraph(&Diagram{Root: p.Model, Bare: true, Pages: []*Page{p}}); e != nil {
+		return e
 	}
+	included := map[string]bool{}
 	for _, c := range g.order {
-		if !g.visible[c.ID] {
-			return errors.New("hidden cells are not supported in image export yet; save as .drawio")
-		}
-	}
-	for _, n := range p.Model.child("root").Kids {
-		if n.Kind == 0 && n.Name.Local == "mxCell" && n.get("parent") == rootCellID(p) &&
-			(n.get("visible") == "0" || n.get("visible") == "false") {
-			return errors.New("hidden layers are not supported in image export; save as .drawio")
-		}
+		included[c.ID] = true
 	}
 	allowed := map[string]bool{}
 	for _, k := range strings.Fields("rounded whiteSpace html fillColor strokeColor fontColor fontSize fontStyle align verticalAlign shape text ellipse rhombus triangle hexagon note strokeWidth dashed startArrow endArrow startSize endSize startFill endFill edgeStyle entryX entryY entryDx entryDy exitX exitY exitDx exitDy") {
 		allowed[k] = true
 	}
-	m := cellMap(p)
-	for _, c := range cells(p) {
+	m := g.cells
+	for _, c := range g.order {
 		sh, _ := drawShape(c)
+		if !exportGeometry(c) {
+			return fmt.Errorf("unsupported geometry on %s; save as .drawio", c.ID)
+		}
+		if group(c) {
+			if !exportGroup(c) || !exportLayer(g.cells[c.Parent]) {
+				return errors.New("complex group cannot be faithfully exported")
+			}
+			continue
+		}
 		if c.Vertex {
-			if _, ok := drawShape(c); !ok || lane(c) || c.Relative || !layerCell(g.cells[c.Parent]) {
+			if _, ok := drawShape(c); !ok || c.Relative || c.G == nil || c.Rect.W <= 0 || c.Rect.H <= 0 || !exportVertexParent(g, c) || lane(c) && !exportLane(g, c) {
 				return fmt.Errorf("shape %s uses unsupported geometry; save as .drawio instead", c.ID)
+			}
+			if !lane(c) && len(g.children[c.ID]) > 0 {
+				return errors.New("unsupported vertex subtree")
+			}
+		}
+		if c.Edge {
+			if e := exportEdgeScope(g, c, included); e != nil {
+				return e
 			}
 		}
 		if c.Edge && styleValue(c.Style, "shape") != "" && !flexCell(c) {
 			return fmt.Errorf("unsupported edge shape %s", c.ID)
 		}
-		if c.Edge && !layerCell(g.cells[c.Parent]) {
+		if c.Edge && !exportLayer(g.cells[c.Parent]) {
 			return fmt.Errorf("nested edge %s cannot be faithfully image-exported yet", c.ID)
 		}
 		if flexCell(c) && flexOutline(edgePath(c, m), styleMap(c.Style), 1) == nil {
@@ -318,7 +339,7 @@ func canExport(p *Page) error {
 			}
 		}
 		for k, v := range st {
-			if !allowed[k] && !generalExportStyle(c, sh, k, v) {
+			if !allowed[k] && !generalExportStyle(c, sh, k, v) && !exportContextStyle(g, c, sh, k, v) {
 				return fmt.Errorf("style %s is not supported in image export; save as .drawio", k)
 			}
 			if (k == "fillColor" || k == "strokeColor" || k == "fontColor") && v != "" && v != "none" && (len(v) != 7 || parseColor(v, transparent).A == 0) {
@@ -333,11 +354,11 @@ func canExport(p *Page) error {
 		}
 		if c.Value != "" {
 			size := num(st["fontSize"], 12)
-			lb := generalLabelRect(absRect(c, m), sh, st, size, 1)
+			lb, angle := exportLabelBox(c, absRect(c, m), sh, st, size)
 			if c.Edge {
 				lb = edgeLabelRect(edgePath(c, m), flexCell(c), size)
 			}
-			if _, e := safeExportLabel(c.Value, st, lb, size, rotationAngle(st)); e != nil {
+			if _, e := safeExportLabel(c.Value, st, lb, size, angle); e != nil {
 				return e
 			}
 		}
@@ -397,7 +418,7 @@ func colorSVG(v color.NRGBA) string {
 	}
 	return fmt.Sprintf("#%02x%02x%02x", v.R, v.G, v.B)
 }
-func exportSVG(p *Page, data []byte, r Rect, bg color.NRGBA) ([]byte, error) {
+func exportSVG(g *graphIndex, data []byte, r Rect, bg color.NRGBA) ([]byte, error) {
 	var b bytes.Buffer
 	fmt.Fprintf(&b, "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"%s\" height=\"%s\" viewBox=\"%s %s %s %s\" content=\"", fmtNum(r.W), fmtNum(r.H), fmtNum(r.X), fmtNum(r.Y), fmtNum(r.W), fmtNum(r.H))
 	xml.EscapeText(&b, data)
@@ -454,10 +475,9 @@ func exportSVG(p *Page, data []byte, r Rect, bg color.NRGBA) ([]byte, error) {
 		}
 		return nil
 	}
-	g := indexGraph(p)
 	m := g.cells
 	for _, c := range g.order {
-		if !g.visible[c.ID] {
+		if !g.visible[c.ID] || group(c) {
 			continue
 		}
 		if c.Edge {
@@ -534,8 +554,20 @@ func exportSVG(p *Page, data []byte, r Rect, bg color.NRGBA) ([]byte, error) {
 			fo *= overall
 			so *= overall
 		}
+		if lane(c) {
+			head := laneHeadRect(r, st, 1)
+			if head.W > 0 && head.H > 0 && fill.A > 0 {
+				fmt.Fprintf(&b, "<rect x=\"%s\" y=\"%s\" width=\"%s\" height=\"%s\" fill=\"%s\"/>", fmtNum(head.X), fmtNum(head.Y), fmtNum(head.W), fmtNum(head.H), colorSVG(fill))
+			}
+			fill = transparent
+		}
 		b.WriteString("<polygon points=\"")
 		outline, details := transformedShape(r, sh, st)
+		if lane(c) {
+			if d := laneDivider(r, st, 1); len(d) > 1 {
+				details = append(details, d)
+			}
+		}
 		if sh == "actor" {
 			outline = actorInk(r, st)
 		}
@@ -566,8 +598,8 @@ func exportSVG(p *Page, data []byte, r Rect, bg color.NRGBA) ([]byte, error) {
 		}
 		if c.Value != "" {
 			size := num(st["fontSize"], 12)
-			lb := generalLabelRect(r, sh, st, size, 1)
-			if e := label(lb, size, c.Value, st, rotationAngle(st)); e != nil {
+			lb, angle := exportLabelBox(c, r, sh, st, size)
+			if e := label(lb, size, c.Value, st, angle); e != nil {
 				return nil, e
 			}
 		}
@@ -587,13 +619,17 @@ func (s *Session) saveBytes(path string) ([]byte, []byte, error) {
 	if strings.HasSuffix(name, ".drawio") || strings.HasSuffix(name, ".dio") || strings.HasSuffix(name, ".xml") {
 		return model, model, nil
 	}
-	if !strings.HasSuffix(name, ".svg") && !strings.HasSuffix(name, ".png") {
-		return nil, nil, errors.New("unsupported save extension; use .drawio, .drawio.svg or .drawio.png")
+	if !strings.HasSuffix(name, ".drawio.svg") && !strings.HasSuffix(name, ".drawio.png") {
+		return nil, nil, errors.New("use .drawio, .drawio.svg or .drawio.png; editable images contain the entire model, not redacted artwork")
 	}
-	if e = canExport(s.page()); e != nil {
+	g, e := s.imageGraph()
+	if e != nil {
 		return nil, nil, e
 	}
-	r, e := s.exportRect()
+	if e = canExportGraph(s.page(), g); e != nil {
+		return nil, nil, e
+	}
+	r, e := s.exportRectGraph(g)
 	if e != nil {
 		return nil, nil, e
 	}
@@ -608,13 +644,13 @@ func (s *Session) saveBytes(path string) ([]byte, []byte, error) {
 		return nil, nil, errors.New("image export exceeds raster budget")
 	}
 	if strings.HasSuffix(name, ".svg") {
-		b, e := exportSVG(s.page(), model, r, bg)
+		b, e := exportSVG(g, model, r, bg)
 		return b, model, e
 	}
 	im := image.NewNRGBA(image.Rect(0, 0, int(math.Ceil(r.W)), int(math.Ceil(r.H))))
 	p := newPainter(im, 1)
 	p.rect(Rect{0, 0, r.W + 1, r.H + 1}, bg)
-	temp := &Session{Doc: s.Doc, Page: s.Page, Zoom: 1, PanX: -r.X, PanY: -r.Y, Selected: map[string]bool{}, ReadOnly: true}
+	temp := &Session{Doc: s.Doc, Page: s.Page, Zoom: 1, PanX: -r.X, PanY: -r.Y, Selected: map[string]bool{}, ReadOnly: true, FrameGraph: g}
 	drawGraph(p, temp, r.W, r.H, 0, 0)
 	var buf bytes.Buffer
 	if e = png.Encode(&buf, p.rgba); e != nil {

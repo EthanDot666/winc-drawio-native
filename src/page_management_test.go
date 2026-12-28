@@ -194,7 +194,7 @@ func TestRemappedRootOperationsAndExportGate(t *testing.T) {
 	if len(g.layers) != 2 || g.layers[0].ID != newLayer {
 		t.Fatal("layer reorder")
 	}
-	if canExport(s.page()) == nil {
-		t.Fatal("multilayer image export should remain blocked")
+	if e := canExport(s.page()); e != nil {
+		t.Fatal("remapped root multilayer image export should work", e)
 	}
 }

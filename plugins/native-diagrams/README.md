@@ -50,3 +50,5 @@ Export tab (no selection): drawing/paper crop, transparent background, border. S
 Copy/Cut/Paste supported same-layer subgraphs and their internal connectors through the tab-local clipboard; protected or complex selections refuse.
 
 Bounded source XML (16 KiB single-line native dialog), explicit clean Reload with validation, and shared whole-label formatting/wrapping for editable PNG/SVG. Complex markup is preserved as source. No live XML synchronization; see full README for safe external XML editing.
+
+Final feature-frozen candidate v0.26: selection artwork, visible multiple layers, simple untransformed groups/containers and canonical lists. Every editable image contains all original pages and hidden/unselected content, not redacted; only .drawio.svg/.drawio.png. Actual original web editor reverse-open verified; desktop Winc Windows and VS Code qualification still pending.

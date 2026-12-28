@@ -1,0 +1,29 @@
+name: Native Diagrams bug report
+description: Report a reproducible defect in the bounded supported feature set
+title: "[Bug]: "
+body:
+  - type: input
+    id: versions
+    attributes:
+      label: Winc version, Native Diagrams version, operating system and CPU architecture
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Reproduction steps
+      description: Prefer the public synthetic fixtures in tests/fixtures or tests/qualification. Do not attach private company diagrams, tokens, confidential screenshots or personal paths.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Expected and actual results (include exact error if safe)
+    validations:
+      required: true
+  - type: checkboxes
+    id: safety
+    attributes:
+      label: Source preservation
+      options:
+        - label: I used a disposable copy and did not force-save over an important source file.

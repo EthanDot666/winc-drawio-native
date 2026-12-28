@@ -32,6 +32,7 @@ type Snapshot struct {
 type Session struct {
 	EqualSpacing                        bool
 	ExportPaper, ExportTransparent      bool
+	ExportSelection                     bool
 	ExportBorder                        int
 	ShapeSearch                         string
 	ShapeScroll                         int
