@@ -70,16 +70,16 @@ func (s *Session) portOwner(m map[string]*Cell) *Cell {
 		return nil
 	}
 	g := s.graph()
-	if c := m[s.HoverCell]; c != nil && c.Vertex && !c.Relative && g.editable(c.ID) && !group(c) {
+	if c := m[s.HoverCell]; c != nil && c.Vertex && !c.Relative && g.editable(c.ID) && !group(c) && !tablePart(c) {
 		return c
 	}
-	if c := m[s.only()]; c != nil && c.Vertex && !c.Relative && g.editable(c.ID) && !group(c) {
+	if c := m[s.only()]; c != nil && c.Vertex && !c.Relative && g.editable(c.ID) && !group(c) && !tablePart(c) {
 		return c
 	}
 	return nil
 }
 func (s *Session) startControl(q Pt, m map[string]*Cell) bool {
-	if c := m[s.only()]; c != nil && s.graph().editable(c.ID) {
+	if c := m[s.only()]; c != nil && s.graph().editable(c.ID) && !tablePart(c) {
 		if validListRow(s.graph(), c) {
 			for _, h := range rowHandles(s.screenRect(absRect(c, m))) {
 				if near(q, h.At, 6) {

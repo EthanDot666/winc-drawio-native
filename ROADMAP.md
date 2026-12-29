@@ -640,3 +640,18 @@ Scratchpad: explicit + saves a legal selected subgraph under a chosen name; drag
 In this diagram: at most 48 deduplicated, visible/editable native style templates for the current page, excludes hidden/locked, unsupported geometry and linked resources; no original label, hidden page content, identity or custom metadata is copied. Click or drag inserts blank-label fresh shapes or freestanding connectors. Templates are in-memory and never added to Scratchpad implicitly.
 
 Stage 3 remains separately bounded (Insert, table, freehand, safe local layout). No full library or network AI claim, and no automatic registry submission. Windows actual GUI retry remains required.
+
+
+## 0.30.0 final bounded stage 3: local drawing tools
+
+The actual original Classic UI was operated with a synthetic blank document. Its 3×3 table used a table parent, tableRow nodes, partialRectangle cells and relative alternateBounds; the Freehand stroke used a raw-deflate/base64 compressed path stencil; the vertical directed-flow example retained node dimensions and aligned centers with a 30px rank gap. The independently written native implementations accept only the verified safe subsets. Official fixtures and native editable SVG fixtures are in tests/qualification.
+
+| Finite stage | Implemented native subset | Deliberately outside this scope |
+|---|---|---|
+| 1, 0.28.0 | Six local menus, toolbar, zoom, history, same-layer z-order, common colors and rectangular shadow, basic connectors, workspace/sidebar controls, followed appearance | Host-controlled file operations, full upstream commands, online services |
+| 2, 0.29.0 | Five finite searchable categories, 58 native shape IDs, safe explicit local Scratchpad, anonymous current-page style reuse, independent scrolling/gestures | All original stencils, arbitrary complex groups/resources, cross-document implicit data capture |
+| 3, 0.30.0 | Insert/Shapes, standard rectangular editable table (1–12 rows and columns, simple cell labels, guarded row/column operations, whole-table move/delete), bounded open freehand path (512 points, editable image export), deterministic horizontal/vertical flow and tree layouts with one undo | Complex merged/irregular tables, externally referenced or locked structures, arbitrary stencil programs/Brush, polygon drawing, cycles or ambiguous trees, unsafe explicit edge routing, clouds/templates, external imports, original full layout engine, AI generation and networking |
+
+Table and freehand are real native model objects rather than flattened images. Unknown XML survives normal source saves; unsupported exact image export and unsafe structural mutations fail closed. Layout is restricted to eligible ordinary top-level nodes in one layer (selected graph or current editable layer), with 500 nodes / 2000 edges at most. Explicit routes are retained only when a common endpoint translation is safe. The packed-helper protocol drives the exposed toolbar, actual pointer gestures and staged saves, with exact model identity checks in SVG/PNG and untouched input files.
+
+Candidate only: actual Windows Winc desktop retesting, original VS Code extension GUI interoperability and supported export comparisons remain. No autonomous fourth feature stage; subsequent work is user-tested fixes and stable-host maintenance rather than adding unlimited tools or claiming full draw.io equivalence.

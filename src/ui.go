@@ -210,7 +210,7 @@ func (s *Session) buttons(w, h float64) []Button {
 		width       float64
 	}{
 		{"undo", "↶", "↶", locked || len(s.Undo) == 0, false, 30}, {"redo", "↷", "↷", locked || len(s.Redo) == 0, false, 30},
-		{"delete", "Delete", "删除", locked || no, false, 48}, {"copy", "Copy", "复制", no, false, 43}, {"paste", "Paste", "粘贴", insertLocked || len(s.Clipboard) == 0, false, 48},
+		{"delete", "Delete", "删除", locked || no || !s.canDelete(), false, 48}, {"copy", "Copy", "复制", no, false, 43}, {"paste", "Paste", "粘贴", insertLocked || len(s.Clipboard) == 0, false, 48},
 		{"select", "Select", "选择", false, s.Tool == "select", 49}, {"hand", "Pan", "平移", false, s.Tool == "hand", 43}, {"connect", "Link", "连接", insertLocked, s.Tool == "connect", 45},
 		{"grid", "Grid", "网格", locked, s.Grid, 43}, {"reload", "Reload", "重载", s.Dirty(), false, 54},
 	} {
@@ -237,6 +237,7 @@ func (s *Session) buttons(w, h float64) []Button {
 			{"menu:fill", "", len(s.selectedForChrome("fill")) == 0, false}, {"menu:line", "", len(s.selectedForChrome("line")) == 0, false},
 			{"chrome:shadow", "", len(s.selectedForChrome("shadow")) == 0, s.allChrome("shadow", "shadow", "1")},
 			{"menu:connection", "", len(s.selectedForChrome("arrow")) == 0, false}, {"menu:route", "", len(s.selectedForChrome("route")) == 0, false},
+			{"menu:insert", "", insertLocked, false}, {"menu:shapes", "", insertLocked, false}, {"menu:table", "", false, false}, {"freehand:toggle", "", insertLocked && s.Tool != "freehand", s.Tool == "freehand"}, {"menu:layout", "", !s.canLayout("vertical-flow"), false},
 		} {
 			if x+29 < w-110 {
 				b(a.id, a.label, x, 34, 29, 28, a.active, a.off)
@@ -278,7 +279,7 @@ func (s *Session) buttons(w, h float64) []Button {
 	if rw > 0 {
 		left := w - rw
 		tab := s.PropertyTab
-		if tab == "" || no && tab != "layers" && tab != "pages" && tab != "export" {
+		if tab == "" || no && tab != "layers" && tab != "pages" && tab != "export" && tab != "auto-layout" {
 			tab = "style"
 		}
 		for i, a := range [][3]string{{"style", "Style", "样式"}, {"text", "Text", "文本"}, {"arrange", "Arrange", "排列"}} {
@@ -292,7 +293,20 @@ func (s *Session) buttons(w, h float64) []Button {
 			}
 			b("tab:"+a[0], label, left+float64(i)*rw/3, toolbarH, rw/3, 33, tab == a[0], false)
 		}
-		if tab == "pages" {
+		if tab == "auto-layout" {
+			for i, a := range layoutChoices {
+				b("layout:"+a.id, s.tr(a.en, a.zh), left+12, 135+float64(i)*36, rw-24, 30, false, !s.canLayout(a.id))
+			}
+		} else if s.tableSelected() && tab != "layers" && tab != "pages" && tab != "export" {
+			half := (rw - 26) / 2
+			g := s.graph()
+			c := s.single()
+			b("label", s.tr("Edit cell text…", "编辑单元格文字…"), left+12, 135, rw-24, 30, false, !tableEditLabelAllowed(g, c))
+			b("table:select-parent", s.tr("Select whole table", "选择整张表格"), left+12, 171, rw-24, 30, false, tableOwner(g, c) == nil)
+			for i, a := range []struct{ id, en, zh string }{{"row-add", "+ Row", "+ 行"}, {"row-remove", "− Row", "− 行"}, {"col-add", "+ Column", "+ 列"}, {"col-remove", "− Column", "− 列"}} {
+				b("table:"+a.id, s.tr(a.en, a.zh), left+12+float64(i%2)*(half+2), 220+float64(i/2)*36, half, 30, false, !s.canEditTable(a.id))
+			}
+		} else if tab == "pages" {
 			half := (rw - 26) / 2
 			b("pageDuplicate", s.tr("Duplicate page", "复制当前页"), left+12, 135, rw-24, 29, false, locked || s.singleSVG() || len(s.Doc.Pages) >= 200)
 			b("renamePage", s.tr("Rename page…", "重命名…"), left+12, 170, rw-24, 29, false, locked)
@@ -880,7 +894,13 @@ func drawChrome(p Painter, s *Session, w, h float64) {
 				p.line(Pt{x + 12, y + 10}, Pt{w - 12, y + 10}, .7, uiLine)
 			}
 		}
-		if s.PropertyTab == "pages" {
+		if s.PropertyTab == "auto-layout" {
+			line(122, s.tr("Local flow / tree layout", "本地流 / 树布局"))
+		} else if s.tableSelected() && s.PropertyTab != "layers" && s.PropertyTab != "pages" && s.PropertyTab != "export" {
+			line(122, s.tr("Simple editable table", "简单可编辑表格"))
+			line(213, s.tr("Rows / columns", "行 / 列"))
+			p.centered(Rect{x + 12, 306, rw - 24, 70}, 11, s.tr("Select a cell to edit; Alt-click or select parent to move table.", "选择单元格编辑；Alt 点击或选择父表格后移动整表。"), mutedChrome)
+		} else if s.PropertyTab == "pages" {
 			line(122, s.tr("Page management", "页面管理"))
 			line(286, s.tr("Navigation", "页面导航"))
 		} else if s.PropertyTab == "layers" {

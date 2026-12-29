@@ -121,8 +121,10 @@ func (s *Server) propagateScratch(t *Session) {
 		return
 	}
 	t.ScratchChanged = false
+	t.LibraryRevision++
 	for _, other := range s.Tabs {
 		if other != t && other.Doc != nil && other.Scratch == t.Scratch && other.isLibraryOpen("Scratchpad") {
+			other.LibraryRevision++
 			s.redraw(other)
 		}
 	}
@@ -305,6 +307,9 @@ func (s *Server) ask(t *Session) {
 	if a.Kind == "scratchDelete" {
 		title = t.tr("Remove local Scratchpad item (type DELETE)", "删除本地便笺本条目（输入 DELETE 确认）")
 	}
+	if a.Kind == "tableSize" {
+		title = t.tr("Table size: rows × columns (both 1–12)", "表格大小：行 × 列（均为1–12）")
+	}
 	if a.Kind == "shapeSearch" {
 		title = t.tr("Search native shapes", "搜索原生图形")
 	}
@@ -335,6 +340,15 @@ func (s *Server) ask(t *Session) {
 		f := decode(v)
 		val, ok := f["value"].(string)
 		if !ok {
+			return
+		}
+		if a.Kind == "tableSize" {
+			v := t.Version
+			t.insertTableSize(val)
+			if v != t.Version {
+				s.dirty(t)
+			}
+			s.redraw(t)
 			return
 		}
 		if a.Kind == "sourceXML" {
@@ -429,6 +443,9 @@ func (s *Server) ask(t *Session) {
 					c.label(val)
 				}
 			} else if c := cellMap(t.page())[a.Target]; c != nil && indexGraph(t.page()).editable(c.ID) {
+				if tablePart(c) && ((a.Kind != "label" && a.Kind != "markup") || !tableEditLabelAllowed(indexGraph(t.page()), c)) {
+					return
+				}
 				if a.Kind == "opacity" || a.Kind == "fillOpacity" || a.Kind == "strokeOpacity" {
 					if group(c) || a.Kind == "fillOpacity" && !fillable(c) {
 						return
@@ -699,7 +716,7 @@ func (s *Server) handle(m Message) bool {
 			s.fail(m.ID, "Diagram not loaded")
 			break
 		}
-		if t.DragMode == "move" || t.DragMode == "resize" || t.DragMode == "waypoint" || t.DragMode == "quicklink" {
+		if t.DragMode == "move" || t.DragMode == "resize" || t.DragMode == "waypoint" || t.DragMode == "quicklink" || t.DragMode == "freehand" {
 			s.fail(m.ID, "Finish dragging before saving")
 			break
 		}
@@ -860,6 +877,7 @@ func (s *Server) settings(f Fields) {
 	if modeChanged {
 		s.Frame = nil
 		clearFontCaches()
+		clearFreehandCache()
 		debug.FreeOSMemory()
 	}
 }

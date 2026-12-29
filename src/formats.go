@@ -175,6 +175,10 @@ func drawingBoundsGraph(g *graphIndex) Rect {
 			r := absRect(c, m)
 			st := styleMap(c.Style)
 			sh, _ := drawShape(c)
+			if tablePart(c) && tableVisualSupported(g, c) {
+				sh = "rect"
+				tablePaintStyle(g, c, st)
+			}
 			if st["shadow"] == "1" && plainShadowShape(c, st) {
 				b := shadowBounds(r, st, 1)
 				add(b.X, b.Y)
@@ -284,6 +288,20 @@ func canExportGraph(p *Page, g *graphIndex) error {
 	}
 	m := g.cells
 	for _, c := range g.order {
+		if tablePart(c) {
+			if !tableExportAllowed(g, c, included) {
+				return fmt.Errorf("only complete simple tables without external connections can be image-exported; save as .drawio")
+			}
+			if c.Value != "" {
+				st := styleMap(c.Style)
+				size := num(st["fontSize"], 12)
+				box := generalLabelRect(absRect(c, m), "rect", st, size, 1)
+				if _, e := safeExportLabel(c.Value, st, box, size, 0); e != nil {
+					return e
+				}
+			}
+			continue
+		}
 		sh, _ := drawShape(c)
 		if !exportGeometry(c) {
 			return fmt.Errorf("unsupported geometry on %s; save as .drawio", c.ID)
@@ -321,6 +339,9 @@ func canExportGraph(p *Page, g *graphIndex) error {
 		}
 		st := styleMap(c.Style)
 		if c.Vertex {
+			if sh == "freehand" && !freehandExportOK(c, absRect(c, m), st) {
+				return fmt.Errorf("unsupported Freehand ink on %s; save as .drawio", c.ID)
+			}
 			if !verifiedLibraryStyle(c, sh, st) {
 				return fmt.Errorf("unverified library geometry on %s; save as .drawio", c.ID)
 			}
@@ -353,7 +374,7 @@ func canExportGraph(p *Page, g *graphIndex) error {
 			if !allowed[k] && !generalExportStyle(c, sh, k, v) && !libraryExportStyle(c, sh, k, v) && !exportContextStyle(g, c, sh, k, v) {
 				return fmt.Errorf("style %s is not supported in image export; save as .drawio", k)
 			}
-			if (k == "fillColor" || k == "strokeColor" || k == "fontColor") && v != "" && v != "none" && (len(v) != 7 || parseColor(v, transparent).A == 0) {
+			if (k == "fillColor" || k == "strokeColor" || k == "fontColor") && v != "" && v != "none" && !(sh == "freehand" && k == "strokeColor" && v == "default") && (len(v) != 7 || parseColor(v, transparent).A == 0) {
 				return fmt.Errorf("unsupported color %s", v)
 			}
 			if k == "strokeWidth" && (num(v, -1) < 1 || num(v, -1) > 12) || k == "fontSize" && (num(v, -1) < 7 || num(v, -1) > 65) {
@@ -556,6 +577,10 @@ func exportSVG(g *graphIndex, data []byte, r Rect, bg color.NRGBA) ([]byte, erro
 		r := absRect(c, m)
 		st := styleMap(c.Style)
 		sh, _ := drawShape(c)
+		if tablePart(c) {
+			sh = "rect"
+			tablePaintStyle(g, c, st)
+		}
 		fill, stroke := parseColor(st["fillColor"], white), parseColor(st["strokeColor"], ink)
 		if sh == "text" {
 			fill = parseColor(st["fillColor"], transparent)
@@ -587,8 +612,17 @@ func exportSVG(g *graphIndex, data []byte, r Rect, bg color.NRGBA) ([]byte, erro
 			}
 			fill = transparent
 		}
-		b.WriteString("<polygon points=\"")
+		if sh == "freehand" {
+			b.WriteString("<polyline points=\"")
+			stroke = freehandStrokeColor(st)
+			fill = transparent
+		} else {
+			b.WriteString("<polygon points=\"")
+		}
 		outline, details := transformedShape(r, sh, st)
+		if tableParent(c) {
+			details = append(details, tableGridLines(g, c, r)...)
+		}
 		if lane(c) {
 			if d := laneDivider(r, st, 1); len(d) > 1 {
 				details = append(details, d)

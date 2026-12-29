@@ -23,7 +23,7 @@ func gateOutline(r Rect, sh string) []Pt {
 	return a
 }
 func flexCell(c *Cell) bool { return c != nil && c.Edge && styleValue(c.Style, "shape") == "flexArrow" }
-func fillable(c *Cell) bool { return c != nil && (c.Vertex || flexCell(c)) }
+func fillable(c *Cell) bool { return c != nil && (c.Vertex && !freehandCell(c) || flexCell(c)) }
 func flexID(sh string) bool { return sh == "flexArrow" || sh == "flexArrowBoth" }
 func flexStyle(sh string) string {
 	st := "shape=flexArrow;endArrow=classic;html=1;rounded=0;defaultLabelBackgroundColor=page;labelPadding=0 4;"

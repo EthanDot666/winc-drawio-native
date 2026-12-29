@@ -25,3 +25,8 @@ Assumes Winc 0.4.0 and the original VS Code draw.io extension are already instal
 4. Windows Task Manager: report Winc/helper idle, file opened, and tab closed (helper may exit when Winc closes it). Please include one screenshot of the entire Winc desktop window and report whether saving/reopening, selection crop, input focus and undo work. These readings are not a claim about DWM memory. No need to share personal diagrams, paths, server details, tokens or private screenshots.
 
 If any step fails, record the actual error and the synthetic file used. Do not force-save over important files. See the bug-report template. If GUI and VS Code reverse-open pass with no data-corruption or crash blocker, the remaining release qualification is complete; otherwise remain at a candidate and correct only verified bugs.
+
+
+## 0.30.0 stage 3 candidate evidence
+
+The synthetic original table, Freehand and directed-flow XML fixtures were obtained by actually operating Classic. The packed-helper stage3_tools_protocol.py test drives Insert/Shapes/Table/Freehand/Layout, table cell editing and guarded structural mutations, whole-table pointer movement, cancelled and committed strokes, layout undo, editable SVG/PNG model embedding and source-byte preservation. Exact unsafe structures are refused. The final finite supported/unsupported matrix is in ROADMAP.md. The actual Windows desktop and original VS Code extension GUI remain user qualification gates.

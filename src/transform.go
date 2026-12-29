@@ -49,6 +49,11 @@ func transformedShape(r Rect, sh string, st map[string]string) ([]Pt, [][]Pt) {
 }
 func transformedShapeScaled(r Rect, sh string, st map[string]string, scale float64) ([]Pt, [][]Pt) {
 	orig := directionRect(r, directionAngle(st))
+	if sh == "freehand" {
+		pts := freehandGeometry(orig, st)
+		transformShapePts(pts, r, st)
+		return pts, nil
+	}
 	if isLibraryShape(sh) {
 		pts, details := libraryGeometry(orig, sh, st, scale)
 		transformShapePts(pts, r, st)
@@ -105,6 +110,9 @@ func insidePoly(q Pt, pts []Pt) bool {
 	return inside
 }
 func shapeHit(c *Cell, r Rect, q Pt) bool {
+	if freehandCell(c) {
+		return freehandHit(c, r, q, 4)
+	}
 	if !hasTransformStyle(c.Style) && !isNewGeneralShapeStyle(c.Style) {
 		return r.contains(q.X, q.Y)
 	}
@@ -123,6 +131,10 @@ func shapeRayIntersection(c *Cell, r Rect, t Pt) Pt {
 	st := styleMap(c.Style)
 	sh, _ := shapeFromStyle(st)
 	poly, _ := transformedShape(r, sh, st)
+	if sh == "freehand" {
+		poly = rectPts(directionRect(r, directionAngle(st)))
+		transformShapePts(poly, r, st)
+	}
 	a := Pt{r.X + r.W/2, r.Y + r.H/2}
 	dx, dy := t.X-a.X, t.Y-a.Y
 	best := math.Inf(1)

@@ -30,6 +30,8 @@ type Snapshot struct {
 	Page  int
 }
 type Session struct {
+	FreehandPoints                    []Pt
+	LibraryRevision                   uint64
 	LibraryOpen                       map[string]bool
 	Scratch                           *scratchStore
 	ScratchEdit, ScratchChanged       bool
@@ -139,6 +141,7 @@ func (s *Session) installDoc(d *Diagram) error {
 		return e
 	}
 	s.Doc = d
+	s.FreehandPoints = nil
 	s.UsedStylesValid = false
 	s.UsedStyles = nil
 	s.NativeArmed = ""
@@ -328,7 +331,15 @@ func (s *Session) hit(x, y float64) string {
 		if !g.editable(c.ID) {
 			continue
 		}
-		if c.Vertex && shapeHit(c, absRect(c, g.cells), q) {
+		if c.Vertex && (freehandCell(c) && freehandHit(c, absRect(c, g.cells), q, 6/s.Zoom) || !freehandCell(c) && shapeHit(c, absRect(c, g.cells), q)) {
+			if tableCell(c) || tableRow(c) {
+				if owner := tableOwner(g, c); owner != nil {
+					r := absRect(owner, g.cells)
+					if math.Min(math.Min(math.Abs(q.X-r.X), math.Abs(q.X-r.X-r.W)), math.Min(math.Abs(q.Y-r.Y), math.Abs(q.Y-r.Y-r.H))) <= 3/s.Zoom {
+						return owner.ID
+					}
+				}
+			}
 			return c.ID
 		}
 		if c.Edge {
@@ -366,7 +377,7 @@ func (s *Session) dragRect() Rect {
 	return Rect{math.Min(s.Start.X, s.End.X), math.Min(s.Start.Y, s.End.Y), math.Abs(s.Start.X - s.End.X), math.Abs(s.Start.Y - s.End.Y)}
 }
 func (s *Session) textAsk() {
-	if c := cellMap(s.page())[s.only()]; c != nil && !group(c) && !s.ReadOnly && s.graph().editable(c.ID) {
+	if c := cellMap(s.page())[s.only()]; c != nil && !group(c) && !s.ReadOnly && s.graph().editable(c.ID) && (!tablePart(c) || tableEditLabelAllowed(s.graph(), c)) {
 		kind := "label"
 		if styleMap(c.Style)["html"] == "1" && strings.ContainsAny(c.Value, "<&") {
 			kind = "markup"
@@ -376,6 +387,13 @@ func (s *Session) textAsk() {
 }
 func (s *Session) button(id string) {
 	s.sanitizeSelection()
+	if s.stage3Action(id) {
+		return
+	}
+	if !s.allowTableGeneric(id) {
+		s.Message = s.tr("Use table controls for the selected table or cell", "请使用表格专用控件编辑所选表格或单元格")
+		return
+	}
 	if libraryShapeID(id) && id != "connect" {
 		if s.canInsert() {
 			s.Tool = id
@@ -560,6 +578,7 @@ func (s *Session) input(events []Event) {
 				}
 			}
 		case "cancel":
+			s.FreehandPoints = nil
 			if len(s.Before) > 0 {
 				if d, err := loadDiagram(s.Before); err == nil {
 					s.Doc = d
@@ -614,6 +633,15 @@ func (s *Session) input(events []Event) {
 			if e.Button != "left" {
 				continue
 			}
+			if s.Tool == "freehand" {
+				if s.canInsert() {
+					s.FreehandPoints = appendFreehandPoint(s.FreehandPoints[:0], world, 1/s.Zoom)
+					s.DragMode = "freehand"
+					s.Before = nil
+					s.Pointer = q
+				}
+				continue
+			}
 			if s.NativeUI && s.NativeArmed != "" {
 				if s.canInsert() {
 					s.PaletteDrag = s.NativeArmed
@@ -645,7 +673,7 @@ func (s *Session) input(events []Event) {
 					continue
 				}
 				id := s.hit(e.X, e.Y)
-				if c := cellMap(s.page())[id]; c != nil && c.Vertex {
+				if c := cellMap(s.page())[id]; c != nil && c.Vertex && !tablePart(c) {
 					if s.LinkFrom == "" {
 						s.LinkFrom = id
 						s.Selected = map[string]bool{id: true}
@@ -679,6 +707,14 @@ func (s *Session) input(events []Event) {
 				continue
 			}
 			id := s.hit(e.X, e.Y)
+			if mods(e, "alt") {
+				g := s.graph()
+				if c := g.cells[id]; tablePart(c) {
+					if own := tableOwner(g, c); own != nil && g.editable(own.ID) {
+						id = own.ID
+					}
+				}
+			}
 			if !mods(e, "alt") {
 				g := s.graph()
 				for n := 0; n < 128; n++ {
@@ -713,14 +749,14 @@ func (s *Session) input(events []Event) {
 				s.startListDrag(c, "list-reorder", "")
 				continue
 			}
-			if c := m[id]; c != nil && c.Vertex && !c.Relative && !listRow(s.graph(), c) {
+			if c := m[id]; c != nil && c.Vertex && !c.Relative && !listRow(s.graph(), c) && s.safeTableMoveSelection() {
 				s.DragMode = "move"
 				s.Before = s.data()
 				s.BeforePage = s.Page
 				s.StartRects = map[string]Rect{}
 				g := s.graph()
 				for sid := range s.Selected {
-					if c := m[sid]; c != nil && c.Vertex && !c.Relative && !g.selectedAncestor(c, s.Selected) && !listRow(g, c) {
+					if c := m[sid]; c != nil && c.Vertex && !c.Relative && !g.selectedAncestor(c, s.Selected) && !listRow(g, c) && (!tablePart(c) || tableMoveAllowed(g, c)) {
 						s.StartRects[sid] = c.Rect
 					}
 				}
@@ -738,6 +774,16 @@ func (s *Session) input(events []Event) {
 				}
 			}
 		case "move":
+			if s.DragMode == "freehand" {
+				s.Pointer = q
+				if s.canvasRect().contains(q.X, q.Y) {
+					s.FreehandPoints = appendFreehandPoint(s.FreehandPoints, world, 1/s.Zoom)
+				} else {
+					s.FreehandPoints = nil
+					s.DragMode = ""
+				}
+				continue
+			}
 			s.Pointer = q
 			s.Hover = ""
 			if !s.NativeUI {
@@ -781,6 +827,17 @@ func (s *Session) input(events []Event) {
 				s.applyShapeAdjust(world)
 			}
 		case "up":
+			if s.DragMode == "freehand" {
+				if s.canvasRect().contains(q.X, q.Y) {
+					s.FreehandPoints = appendFreehandPoint(s.FreehandPoints, world, 0)
+					if !s.commitFreehand(s.FreehandPoints) {
+						s.Message = s.tr("No valid stroke created", "未生成有效笔划")
+					}
+				}
+				s.FreehandPoints = nil
+				s.DragMode = ""
+				continue
+			}
 			if s.DragMode == "native-draw" {
 				shape := s.NativeArmed
 				if shape != "" && s.canvasRect().contains(q.X, q.Y) && s.canInsert() {
@@ -924,6 +981,14 @@ func (s *Session) input(events []Event) {
 			s.DragMode = ""
 			s.Before = nil
 		case "key":
+			if strings.EqualFold(e.Key, "Escape") || strings.EqualFold(e.Key, "Esc") {
+				if s.Tool == "freehand" || s.DragMode == "freehand" {
+					s.FreehandPoints = nil
+					s.DragMode = ""
+					s.Tool = "select"
+					continue
+				}
+			}
 			s.NativeArmed = ""
 			if mods(e, "ctrl") || mods(e, "control") || mods(e, "meta") {
 				switch strings.ToLower(e.Key) {
@@ -991,7 +1056,7 @@ func (s *Session) input(events []Event) {
 					dx *= 10
 					dy *= 10
 				}
-				if len(s.Selected) > 0 {
+				if len(s.Selected) > 0 && s.safeTableMoveSelection() {
 					s.change(func() {
 						g := s.graph()
 						moved := map[string]bool{}

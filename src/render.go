@@ -345,6 +345,12 @@ func (p Painter) centered(r Rect, size float64, t string, c color.NRGBA) {
 }
 func drawShape(c *Cell) (string, bool) { return shapeFromStyle(styleMap(c.Style)) }
 func shapeFromStyle(s map[string]string) (string, bool) {
+	if strings.HasPrefix(s["shape"], "stencil(") {
+		if freehandStyle(s) {
+			return "freehand", true
+		}
+		return "unknown", false
+	}
 	if id := identifyLibraryShape(s); id != "" {
 		return id, true
 	}
@@ -635,6 +641,9 @@ func renderFrameInto(s *Session, w, h int, scale float64, reuse *image.NRGBA) *i
 	r := s.canvasRect()
 	drawPageBackdrop(p, s, r)
 	drawGraph(p, s, r.X+r.W, r.Y+r.H, r.X, r.Y)
+	if s.DragMode == "freehand" {
+		drawFreehandPreview(p, s, s.FreehandPoints)
+	}
 	if s.DragMode == "native-draw" {
 		p.stroke(shapePts(s.screenRect(s.dragRect()), s.NativeArmed), 1.3, uiAccent, true, true)
 	}
@@ -737,10 +746,14 @@ func drawGraph(p Painter, s *Session, logicalW, logicalH, minX, minY float64) {
 		}
 		st := styleMap(c.Style)
 		sh, ok := shapeFromStyle(st)
+		if tablePart(c) && tableVisualSupported(g, c) {
+			sh, ok = "rect", true
+			tablePaintStyle(g, c, st)
+		}
 		box := r
 		var pts []Pt
 		var details [][]Pt
-		if shapeTransformed(st) || isNewGeneral(sh) || isLibraryShape(sh) {
+		if shapeTransformed(st) || isNewGeneral(sh) || isLibraryShape(sh) || sh == "freehand" {
 			pts, details = transformedShapeScaled(r, sh, st, s.Zoom)
 			box = polyBounds(pts)
 		}
@@ -761,6 +774,9 @@ func drawGraph(p Painter, s *Session, logicalW, logicalH, minX, minY float64) {
 			pts = shapePts(r, sh)
 			details = shapeDetails(r, sh)
 		}
+		if tableParent(c) {
+			details = append(details, tableGridLines(g, c, r)...)
+		}
 		if lane(c) {
 			b := directionRect(r, directionAngle(st))
 			if d := laneDivider(b, st, s.Zoom); len(d) > 1 {
@@ -770,6 +786,9 @@ func drawGraph(p Painter, s *Session, logicalW, logicalH, minX, minY float64) {
 		}
 		fill := parseColor(st["fillColor"], white)
 		stroke := parseColor(st["strokeColor"], ink)
+		if sh == "freehand" {
+			stroke = freehandStrokeColor(st)
+		}
 		if sh == "text" {
 			fill = parseColor(st["fillColor"], transparent)
 			stroke = parseColor(st["strokeColor"], transparent)
@@ -793,6 +812,10 @@ func drawGraph(p Painter, s *Session, logicalW, logicalH, minX, minY float64) {
 		}
 		paint := func(q Painter, alpha float64) {
 			fc, sc := alphaColor(fill, fillOpacity*alpha), alphaColor(stroke, lineOpacity*alpha)
+			if sh == "freehand" {
+				paintFreehand(q, inkPts, sw, sc, st, s.Zoom)
+				return
+			}
 			if lane(c) && !shapeTransformed(st) {
 				head := laneHeadRect(r, st, s.Zoom)
 				if head.W > 0 && head.H > 0 {
@@ -814,7 +837,13 @@ func drawGraph(p Painter, s *Session, logicalW, logicalH, minX, minY float64) {
 		}
 		label := c.Value
 		if !ok {
-			label = "[" + st["shape"] + "] " + label
+			name := st["shape"]
+			if strings.HasPrefix(name, "stencil(") {
+				name = "unsupported stencil"
+			} else if len(name) > 100 {
+				name = "unsupported shape"
+			}
+			label = "[" + name + "] " + label
 		}
 		angle := rotationAngle(st) + num(st["textRotation"], 0)
 		if st["horizontal"] == "0" {
@@ -849,7 +878,7 @@ func drawGraph(p Painter, s *Session, logicalW, logicalH, minX, minY float64) {
 				}
 				continue
 			}
-			if group(c) || lane(c) {
+			if group(c) || lane(c) || tablePart(c) {
 				continue
 			}
 			for _, h := range transformedHandles(c, r) {

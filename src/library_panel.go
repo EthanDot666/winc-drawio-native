@@ -199,6 +199,7 @@ func (s *Session) isLibraryOpen(cat string) bool {
 	return s.LibraryOpen[cat]
 }
 func (s *Session) toggleLibrary(cat string) {
+	s.LibraryRevision++
 	if s.LibraryOpen == nil {
 		s.LibraryOpen = map[string]bool{"General": true}
 	}
@@ -327,6 +328,7 @@ func (s *Session) libraryAction(id string) bool {
 			s.toggleLibrary("Scratchpad")
 		}
 		s.ScratchEdit = !s.ScratchEdit
+		s.LibraryRevision++
 		return true
 	case strings.HasPrefix(id, "scratchRename:") || strings.HasPrefix(id, "scratchDelete:") || strings.HasPrefix(id, "scratchUp:") || strings.HasPrefix(id, "scratchDown:"):
 		s.ensureScratch()

@@ -132,7 +132,7 @@ func (s *Session) finishEndpoint(q Pt) {
 	for i := len(g.order) - 1; i >= 0; i-- {
 		c := g.order[i]
 		if c.Vertex && !group(c) && g.visible[c.ID] && shapeHit(c, absRect(c, g.cells), world) {
-			if !g.editable(c.ID) || c.Node.get("connectable") == "0" {
+			if !g.editable(c.ID) || c.Node.get("connectable") == "0" || tablePart(c) {
 				return
 			}
 			target = c

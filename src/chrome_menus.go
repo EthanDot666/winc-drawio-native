@@ -50,7 +50,7 @@ func (s *Session) selectedForChrome(kind string) []*Cell {
 		if !s.Selected[c.ID] {
 			continue
 		}
-		if !g.editable(c.ID) || group(c) {
+		if !g.editable(c.ID) || group(c) || tablePart(c) {
 			return nil
 		}
 		switch kind {
@@ -138,10 +138,10 @@ func (s *Session) menuItems(name string) []menuItem {
 		add("cut", "Cut", "剪切", lock || no, false)
 		add("copy", "Copy", "复制", no, false)
 		add("paste", "Paste", "粘贴", !s.canInsert() || len(s.Clipboard) == 0, false)
-		add("delete", "Delete", "删除", lock || no, false)
+		add("delete", "Delete", "删除", lock || no || !s.canDelete(), false)
 		add("chrome:selectAll", "Select editable shapes", "选择可编辑对象", false, false)
 		add("chrome:clearSelection", "Clear selection", "取消选择", no, false)
-		add("label", "Edit label", "编辑文字", lock || s.single() == nil || group(s.single()), false)
+		add("label", "Edit label", "编辑文字", lock || s.single() == nil || group(s.single()) || !s.allowTableGeneric("label"), false)
 		add("menu:styles", "Selection styles  ›", "选区样式  ›", no, false)
 	case "view":
 		add("toggleShapes", "Shapes panel", "图形栏", s.LayoutW < 510, !s.HideShapes)
@@ -177,6 +177,36 @@ func (s *Session) menuItems(name string) []menuItem {
 		add("arrange:horizontal", "Distribute horizontally", "水平分布", len(layout) < 3, false)
 		add("arrange:vertical", "Distribute vertically", "垂直分布", len(layout) < 3, false)
 		add("arrange:snap", "Snap to grid", "对齐网格", len(layout) == 0, false)
+		add("menu:insert", "Insert  ›", "插入  ›", !s.canInsert(), false)
+		add("menu:shapes", "Shapes  ›", "图形  ›", !s.canInsert(), false)
+		add("menu:table", "Table  ›", "表格  ›", false, false)
+		add("freehand:toggle", "Freehand drawing", "自由手绘", !s.canInsert() && s.Tool != "freehand", s.Tool == "freehand")
+		add("menu:layout", "Local layout  ›", "本地布局  ›", !s.canLayout("vertical-flow"), false)
+	case "insert":
+		for _, id := range []string{"rect", "ellipse", "diamond", "connect", "note", "text", "flexArrow", "round"} {
+			add("insert:"+id, shapeNames[id][0], shapeNames[id][1], !s.canInsert(), false)
+		}
+		add("menu:shapes", "More shapes  ›", "更多图形  ›", !s.canInsert(), false)
+		add("menu:table", "Table  ›", "表格  ›", !s.canInsert(), false)
+		add("freehand:toggle", "Freehand drawing", "自由手绘", !s.canInsert() && s.Tool != "freehand", s.Tool == "freehand")
+	case "shapes":
+		add("insertSearch", "Search all supported shapes…", "搜索全部已支持图形…", !s.canInsert(), false)
+		for _, cat := range libraryCategories[2:] {
+			add("menu:shapes:"+cat, cat+"  ›", libraryChinese[cat]+"  ›", !s.canInsert(), false)
+		}
+	case "table":
+		for _, v := range []string{"1x1", "2x2", "3x3", "4x4"} {
+			add("table:new:"+v, "Insert "+v+" table", "插入 "+v+" 表格", !s.canInsert(), false)
+		}
+		add("table:new-custom", "Custom 1–12 × 1–12…", "自定义 1–12 × 1–12…", !s.canInsert(), false)
+		add("table:select-parent", "Select whole table", "选择整张表格", tableOwner(s.graph(), s.single()) == nil, false)
+		for _, a := range []struct{ id, en, zh string }{{"row-add", "Insert row", "插入行"}, {"row-remove", "Remove row", "删除行"}, {"col-add", "Insert column", "插入列"}, {"col-remove", "Remove column", "删除列"}} {
+			add("table:"+a.id, a.en, a.zh, !s.canEditTable(a.id), false)
+		}
+	case "layout":
+		for _, a := range layoutChoices {
+			add("layout:"+a.id, a.en, a.zh, !s.canLayout(a.id), false)
+		}
 	case "settings":
 		add("guide:theme", "Theme and scale in Winc Settings", "在 Winc 设置主题与缩放", false, false)
 		add("guide:appearance", "Current followed appearance", "当前跟随外观", false, false)
@@ -225,6 +255,13 @@ func (s *Session) menuItems(name string) []menuItem {
 		off := len(s.selectedForChrome("route")) == 0
 		add("chrome:route:polyline", "Polyline (keep waypoints)", "折线（保留路径点）", off, s.allChrome("route", "edgeStyle", ""))
 		add("chrome:route:orthogonal", "Orthogonal (keep waypoints)", "正交（保留路径点）", off, s.allChrome("route", "edgeStyle", "orthogonalEdgeStyle"))
+	default:
+		if strings.HasPrefix(name, "shapes:") {
+			cat := strings.TrimPrefix(name, "shapes:")
+			for _, id := range categoryShapes(cat) {
+				add("insert:"+id, shapeNames[id][0], shapeNames[id][1], !s.canInsert(), false)
+			}
+		}
 	}
 	return items
 }
@@ -262,7 +299,11 @@ func (s *Session) popupButtons() (Rect, []Button) {
 	w := math.Min(270, math.Max(1, s.LayoutW-8))
 	x := limit(s.PopupX, 4, math.Max(4, s.LayoutW-w-4))
 	y := limit(s.PopupY, 0, math.Max(0, s.LayoutH-110))
-	maxRows := max(1, int((s.LayoutH-y-8)/26))
+	rowH := 26.
+	if s.ChromeFont != nil {
+		rowH = math.Max(rowH, math.Ceil(s.ChromeFont.size*1.35+6))
+	}
+	maxRows := max(1, int((s.LayoutH-y-8)/rowH))
 	scroll := len(items) > maxRows
 	rows := maxRows
 	if scroll && maxRows >= 3 {
@@ -272,7 +313,7 @@ func (s *Session) popupButtons() (Rect, []Button) {
 	offset := max(0, min(s.PopupScroll, len(items)-n))
 	var out []Button
 	appendBtn := func(id, label string, off, active bool) {
-		out = append(out, Button{id, label, Rect{x + 2, y + 2 + float64(len(out))*26, w - 4, 26}, active, off})
+		out = append(out, Button{id, label, Rect{x + 2, y + 2 + float64(len(out))*rowH, w - 4, rowH}, active, off})
 	}
 	if scroll && maxRows >= 3 {
 		appendBtn("menuScroll:-1", "▲", offset == 0, false)
@@ -283,7 +324,7 @@ func (s *Session) popupButtons() (Rect, []Button) {
 	if scroll && maxRows >= 3 {
 		appendBtn("menuScroll:1", "▼", offset+n >= len(items), false)
 	}
-	return Rect{x, y, w, 4 + 26*float64(len(out))}, out
+	return Rect{x, y, w, 4 + rowH*float64(len(out))}, out
 }
 func (s *Session) popupEvent(e Event, q Pt) bool {
 	if s.Popup == "" || s.NativeUI {
@@ -394,7 +435,7 @@ func (s *Session) chromeAction(id string) bool {
 		case "keys":
 			s.Message = s.tr("U Undo, X Delete, V Select, H Pan; Winc Ctrl+S.", "U 撤销，X 删除，V 选择，H 平移；Ctrl+S 保存。")
 		case "pan":
-			s.Message = s.tr("Middle/right drag to pan; toolbar zoom controls.", "中键/右键拖动平移，工具栏缩放。")
+			s.Message = s.tr("Ctrl+left or middle/right drag pans; Shift+wheel scrolls sideways.", "Ctrl+左键或中键/右键拖动平移；Shift+滚轮横向。")
 		case "compat":
 			s.Message = s.tr("Basic .drawio; unsupported image export refuses safely.", "支持基础 .drawio；不支持的图像导出会安全拒绝。")
 		}
@@ -547,7 +588,7 @@ func drawClassicPopup(p Painter, s *Session) {
 		for len([]rune(label)) > 2 && s.chromeMeasure(label, 12) > b.R.W-(x-b.R.X)-6 {
 			label = string([]rune(label)[:len([]rune(label))-1])
 		}
-		p.text(x, b.R.Y+18, 12, label, fg)
+		p.text(x, b.R.Y+b.R.H*.69, 12, s.ellipsizeChrome(label, 12, b.R.W-(x-b.R.X)-6), fg)
 	}
 }
 
@@ -640,6 +681,29 @@ func toolbarIcon(p Painter, b Button, fg color.NRGBA) bool {
 		l(-2, -5, 7, -5)
 		box(-8, 4, 2, 2)
 		box(6, -6, 2, 2)
+	case "menu:insert":
+		l(-7, 0, 7, 0)
+		l(0, -7, 0, 7)
+	case "menu:shapes":
+		box(-7, -7, 9, 9)
+		p.stroke(shapePts(Rect{x - 1, y - 1, 9, 9}, "ellipse"), 1.3, fg, true, false)
+	case "menu:table":
+		box(-7, -6, 14, 12)
+		l(-7, -2, 7, -2)
+		l(-7, 2, 7, 2)
+		l(-2, -6, -2, 6)
+		l(2, -6, 2, 6)
+	case "freehand:toggle":
+		p.stroke([]Pt{{x - 7, y + 4}, {x - 3, y - 4}, {x, y + 1}, {x + 4, y - 6}, {x + 7, y + 1}}, 1.5, fg, false, false)
+		l(-7, 6, -4, 6)
+	case "menu:layout":
+		box(-3, -7, 6, 5)
+		box(-8, 3, 6, 5)
+		box(2, 3, 6, 5)
+		l(0, -2, 0, 0)
+		l(-5, 0, 5, 0)
+		l(-5, 0, -5, 3)
+		l(5, 0, 5, 3)
 	case "chrome:fullscreen":
 		for _, q := range [][2]float64{{-1, -1}, {-1, 1}, {1, -1}, {1, 1}} {
 			l(q[0]*7, q[1]*7, q[0]*7, q[1]*3)
@@ -676,6 +740,16 @@ func (s *Session) toolbarHelp(id string) string {
 		return s.tr("Connection markers", "连接线箭头")
 	case "menu:route":
 		return s.tr("Waypoint routing", "路径点样式")
+	case "menu:insert":
+		return s.tr("Insert local shape", "插入本地图形")
+	case "menu:shapes":
+		return s.tr("Supported shape libraries", "已支持图形库")
+	case "menu:table":
+		return s.tr("Insert or edit table", "插入或编辑表格")
+	case "freehand:toggle":
+		return s.tr("Freehand drawing", "自由手绘")
+	case "menu:layout":
+		return s.tr("Local flow/tree layout", "本地流 / 树布局")
 	case "chrome:fullscreen":
 		return s.tr("Fullscreen canvas", "全屏画布")
 	case "chrome:collapse":

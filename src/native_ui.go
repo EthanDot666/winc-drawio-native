@@ -243,6 +243,7 @@ func (s *Session) nativeParts() nativeParts {
 	if s.singleSVG() {
 		toolbar = append(toolbar, s.nativeNewButton("toolbar", "previewSavedSVG", s.tr("Preview saved SVG", "预览已保存SVG"), s.Dirty(), false, a))
 	}
+	toolbar = append(toolbar, s.nativeNewButton("toolbar", "table:new-custom", s.tr("Table…", "表格…"), !s.canInsert(), false, a), s.nativeNewButton("toolbar", "freehand:toggle", s.tr("Freehand", "手绘"), !s.canInsert() && s.Tool != "freehand", s.Tool == "freehand", a), s.nativeNewButton("toolbar", "layout:show", s.tr("Layout", "布局"), false, s.PropertyTab == "auto-layout" && !s.HideFormat, a))
 	status := s.tr("Ctrl+S Save", "Ctrl+S 保存")
 	if s.Dirty() {
 		status = s.tr("Unsaved · Ctrl+S", "未保存 · Ctrl+S")
@@ -451,7 +452,7 @@ func (s *Session) nativeState() string {
 	// dragged pixels don't rebuild control trees. Page/layer/tool visibility
 	// and no-op status changes are covered independently.
 	return fmt.Sprintf("%d/%d/%t/%t/%t/%t/%t/%d/%d/%d/%g/%g/%q/%q/%q/%q/%q/%q",
-		s.Version, s.Page, s.Dirty(), s.HideShapes, s.HideFormat, s.Grid, s.ReadOnly, int(s.Zoom*100), s.LayerScroll, len(s.Clipboard), s.PageW, s.PageH, s.Tool, s.NativeArmed, s.ShapeSearch, s.PropertyTab, s.Layer, s.Message+fmt.Sprintf("%q/%t/%t/%t/%d/%t/%d/%d/%s/%v", sel, s.ExportPaper, s.ExportSelection, s.ExportTransparent, s.ExportBorder, s.EqualSpacing, len(s.Undo), len(s.Redo), s.Path, s.Remote))
+		s.Version, s.Page, s.Dirty(), s.HideShapes, s.HideFormat, s.Grid, s.ReadOnly, int(s.Zoom*100), s.LayerScroll, len(s.Clipboard), s.PageW, s.PageH, s.Tool, s.NativeArmed, s.ShapeSearch, s.PropertyTab, s.Layer, s.Message+fmt.Sprintf("%d/%q/%t/%t/%t/%d/%t/%d/%d/%s/%v", s.LibraryRevision, sel, s.ExportPaper, s.ExportSelection, s.ExportTransparent, s.ExportBorder, s.EqualSpacing, len(s.Undo), len(s.Redo), s.Path, s.Remote))
 }
 func (srv *Server) renderNative(t *Session) {
 	p := t.nativeParts()
@@ -583,7 +584,7 @@ func (srv *Server) nativeClick(t *Session, id string) {
 			t.NativeArmed = ""
 		}
 		t.button(action)
-		if action == "toggleLayers" || action == "paperOptions" || action == "openExport" || action == "pageManage" || strings.HasPrefix(action, "tab:") {
+		if action == "toggleLayers" || action == "layout:show" || action == "paperOptions" || action == "openExport" || action == "pageManage" || strings.HasPrefix(action, "tab:") {
 			t.HideShapes = true
 			t.HideFormat = false
 		}

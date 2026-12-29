@@ -14,6 +14,8 @@ type graphIndex struct {
 	visible, locked, blocked map[string]bool
 	projected                map[string][2]string
 	exportParents            map[string]bool // only allocated on the read-only image scope
+	tableVisual              map[string]bool // per-graph cached plain table validation
+	tableDelete              map[string]bool // ephemeral whole-table deletion checks
 }
 
 func styleValue(style, key string) string {
@@ -204,7 +206,7 @@ func (s *Session) addVertex(shape, label string, r Rect) string {
 func (s *Session) addEdge(a, b string) string {
 	g := s.graph()
 	layer := s.activeLayer(g)
-	if s.ReadOnly || !g.layerEditable(layer) || !g.editable(a) || !g.editable(b) {
+	if s.ReadOnly || !g.layerEditable(layer) || !g.editable(a) || !g.editable(b) || tablePart(g.cells[a]) || tablePart(g.cells[b]) {
 		return ""
 	}
 	id := s.page().addEdge(a, b)
@@ -337,6 +339,9 @@ func reorderLayers(p *Page, g *graphIndex, a, b int) {
 // Deleting a vertex can cascade into an attached connector on another layer.
 // Refuse the entire mutation if any removed cell is locked.
 func (s *Session) canDelete() bool {
+	if s.tableSelected() && !s.tableWholeDeleteAllowed(s.single()) {
+		return false
+	}
 	g := s.graph()
 	if c := g.cells[s.only()]; listRow(g, c) {
 		return s.listRowDeleteAllowed(g, c)
