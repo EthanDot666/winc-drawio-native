@@ -54,8 +54,21 @@ func secureCanonical(path string) bool {
 	}
 	clean := filepath.Clean(path)
 	resolved, e := filepath.EvalSymlinks(clean)
-	if e != nil || !pathsEqual(clean, resolved) {
+	if e != nil {
 		return false
+	}
+	if !pathsEqual(clean, resolved) {
+		// Windows EvalSymlinks expands ordinary NTFS 8.3 names (e.g.
+		// RUNNER~1 in TEMP). That spelling is not a symbolic link. Still
+		// require the same file identity and check every component below.
+		if runtime.GOOS != "windows" {
+			return false
+		}
+		a, ea := os.Lstat(clean)
+		b, eb := os.Lstat(resolved)
+		if ea != nil || eb != nil || unsafeAppearanceFile(a) || unsafeAppearanceFile(b) || !os.SameFile(a, b) {
+			return false
+		}
 	}
 	// Check every existing path component, including Windows reparse points.
 	for p := clean; ; p = filepath.Dir(p) {

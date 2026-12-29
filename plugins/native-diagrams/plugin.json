@@ -78,23 +78,23 @@
     "binaries": {
       "linux-x64": {
         "url": "https://github.com/EthanDot666/winc-native-diagrams/releases/download/v0.28.0/winc-native-diagrams-0.28.0-linux-x64.zip",
-        "size": 2627920,
-        "sha256": "6791cdfba78923b7aa5058ad07709ef9fcaf8fe4156852f3c02b5a7f148ede36"
+        "size": 2628012,
+        "sha256": "503383ccd87513a1b9f63114c5627230731a5839caaeb7c3ca92136450a5abee"
       },
       "windows-x64": {
         "url": "https://github.com/EthanDot666/winc-native-diagrams/releases/download/v0.28.0/winc-native-diagrams-0.28.0-windows-x64.zip",
-        "size": 2616158,
-        "sha256": "7a3df74c93d9a5fbf5bd751c886964e975726a362cf075e9f53a4cca5097e186"
+        "size": 2616390,
+        "sha256": "337d5335bd9d810c6bb55a4943b69a0bc653adb284281e19537e0bd426de4061"
       },
       "linux-arm64": {
         "url": "https://github.com/EthanDot666/winc-native-diagrams/releases/download/v0.28.0/winc-native-diagrams-0.28.0-linux-arm64.zip",
-        "size": 2395341,
-        "sha256": "07651f9336701cda3b3658f3c666b1a94ef952effa972c8914a82a28e0a3c866"
+        "size": 2395306,
+        "sha256": "48700480a31df7655e2d96622c2c1f6469fcda1d2d076f1a5943fd1a7af94d38"
       },
       "windows-arm64": {
         "url": "https://github.com/EthanDot666/winc-native-diagrams/releases/download/v0.28.0/winc-native-diagrams-0.28.0-windows-arm64.zip",
-        "size": 2368341,
-        "sha256": "1b89f10e4a1d2e12175c0db8daf328e52e651c9324544008864170f249c654a2"
+        "size": 2368472,
+        "sha256": "1030ebdef4465561c5ff2c9ee8d332d9a710f415f013b2c2d0440c3dbffb39f1"
       }
     }
   },
