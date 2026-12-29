@@ -44,7 +44,7 @@ func (s *Session) catalog() []string {
 	out := make([]string, 0, len(uiShapes))
 	for _, id := range uiShapes {
 		n := shapeNames[id]
-		hay := strings.ToLower(id + " " + n[0] + " " + n[1] + " " + shapeAliases[id])
+		hay := strings.ToLower(id + " " + n[0] + " " + n[1] + " " + shapeAliases[id] + categoryTerms(id))
 		yes := true
 		for _, term := range q {
 			if !strings.Contains(hay, term) {
@@ -66,11 +66,15 @@ func (s *Session) shapeColumns() int {
 }
 func (s *Session) shapeRows() int { return max(1, int((s.LayoutH+s.chromeOffset()-footerH-110-36)/64)) }
 func (s *Session) scrollShapes(d int) {
-	cols := s.shapeColumns()
-	maxRow := max(0, (len(s.catalog())+cols-1)/cols-s.shapeRows())
-	s.ShapeScroll = max(0, min(maxRow, s.ShapeScroll+d))
+	rows := s.libraryRows()
+	view := s.LayoutH + s.chromeOffset() - footerH - 110 - 36
+	s.ShapeScroll = max(0, min(s.libraryMaxScroll(rows, view), s.ShapeScroll+d))
 }
+
 func shapeStyle(id string) string {
+	if v := libraryStyle(id); v != "" {
+		return v
+	}
 	switch id {
 	case "parallelogram":
 		return "shape=parallelogram;perimeter=parallelogramPerimeter;shapeInside=1;fixedSize=1;"
@@ -110,6 +114,10 @@ func shapeStyle(id string) string {
 	return ""
 }
 func extendedOutline(r Rect, id string) ([]Pt, bool) {
+	if isLibraryShape(id) {
+		pts, _ := libraryDefaultGeometry(r, id)
+		return pts, true
+	}
 	if id == "gateOr" || id == "gateAnd" {
 		return gateOutline(r, id), true
 	}
@@ -160,6 +168,10 @@ func extendedOutline(r Rect, id string) ([]Pt, bool) {
 	return nil, false
 }
 func shapeDetails(r Rect, id string) [][]Pt {
+	if isLibraryShape(id) {
+		_, d := libraryDefaultGeometry(r, id)
+		return d
+	}
 	pt := func(u, v float64) Pt { return Pt{r.X + r.W*u, r.Y + r.H*v} }
 	switch id {
 	case "actor":

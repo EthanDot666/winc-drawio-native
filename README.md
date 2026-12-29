@@ -1,7 +1,13 @@
 # Native Diagrams
 
-**v0.28.0 Classic workspace stage 1 test candidate, not 1.0.0.** See [local qualification and actual original-editor reverse verification](QUALIFICATION.md). Windows Winc desktop and original VS Code extension checks remain. See [feedback fixes and retest](WINDOWS-FEEDBACK.md).
+**v0.29.0 reusable libraries stage 2 test candidate, not 1.0.0.** See [local qualification and actual original-editor reverse verification](QUALIFICATION.md). Windows Winc desktop and original VS Code extension checks remain. See [feedback fixes and retest](WINDOWS-FEEDBACK.md).
 Independent native diagram editor plugin for Winc 0.4.0, supporting basic .drawio files (including compressed XML and embedded SVG/PNG data). Uses the stable canvas and staged file APIs; no browser, WebView, Electron or external desktop window. The executable is a compiled Go renderer and document model. Native Diagrams is not made, endorsed, or sponsored by draw.io Ltd or Winc. draw.io is a registered trademark of draw.io Ltd. The project implements its own native editor and does not embed the draw.io web editor. It intentionally targets basic diagrams first; the 1.0 feature list has three explicitly bounded additions (see roadmap) and full mxGraph compatibility is not claimed. Use a copy for first testing.
+
+## 0.29.0 Shape library
+
+58 native shape IDs in collapsible General, Advanced, Basic, Arrows and Flowchart groups; category/shape search and independent scrolling. [Exact native shape list, limits and official XML evidence](ROADMAP.md#0290-bounded-stage-2-reusable-libraries-and-verified-everyday-shapes). Scratchpad + or drag explicitly saves only safe selected subgraphs to a bounded local store independent of the editable file. Click or drag to insert with new identities and remapped internal links; pencil permits rename, reorder, confirmed deletion. The active verified Winc data root contains the store under `dot.drawio-native-data/scratchpad.json`; if that root cannot be verified it is memory-only. No network and no implicit capture of complete documents. In this diagram provides current-page visible/unlocked deduplicated style templates, without original label/identity data, and never stores these automatically. Advanced shapes/custom stencils are not fully compatible.
+
+Ctrl+left-drag pans the drawing viewport; Shift+wheel scrolls horizontally, normal wheel pans, Ctrl+wheel is host zoom. The left library scrolls separately. The export inspector separates size labels, action buttons and explanations using actual UI font metrics, with scrolling in short/narrow windows.
 
 ## Workspace interface (default; v0.28.0 Classic menus and followed appearance)
 

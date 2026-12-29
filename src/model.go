@@ -571,7 +571,11 @@ func (p *Page) addVertex(shape, label string, r Rect) string {
 	case "hexagon":
 		style += "hexagon;"
 	}
-	style += shapeStyle(shape)
+	if isLibraryShape(shape) {
+		style = "fillColor=#ffffff;strokeColor=#000000;" + shapeStyle(shape)
+	} else {
+		style += shapeStyle(shape)
+	}
 	if shape == "actor" && label == "" {
 		label = "Actor"
 	}

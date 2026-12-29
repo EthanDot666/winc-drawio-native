@@ -59,7 +59,7 @@ with tempfile.TemporaryDirectory() as dir:
     render(click(849,220));r=get(method="winc/setDirty");v=r["params"]["version"]
     render(click(914,220))
     # Insert a shape on the active Blocks layer, then add and rename a layer.
-    render(click(34,140));r=get(method="winc/setDirty");v=r["params"]["version"]
+    render(click(34,224));r=get(method="winc/setDirty");v=r["params"]["version"]
     render(click(887,118));r=get(method="winc/setDirty");v=r["params"]["version"]
     render(click(915,148));r=get(method="winc/showInput")
     send(dict(id=r["id"],result={"value":"Annotations / 注释"}))

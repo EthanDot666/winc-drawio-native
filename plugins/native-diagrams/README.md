@@ -6,7 +6,7 @@ editable .drawio.svg/.drawio.png model metadata. It is independently
 implemented and does not embed the diagrams.net web editor, Electron,
 WebView or an external browser. Not affiliated with draw.io Ltd or Winc.
 
-Features: searchable native shape palette (33 items including step, tape, card, callout, wedge callout, UML actor, data storage, OR/AND and single-/double-head wide arrows, containers and list rows), drawing and selection, basic
+Features: searchable native shape palette (58 items including step, tape, card, callout, wedge callout, UML actor, data storage, OR/AND and single-/double-head wide arrows, containers and list rows), drawing and selection, basic
 connector endpoints and waypoints, layer/group controls, align/distribute,
 rotation/flip, text alignment and basic markup preview, custom colors and
 opacity, adjustable geometry for four verified General shapes, grid/paper/background, compatible container fold/expand with preserved alternate bounds, verified List reorder/resize/guarded deletion, page lifecycle with undo/redo, and
@@ -52,3 +52,5 @@ Copy/Cut/Paste supported same-layer subgraphs and their internal connectors thro
 Bounded source XML (16 KiB single-line native dialog), explicit clean Reload with validation, and shared whole-label formatting/wrapping for editable PNG/SVG. Complex markup is preserved as source. No live XML synchronization; see full README for safe external XML editing.
 
 Final feature-frozen candidate v0.26: selection artwork, visible multiple layers, simple untransformed groups/containers and canonical lists. Every editable image contains all original pages and hidden/unselected content, not redacted; only .drawio.svg/.drawio.png. Actual original web editor reverse-open verified; desktop Winc Windows and VS Code qualification still pending.
+
+**0.29.0 candidate**: collapsible General, Advanced, Basic, Arrows and Flowchart groups; 25 new verified common shapes; local bounded Scratchpad and current-page reusable blank-label styles. No complete stencil coverage. Ctrl+left-drag pans and Shift+wheel scrolls horizontally; the export panel uses measured font flow. See [source repository roadmap](https://github.com/EthanDot666/winc-native-diagrams/blob/main/ROADMAP.md) for specifics and limitations.

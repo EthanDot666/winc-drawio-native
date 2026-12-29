@@ -248,7 +248,11 @@ func (s *Session) nativeParts() nativeParts {
 		status = s.tr("Unsaved · Ctrl+S", "未保存 · Ctrl+S")
 	}
 	if s.NativeArmed != "" {
-		status += " · " + s.tr("Place ", "放置 ") + s.shapeLabel(s.NativeArmed)
+		label := s.shapeLabel(s.NativeArmed)
+		if label == "" {
+			label = s.libraryItemLabel(s.NativeArmed)
+		}
+		status += " · " + s.tr("Place ", "放置 ") + label
 	}
 	if s.Message != "" {
 		status += " · " + s.Message
@@ -262,14 +266,58 @@ func (s *Session) nativeParts() nativeParts {
 		nodes = append(nodes, nodeBox("nd-shape-search", []any{
 			s.nativeNewButton("shapes", "shapeSearch", "", false, s.ShapeSearch != "", a),
 			s.nativeNewButton("shapes", "shapeClear", "", s.ShapeSearch == "", false, a)}, true))
-		var shapes []any
-		for _, id := range s.catalog() {
-			shapes = append(shapes, s.nativeNewButton("shapes", "shape:"+id, s.shapeLabel(id), !s.canInsert(), s.NativeArmed == id, a))
+		nativeSeen := map[string]bool{}
+		addShapes := func(ids []string, section string) {
+			var shapes []any
+			for _, id := range ids {
+				if nativeSeen[id] {
+					continue
+				}
+				nativeSeen[id] = true
+				shapes = append(shapes, s.nativeNewButton("shapes", "shape:"+id, s.shapeLabel(id), !s.canInsert(), s.NativeArmed == id, a))
+			}
+			if len(shapes) > 0 {
+				nodes = append(nodes, nodeBox("nd-shape-buttons-"+section, shapes, true))
+			}
 		}
-		if len(shapes) == 0 {
-			nodes = append(nodes, nativeMuted(s.tr("No matching shapes", "没有匹配图形")))
+		if s.ShapeSearch != "" {
+			addShapes(s.catalog(), "search")
+			if len(s.catalog()) == 0 {
+				nodes = append(nodes, nativeMuted(s.tr("No matching shapes", "没有匹配图形")))
+			}
+		} else {
+			for _, cat := range libraryCategories {
+				open := s.isLibraryOpen(cat)
+				head := []any{s.nativeNewButton("shapes", "library:"+cat, s.tr(cat, libraryChinese[cat]), false, open, a)}
+				if cat == "Scratchpad" {
+					head = append(head, s.nativeNewButton("shapes", "scratchAdd", "+", len(s.Selected) == 0 || s.ReadOnly, false, a), s.nativeNewButton("shapes", "scratchEdit", s.tr("Edit", "编辑"), false, s.ScratchEdit, a))
+				}
+				nodes = append(nodes, nodeBox("nd-library-"+cat, head, true))
+				if !open {
+					continue
+				}
+				switch cat {
+				case "Scratchpad":
+					if s.Scratch != nil {
+						for i, e := range s.Scratch.Entries {
+							n := fmt.Sprint(i)
+							rr := []any{s.nativeNewButton("shapes", "scratch:"+n, e.Name, !s.canInsert(), s.NativeArmed == "scratch:"+n, a)}
+							if s.ScratchEdit {
+								rr = append(rr, s.nativeNewButton("shapes", "scratchRename:"+n, "✎", false, false, a), s.nativeNewButton("shapes", "scratchUp:"+n, "↑", i == 0, false, a), s.nativeNewButton("shapes", "scratchDown:"+n, "↓", i == len(s.Scratch.Entries)-1, false, a), s.nativeNewButton("shapes", "scratchDelete:"+n, "×", false, false, a))
+							}
+							nodes = append(nodes, nodeBox("nd-scratch-"+n, rr, true))
+						}
+					}
+				case "In this diagram":
+					for i, u := range s.usedStyles() {
+						id := "used:" + fmt.Sprint(i)
+						nodes = append(nodes, s.nativeNewButton("shapes", id, s.shapeLabel(u.Shape), !s.canInsert(), s.NativeArmed == id, a))
+					}
+				default: // duplicate IDs across sections: native host requires globally unique node IDs. Preserve first visible action.
+					addShapes(categoryShapes(cat), cat)
+				}
+			}
 		}
-		nodes = append(nodes, nodeBox("nd-shape-buttons", shapes, true))
 		nodes = append(nodes, s.nativeNewButton("shapes", "insertCenter", s.tr("Insert chosen shape at center", "在画布中心插入所选图形"), s.NativeArmed == "" || !s.canInsert(), false, a), nativeMuted(s.tr("Choose a shape, then click to place or drag ordinary shapes to draw. Classic UI supports direct drag from the library.", "选图形后点击放置，普通图形可拖绘。兼容模式支持从图形库直接拖拽。")))
 		panel = nodeBox("nd-panel", nodes, false)
 	} else if !s.HideFormat {
@@ -495,6 +543,17 @@ func (srv *Server) nativeClick(t *Session, id string) {
 		if !t.HideFormat {
 			t.HideShapes = true
 		}
+	case strings.HasPrefix(action, "scratch:") || strings.HasPrefix(action, "used:"):
+		if t.canInsert() {
+			if t.NativeArmed == action {
+				t.NativeArmed = ""
+			} else {
+				t.NativeArmed = action
+				t.LibraryDragKey = t.libraryEntryFingerprint(action)
+				t.Tool = "select"
+				t.LinkFrom = ""
+			}
+		}
 	case strings.HasPrefix(action, "shape:"):
 		shape := strings.TrimPrefix(action, "shape:")
 		if shape == "connect" {
@@ -512,8 +571,12 @@ func (srv *Server) nativeClick(t *Session, id string) {
 	case action == "insertCenter":
 		if t.NativeArmed != "" && t.canInsert() {
 			r := t.canvasRect()
-			t.placePalette(t.NativeArmed, t.world(Pt{r.X + r.W/2, r.Y + r.H/2}), true)
+			center := t.world(Pt{r.X + r.W/2, r.Y + r.H/2})
+			if !t.placeLibraryItem(t.NativeArmed, center) {
+				t.placePalette(t.NativeArmed, center, true)
+			}
 			t.NativeArmed = ""
+			t.LibraryDragKey = ""
 		}
 	default:
 		if action != "shapeSearch" && action != "shapeClear" {
@@ -528,6 +591,7 @@ func (srv *Server) nativeClick(t *Session, id string) {
 	if t.Version != ver {
 		srv.dirty(t)
 	}
+	srv.propagateScratch(t)
 	srv.redraw(t)
 	srv.ask(t)
 }

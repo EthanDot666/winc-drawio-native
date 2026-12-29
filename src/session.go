@@ -30,6 +30,15 @@ type Snapshot struct {
 	Page  int
 }
 type Session struct {
+	LibraryOpen                       map[string]bool
+	Scratch                           *scratchStore
+	ScratchEdit, ScratchChanged       bool
+	LibraryDragKey                    string
+	ExportScroll, ExportScale         float64
+	UsedStyles                        []usedStyle
+	UsedStylesValid                   bool
+	UsedStylesPage, UsedStylesVersion int
+
 	FontStatus                                                      string
 	AppearanceStatus                                                string
 	FollowPalette                                                   *chromePalette
@@ -130,6 +139,8 @@ func (s *Session) installDoc(d *Diagram) error {
 		return e
 	}
 	s.Doc = d
+	s.UsedStylesValid = false
+	s.UsedStyles = nil
 	s.NativeArmed = ""
 	s.Page = 0
 	s.Layer = ""
@@ -365,6 +376,14 @@ func (s *Session) textAsk() {
 }
 func (s *Session) button(id string) {
 	s.sanitizeSelection()
+	if libraryShapeID(id) && id != "connect" {
+		if s.canInsert() {
+			s.Tool = id
+			s.LinkFrom = ""
+			s.Message = ""
+		}
+		return
+	}
 	if s.chromeAction(id) || s.exportAction(id) || s.foldAction(id) || s.pageManagement(id) || s.pageAction(id) || s.layerAction(id) || s.groupAction(id) || s.arrangeAction(id) || s.transformAction(id) || s.uiAction(id) {
 		return
 	}
@@ -516,7 +535,9 @@ func (s *Session) input(events []Event) {
 		world := s.world(q)
 		switch e.Type {
 		case "pinch":
-			s.zoomAt(e.Factor, e.X, e.Y)
+			if s.canvasRect().contains(e.X, e.Y) {
+				s.zoomAt(e.Factor, e.X, e.Y)
+			}
 		case "wheel":
 			if e.X < s.leftW() && e.Y >= s.toolbarHeight() && e.Y < s.LayoutH-footerH {
 				if e.Dy > 0 {
@@ -524,9 +545,19 @@ func (s *Session) input(events []Event) {
 				} else if e.Dy < 0 {
 					s.scrollShapes(-1)
 				}
+			} else if !s.NativeUI && s.PropertyTab == "export" && s.rightW() > 0 && e.X >= s.LayoutW-s.rightW() && e.Y >= s.toolbarHeight() && e.Y < s.LayoutH-footerH {
+				s.scrollExport(e.Dy)
 			} else if s.canvasRect().contains(e.X, e.Y) {
-				s.PanX -= e.Dx
-				s.PanY -= e.Dy
+				if mods(e, "shift") {
+					step := e.Dx
+					if step == 0 {
+						step = e.Dy
+					}
+					s.PanX -= step
+				} else {
+					s.PanX -= e.Dx
+					s.PanY -= e.Dy
+				}
 			}
 		case "cancel":
 			if len(s.Before) > 0 {
@@ -539,6 +570,7 @@ func (s *Session) input(events []Event) {
 			s.Before = nil
 			s.DragMode = ""
 			s.PaletteDrag = ""
+			s.LibraryDragKey = ""
 			s.NativeArmed = ""
 			s.SegmentPath = nil
 			s.LinkFrom = ""
@@ -549,7 +581,13 @@ func (s *Session) input(events []Event) {
 					if b.R.contains(e.X, e.Y) {
 						if !b.Disabled {
 							s.button(b.ID)
-							if strings.HasPrefix(b.ID, "shape:") && b.ID != "shape:connect" && !s.ReadOnly {
+							if (strings.HasPrefix(b.ID, "scratch:") || strings.HasPrefix(b.ID, "used:")) && s.canInsert() {
+								s.PaletteDrag = b.ID
+								s.LibraryDragKey = s.libraryEntryFingerprint(b.ID)
+								s.DragMode = "palette"
+								s.Pointer = q
+								s.PaletteStart = q
+							} else if strings.HasPrefix(b.ID, "shape:") && b.ID != "shape:connect" && !s.ReadOnly {
 								s.PaletteDrag = strings.TrimPrefix(b.ID, "shape:")
 								s.DragMode = "palette"
 								s.Pointer = q
@@ -567,8 +605,9 @@ func (s *Session) input(events []Event) {
 			if !s.canvasRect().contains(e.X, e.Y) {
 				continue
 			}
-			if e.Button == "middle" || s.Tool == "hand" || e.Button == "right" {
+			if e.Button == "middle" || s.Tool == "hand" || e.Button == "right" || e.Button == "left" && (mods(e, "ctrl") || mods(e, "control")) {
 				s.DragMode = "pan"
+				s.HoverCell = ""
 				s.Last = q
 				continue
 			}
@@ -582,7 +621,7 @@ func (s *Session) input(events []Event) {
 					s.PaletteStart = q
 					// Containers/list rows and wide arrows keep their tested placement
 					// geometry. Ordinary shapes can be drawn to a custom rectangle.
-					if containerID(s.NativeArmed) || s.NativeArmed == "listItem" || flexID(s.NativeArmed) {
+					if containerID(s.NativeArmed) || s.NativeArmed == "listItem" || flexID(s.NativeArmed) || strings.HasPrefix(s.NativeArmed, "used:") || strings.HasPrefix(s.NativeArmed, "scratch:") {
 						s.DragMode = "palette"
 					} else {
 						s.DragMode = "native-draw"
@@ -806,13 +845,19 @@ func (s *Session) input(events []Event) {
 				shape := s.PaletteDrag
 				if shape != "" && !s.ReadOnly {
 					if s.canvasRect().contains(q.X, q.Y) {
-						s.placePalette(shape, world, false)
+						if !s.placeLibraryItem(shape, world) {
+							s.placePalette(shape, world, false)
+						}
 					} else if near(q, s.PaletteStart, 5) {
 						r := s.canvasRect()
-						s.placePalette(shape, s.world(Pt{r.X + r.W/2, r.Y + r.H/2}), true)
+						center := s.world(Pt{r.X + r.W/2, r.Y + r.H/2})
+						if !s.placeLibraryItem(shape, center) {
+							s.placePalette(shape, center, true)
+						}
 					}
 				}
 				s.PaletteDrag = ""
+				s.LibraryDragKey = ""
 				s.NativeArmed = ""
 				s.DragMode = ""
 				continue
@@ -825,6 +870,17 @@ func (s *Session) input(events []Event) {
 			if s.DragMode == "waypoint" {
 				s.applyWaypoint(world)
 				s.push(s.Before, s.BeforePage)
+				s.DragMode = ""
+				s.Before = nil
+				continue
+			}
+			if s.DragMode == "move" && s.scratchDropTarget(q) && len(s.Before) > 0 {
+				if d, e := loadDiagram(s.Before); e == nil {
+					s.Doc = d
+					s.Page = s.BeforePage
+					s.syncPageGrid()
+					s.scratchAdd(s.scratchDefaultName())
+				}
 				s.DragMode = ""
 				s.Before = nil
 				continue

@@ -345,6 +345,9 @@ func (p Painter) centered(r Rect, size float64, t string, c color.NRGBA) {
 }
 func drawShape(c *Cell) (string, bool) { return shapeFromStyle(styleMap(c.Style)) }
 func shapeFromStyle(s map[string]string) (string, bool) {
+	if id := identifyLibraryShape(s); id != "" {
+		return id, true
+	}
 	if laneStyle(s) {
 		return laneKind(s), true
 	}
@@ -588,16 +591,9 @@ func renderFrame(s *Session, w, h int, scale float64) *image.NRGBA {
 	return renderFrameInto(s, w, h, scale, nil)
 }
 
-// The server serializes canvas frames; one reusable buffer across tabs avoids
-// allocating a full 4-9 MiB raster on every pointer event.
-func renderFrameInto(s *Session, w, h int, scale float64, reuse *image.NRGBA) *image.NRGBA {
-	// Logical sizing remains constant when limiting the raster memory budget.
-	if scale <= 0 {
-		scale = 1
-	}
-	logicalW, logicalH := float64(w)/scale, float64(h)/scale
+func boundedRasterSize(quality string, w, h int) (int, int) {
 	budget, maxW, maxH := 4000000.0, 3200.0, 2400.0
-	switch s.Quality {
+	switch quality {
 	case "economy":
 		budget, maxW, maxH = 2400000, 1920, 1440
 	case "sharp":
@@ -607,6 +603,18 @@ func renderFrameInto(s *Session, w, h int, scale float64, reuse *image.NRGBA) *i
 	factor = math.Min(factor, math.Min(maxW/float64(w), maxH/float64(h)))
 	w = max(1, int(float64(w)*factor))
 	h = max(1, int(float64(h)*factor))
+	return w, h
+}
+
+// The server serializes canvas frames; one reusable buffer across tabs avoids
+// allocating a full 4-9 MiB raster on every pointer event.
+func renderFrameInto(s *Session, w, h int, scale float64, reuse *image.NRGBA) *image.NRGBA {
+	// Logical sizing remains constant when limiting the raster memory budget.
+	if scale <= 0 {
+		scale = 1
+	}
+	logicalW, logicalH := float64(w)/scale, float64(h)/scale
+	w, h = boundedRasterSize(s.Quality, w, h)
 	im := reuse
 	if im == nil || im.Bounds() != image.Rect(0, 0, w, h) {
 		im = image.NewNRGBA(image.Rect(0, 0, w, h))
@@ -723,7 +731,7 @@ func drawGraph(p Painter, s *Session, logicalW, logicalH, minX, minY float64) {
 		}
 		if styleValue(c.Style, "shadow") != "1" && !hasTransformStyle(c.Style) && (r.X+r.W < minX || r.Y+r.H < minY || r.X > logicalW || r.Y > logicalH) {
 			shape := styleValue(c.Style, "shape")
-			if shape != "wedgeCallout" && shape != "umlActor" {
+			if shape != "wedgeCallout" && shape != "umlActor" && styleValue(c.Style, "verticalLabelPosition") != "bottom" {
 				continue
 			}
 		}
@@ -732,11 +740,11 @@ func drawGraph(p Painter, s *Session, logicalW, logicalH, minX, minY float64) {
 		box := r
 		var pts []Pt
 		var details [][]Pt
-		if shapeTransformed(st) || isNewGeneral(sh) {
+		if shapeTransformed(st) || isNewGeneral(sh) || isLibraryShape(sh) {
 			pts, details = transformedShapeScaled(r, sh, st, s.Zoom)
 			box = polyBounds(pts)
 		}
-		if sh == "actor" && c.Value != "" {
+		if (sh == "actor" || libraryBottomLabel(sh, st)) && c.Value != "" {
 			// Labels extend below the nominal actor rectangle.
 			size := math.Max(7, math.Min(65, num(st["fontSize"], 12)*s.Zoom))
 			lb := generalLabelRect(r, sh, st, size, s.Zoom)

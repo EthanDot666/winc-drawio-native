@@ -51,7 +51,7 @@ with tempfile.TemporaryDirectory() as dir:
     render(click(887,184));r=get(method="winc/showInput");assert r["params"]["value"]=="Copy of Example Copy",r
     send(dict(id=r["id"],result={"value":"Native duplicate"}));r=get(method="winc/setDirty");v=r["params"]["version"];get(method="winc/redrawCanvas")
     # Actual insertion into a duplicate with remapped root/layer must work.
-    render(drag(34,140,350,420));r=get(method="winc/setDirty");v=r["params"]["version"]
+    render(drag(34,224,350,420));r=get(method="winc/setDirty");v=r["params"]["version"]
     render(click(835,220));r=get(method="winc/setDirty");v=r["params"]["version"]
     # Confirm delete prompt cancellation leaves native duplicate in place.
     render(click(887,253));r=get(method="winc/showInput");assert "DELETE" in r["params"]["title"],r

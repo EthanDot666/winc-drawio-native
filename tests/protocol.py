@@ -47,7 +47,7 @@ with tempfile.TemporaryDirectory() as dir:
     def click(x,y,clicks=1):return [dict(type="down",button="left",clicks=clicks,x=x,y=y,buttons=["left"],modifiers=[]),dict(type="up",button="left",x=x,y=y,buttons=[],modifiers=[])]
     def drag(x1,y1,x2,y2):return [dict(type="down",button="left",clicks=1,x=x1,y=y1,buttons=["left"],modifiers=[]),dict(type="move",x=x2,y=y2,buttons=["left"],modifiers=[]),dict(type="up",button="left",x=x2,y=y2,buttons=[],modifiers=[])]
     render([],True)
-    render(drag(34,140,315,215))
+    render(drag(34,224,315,215))
     r=get(method="winc/setDirty");v=r["params"]["version"];assert r["params"]["dirty"]
     render(click(315,215,2))
     r=get(method="winc/showInput");send(dict(id=r["id"],result={"value":"Input / 输入"}))

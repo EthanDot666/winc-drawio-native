@@ -87,11 +87,11 @@ func generalLabelRect(r Rect, sh string, st map[string]string, size, scale float
 	if sh == "callout" {
 		box.H = math.Max(1, r.H-calloutDepth(r, st, scale)-4)
 	}
-	if sh == "actor" && st["verticalLabelPosition"] == "bottom" {
+	if (sh == "actor" || isLibraryShape(sh)) && st["verticalLabelPosition"] == "bottom" {
 		w := math.Max(r.W, size*7)
 		box = Rect{r.X + (r.W-w)/2, r.Y + r.H + 2, w, size * 1.65}
 	}
-	if sh == "callout" || sh == "actor" {
+	if sh == "callout" || sh == "actor" || libraryBottomLabel(sh, st) {
 		center := rotatePoint(Pt{box.X + box.W/2, box.Y + box.H/2}, r, rotationAngle(st))
 		box.X = center.X - box.W/2
 		box.Y = center.Y - box.H/2

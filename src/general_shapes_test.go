@@ -154,7 +154,7 @@ func TestActorInkAndWedgeOpacity(t *testing.T) {
 	}
 	s := newSession(1, "seven.drawio", nil)
 	_ = s.load(nil)
-	if len(s.catalog()) != 33 {
+	if len(s.catalog()) != 58 {
 		t.Fatal("shape palette")
 	}
 	s.ShapeSearch = "参与者"

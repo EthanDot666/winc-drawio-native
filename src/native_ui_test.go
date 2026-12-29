@@ -65,9 +65,13 @@ func verifyNative(t *testing.T, p nativeParts) map[string]Fields {
 }
 func TestNativeControlTreeAndActionCoverage(t *testing.T) {
 	s := nativeTestSession(t)
+	s.LibraryOpen = map[string]bool{}
+	for _, cat := range libraryCategories[2:] {
+		s.LibraryOpen[cat] = true
+	}
 	p := s.nativeParts()
 	nodes := verifyNative(t, p)
-	if len(s.catalog()) != 33 {
+	if len(s.catalog()) != 58 {
 		t.Fatal("shape catalog")
 	}
 	for _, shape := range s.catalog() {

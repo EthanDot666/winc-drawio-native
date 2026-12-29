@@ -353,9 +353,13 @@ func (s *Session) captureClipboard(cut bool) bool {
 	}
 	return true
 }
-func (s *Session) copyCells() { s.captureClipboard(false) }
-func (s *Session) cutCells()  { s.captureClipboard(true) }
-func (s *Session) pasteCells() {
+func (s *Session) copyCells()  { s.captureClipboard(false) }
+func (s *Session) cutCells()   { s.captureClipboard(true) }
+func (s *Session) pasteCells() { s.pasteCellsOffset(nil) }
+
+// An explicit offset lets the local scratchpad position a remapped copy without
+// replacing the tab clipboard or changing the established paste behavior.
+func (s *Session) pasteCellsOffset(offset *Pt) {
 	if len(s.Clipboard) == 0 || !s.canInsert() {
 		s.Message = s.tr("Paste unavailable: clipboard or active layer", "无法粘贴：剪贴板或活动图层")
 		return
@@ -406,6 +410,10 @@ func (s *Session) pasteCells() {
 	if s.ClipboardWasCut {
 		delta -= 20
 	}
+	dx, dy := delta, delta
+	if offset != nil {
+		dx, dy = offset.X, offset.Y
+	}
 	var out []*Node
 	selected := map[string]bool{}
 	size := 0
@@ -436,7 +444,7 @@ func (s *Session) pasteCells() {
 			return
 		}
 		if inner.get("vertex") == "1" {
-			if !translatedPoint(geo, delta, delta) {
+			if !translatedPoint(geo, dx, dy) {
 				s.Message = "Pasted position exceeds limit"
 				return
 			}
@@ -444,7 +452,7 @@ func (s *Session) pasteCells() {
 			// locations with the primary geometry, leave relative offsets alone.
 			for _, q := range geo.Kids {
 				if q.Name.Local == "mxRectangle" && q.get("as") == "alternateBounds" {
-					if !translatedPoint(q, delta, delta) {
+					if !translatedPoint(q, dx, dy) {
 						s.Message = "Alternate bounds exceed limit"
 						return
 					}
@@ -457,7 +465,7 @@ func (s *Session) pasteCells() {
 				return
 			}
 			for _, q := range pts {
-				if !translatedPoint(q, delta, delta) {
+				if !translatedPoint(q, dx, dy) {
 					s.Message = "Clipboard point exceeds limit"
 					return
 				}

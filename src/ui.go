@@ -23,6 +23,10 @@ var shapeNames = map[string][2]string{
 }
 
 func init() {
+	for _, e := range newLibraryEntries {
+		uiShapes = append(uiShapes, e.ID)
+		shapeNames[e.ID] = [2]string{e.Label, e.Chinese}
+	}
 	for _, a := range [][3]string{{"parallelogram", "Data", "数据"}, {"cylinder", "Database", "数据库"}, {"document", "Document", "文档"}, {"trapezoid", "Trapezoid", "梯形"}, {"cloud", "Cloud", "云朵"}, {"cube", "Cube", "立方体"}, {"storage", "Storage", "存储"}, {"process", "Process", "子程序"}, {"step", "Step", "步骤"}, {"tape", "Tape", "纸带"}, {"card", "Card", "卡片"}, {"callout", "Callout", "标注"}, {"wedge", "Wedge callout", "尖角标注"}, {"actor", "Actor", "参与者"}, {"dataStorage", "Data storage", "数据存储"}, {"gateOr", "OR", "或门"}, {"gateAnd", "AND", "与门"}, {"flexArrow", "Arrow", "单向粗箭头"}, {"flexArrowBoth", "Both arrows", "双向粗箭头"}, {"container", "Container", "容器"}, {"verticalContainer", "Vertical Container", "纵向容器"}, {"horizontalContainer", "Horizontal Container", "横向容器"}, {"list", "List", "列表"}, {"listItem", "List Item", "列表项"}} {
 		shapeNames[a[0]] = [2]string{a[1], a[2]}
 	}
@@ -40,6 +44,26 @@ func (s *Session) tr(en, zh string) string {
 func (s *Session) shapeLabel(id string) string { a := shapeNames[id]; return s.tr(a[0], a[1]) }
 func shapeSize(id string) Rect {
 	switch id {
+	case "doubleRect", "doubleRound":
+		return Rect{0, 0, 120, 80}
+	case "doubleEllipse", "flowTerminator", "flowDelay", "arrowChevron", "arrowTwoWay":
+		return Rect{0, 0, 100, 60}
+	case "cross", "tee", "sumEllipse", "lineEllipseH", "lineEllipseV":
+		return Rect{0, 0, 80, 80}
+	case "octagon", "flowSort":
+		return Rect{0, 0, 100, 100}
+	case "pentagon":
+		return Rect{0, 0, 100, 90}
+	case "star5":
+		return Rect{0, 0, 100, 95}
+	case "orthoTriangle", "arrowRight", "arrowLeft":
+		return Rect{0, 0, 100, 70}
+	case "arrowUp", "arrowDown":
+		return Rect{0, 0, 70, 100}
+	case "flowOffPage", "flowOnPage":
+		return Rect{0, 0, 60, 60}
+	case "flowExtract", "flowMerge":
+		return Rect{0, 0, 95, 60}
 	case "container", "verticalContainer", "horizontalContainer":
 		return Rect{0, 0, 200, 200}
 	case "list":
@@ -239,31 +263,15 @@ func (s *Session) buttons(w, h float64) []Button {
 	// a click; dragging from a glyph drops a shape into the graph.
 	lw := s.leftW()
 	if lw > 0 {
-		cols := s.shapeColumns()
-		cw := (lw - 20) / float64(cols)
-		catalog := s.catalog()
 		query := s.ShapeSearch
 		if query == "" {
 			query = s.tr("Search shapes…", "搜索图形…")
 		}
-		for !s.NativeDescriptors && len([]rune(query)) > 2 && s.chromeMeasure(query, 12) > lw-48 {
-			query = string([]rune(query)[:len([]rune(query))-1])
-		}
+		query = s.ellipsizeChrome(query, 12, lw-48)
 		b("shapeSearch", query, 8, 73, lw-42, 26, s.ShapeSearch != "", false)
 		b("shapeClear", "×", lw-30, 73, 24, 26, false, s.ShapeSearch == "")
-		rows := s.shapeRows()
-		first := min(s.ShapeScroll, max(0, (len(catalog)+cols-1)/cols-rows)) * cols
-		for i := first; i < min(len(catalog), first+cols*rows); i++ {
-			id := catalog[i]
-			j := i - first
-			y := 110. + float64(j/cols)*64
-			b("shape:"+id, s.shapeLabel(id), 8+float64(j%cols)*cw, y, cw-3, 60, s.Tool == id, insertLocked)
-		}
-		maxRow := max(0, (len(catalog)+cols-1)/cols-rows)
-		if maxRow > 0 {
-			y := h - footerH - 32
-			b("shapeUp", "▲", 8, y, (lw-20)/2, 26, false, s.ShapeScroll == 0)
-			b("shapeDown", "▼", lw/2+2, y, (lw-20)/2, 26, false, s.ShapeScroll >= maxRow)
+		for _, entry := range s.libraryButtons(w, h) {
+			b(entry.ID, entry.Label, entry.R.X, entry.R.Y, entry.R.W, entry.R.H, entry.Active, entry.Disabled)
 		}
 	}
 	rw := s.rightW()
@@ -339,6 +347,10 @@ func (s *Session) buttons(w, h float64) []Button {
 				b("layer:select:"+c.ID, label, left+97, y, rw-151, 29, active == c.ID, false)
 				b("layer:up:"+c.ID, "↑", left+rw-52, y, 22, 29, false, locked || i == len(g.layers)-1)
 				b("layer:down:"+c.ID, "↓", left+rw-28, y, 22, 29, false, locked || i == 0)
+			}
+		} else if tab == "export" && !s.NativeDescriptors {
+			for _, entry := range s.exportInspector(w, h).buttons {
+				b(entry.ID, entry.Label, entry.R.X, entry.R.Y, entry.R.W, entry.R.H, entry.Active, entry.Disabled)
 			}
 		} else if tab == "export" {
 			half := (rw - 26) / 2
@@ -547,7 +559,16 @@ func (s *Session) buttons(w, h float64) []Button {
 	return out
 }
 func (s *Session) uiAction(id string) bool {
+	if s.libraryAction(id) {
+		return true
+	}
 	switch id {
+	case "export:scrollUp":
+		s.scrollExport(-s.exportScrollStep())
+		return true
+	case "export:scrollDown":
+		s.scrollExport(s.exportScrollStep())
+		return true
 	case "previewSavedSVG":
 		s.PreviewRequested = !s.Dirty() && s.singleSVG()
 		return true
@@ -865,16 +886,8 @@ func drawChrome(p Painter, s *Session, w, h float64) {
 		} else if s.PropertyTab == "layers" {
 			// Layer controls are drawn by the standard button renderer.
 		} else if s.PropertyTab == "export" {
-			line(122, s.tr("Image crop", "导出范围"))
-			line(190, s.tr("Background (light)", "背景（浅色）"))
-			line(249, s.tr("Border width", "边距宽度"))
-			if r, e := s.exportRect(); e == nil {
-				p.centered(Rect{x + 12, 335, rw - 24, 28}, 12, fmt.Sprintf("%.0f × %.0f px", r.W, r.H), uiDark)
-			} else {
-				p.centered(Rect{x + 12, 335, rw - 24, 46}, 12, s.tr("Select artwork / check crop", "请选择图形 / 检查范围"), mutedChrome)
-			}
-			p.centered(Rect{x + 12, 380, rw - 24, 58}, 12, s.tr("Save as .drawio.svg or .drawio.png", "另存为 .drawio.svg 或 .drawio.png"), mutedChrome)
-			p.centered(Rect{x + 12, 446, rw - 24, 50}, 12, s.tr("All pages and hidden data stay embedded; not redacted", "完整多页及隐藏内容仍嵌入，非脱敏图"), mutedChrome)
+			s.ExportScale = p.scale
+			drawExportInspector(p, s.exportInspector(w, h), uiDark, mutedChrome, uiLine)
 		} else if len(s.Selected) == 0 {
 			line(122, s.tr("View", "视图"))
 			line(263, s.tr("Paper width × height", "纸张宽度 × 高度"))
@@ -925,7 +938,7 @@ func drawChrome(p Painter, s *Session, w, h float64) {
 	p.line(Pt{0, h - footerH}, Pt{w, h - footerH}, 1, uiLine)
 	for _, b := range s.buttons(w, realH) {
 		b.R.Y += offset
-		if strings.HasPrefix(b.ID, "shape:") {
+		if strings.HasPrefix(b.ID, "shape:") || strings.HasPrefix(b.ID, "used:") {
 			if b.Active || s.Hover == b.ID {
 				p.rect(b.R, activeBG)
 				p.stroke(rectPts(b.R), .8, uiAccent, true, false)
@@ -934,7 +947,17 @@ func drawChrome(p Painter, s *Session, w, h float64) {
 			if b.Disabled {
 				fg = mutedChrome
 			}
-			drawShapeGlyph(p, b.R, strings.TrimPrefix(b.ID, "shape:"), fg, surface)
+			if strings.HasPrefix(b.ID, "used:") {
+				i, _ := strconv.Atoi(strings.TrimPrefix(b.ID, "used:"))
+				a := s.usedStyles()
+				if i >= 0 && i < len(a) {
+					u := a[i]
+					st := styleMap(u.Style)
+					drawShapeGlyph(p, b.R, u.Shape, parseColor(st["strokeColor"], fg), parseColor(st["fillColor"], surface))
+				}
+			} else {
+				drawShapeGlyph(p, b.R, strings.TrimPrefix(b.ID, "shape:"), fg, surface)
+			}
 			label := s.ellipsizeChrome(b.Label, 10, b.R.W-2)
 			p.centered(Rect{b.R.X, b.R.Y + b.R.H - 17, b.R.W, 17}, 10, label, fg)
 		} else if strings.HasPrefix(b.ID, "set:") {
@@ -974,6 +997,20 @@ func drawChrome(p Painter, s *Session, w, h float64) {
 				p.stroke(rectPts(b.R), .7, uiLine, true, false)
 			}
 			if b.R.Y >= 34 && b.R.Y < toolbarH && toolbarIcon(p, b, fg) {
+			} else if strings.HasPrefix(b.ID, "library:") {
+				p.text(b.R.X+6, b.R.Y+b.R.H*.68, 12, s.ellipsizeChrome(b.Label, 12, b.R.W-10), fg)
+			} else if strings.HasPrefix(b.ID, "scratch:") && s.Scratch != nil {
+				i, _ := strconv.Atoi(strings.TrimPrefix(b.ID, "scratch:"))
+				if i >= 0 && i < len(s.Scratch.Entries) {
+					icon := s.Scratch.Entries[i].Preview
+					if icon == "" {
+						icon = "rect"
+					}
+					drawShapeGlyph(p, Rect{b.R.X, b.R.Y, 34, b.R.H + 8}, icon, fg, surface)
+					p.text(b.R.X+34, b.R.Y+b.R.H*.68, 12, s.ellipsizeChrome(b.Label, 12, b.R.W-38), fg)
+				}
+			} else if strings.HasPrefix(b.ID, "export:") {
+				drawExportButtonText(p, s, b, fg)
 			} else {
 				p.centered(b.R, 12, b.Label, fg)
 			}

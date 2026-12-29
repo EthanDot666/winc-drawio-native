@@ -38,6 +38,7 @@ type Server struct {
 	WorkspaceTheme string
 	FollowFont     bool
 	Appearance     appearanceFollower
+	Scratch        *scratchStore
 	Next           int64
 }
 
@@ -115,6 +116,17 @@ func str(f Fields, k string) string    { v, _ := f[k].(string); return v }
 func integer(f Fields, k string) int64 { v, _ := f[k].(float64); return int64(v) }
 func obj(f Fields, k string) Fields    { v, _ := f[k].(map[string]any); return v }
 func tabFields(t *Session) Fields      { return Fields{"page": t.pageID(), "tab": t.Tab} }
+func (s *Server) propagateScratch(t *Session) {
+	if !t.ScratchChanged {
+		return
+	}
+	t.ScratchChanged = false
+	for _, other := range s.Tabs {
+		if other != t && other.Doc != nil && other.Scratch == t.Scratch && other.isLibraryOpen("Scratchpad") {
+			s.redraw(other)
+		}
+	}
+}
 func (s *Server) redraw(t *Session) {
 	if t.InlinePreview {
 		return
@@ -284,6 +296,15 @@ func (s *Server) ask(t *Session) {
 	if a.Kind == "exportBorder" {
 		title = t.tr("Export border (0–512 px)", "导出边距（0–512像素）")
 	}
+	if a.Kind == "scratchAdd" {
+		title = t.tr("Save selection to local Scratchpad (name)", "保存选区至本地便笺本（名称）")
+	}
+	if a.Kind == "scratchRename" {
+		title = t.tr("Rename Scratchpad item", "重命名便笺本条目")
+	}
+	if a.Kind == "scratchDelete" {
+		title = t.tr("Remove local Scratchpad item (type DELETE)", "删除本地便笺本条目（输入 DELETE 确认）")
+	}
 	if a.Kind == "shapeSearch" {
 		title = t.tr("Search native shapes", "搜索原生图形")
 	}
@@ -365,6 +386,27 @@ func (s *Server) ask(t *Session) {
 		}
 		if a.Kind == "exportBorder" {
 			t.setExportBorder(val)
+			s.redraw(t)
+			return
+		}
+		if a.Kind == "scratchAdd" {
+			t.scratchAdd(val)
+			s.propagateScratch(t)
+			s.redraw(t)
+			return
+		}
+		if a.Kind == "scratchRename" || a.Kind == "scratchDelete" {
+			t.ensureScratch()
+			is, key, _ := strings.Cut(a.Target, ":")
+			i, e := strconv.Atoi(is)
+			if e != nil || i < 0 || i >= len(t.Scratch.Entries) || scratchEntryKey(t.Scratch.Entries[i]) != key {
+				t.Message = t.tr("Scratchpad changed; reopen and retry", "便笺本已变化，请重新操作")
+			} else if a.Kind == "scratchRename" {
+				t.scratchMessage(t.Scratch.rename(i, val))
+			} else if val == "DELETE" {
+				t.scratchMessage(t.Scratch.delete(i))
+			}
+			s.propagateScratch(t)
 			s.redraw(t)
 			return
 		}
@@ -491,6 +533,12 @@ func (s *Server) handle(m Message) bool {
 		s.editAction(p)
 	case "winc/pageOpened":
 		t = newSession(tab, str(p, "path"), p["remote"])
+		if str(p, "page") != "svg-preview" {
+			if s.Scratch == nil {
+				s.Scratch = newScratchStore()
+			}
+			t.Scratch = s.Scratch
+		}
 		t.Chinese = s.Chinese
 		t.Quality = s.Quality
 		t.NativeUI = s.CompactUI
@@ -583,21 +631,23 @@ func (s *Server) handle(m Message) bool {
 			e.Dx /= vscale
 			e.Dy /= vscale
 		}
-		newW, newH := float64(q.Width)/q.Scale, float64(q.Height)/q.Scale
+		w, h, scale := q.Width, q.Height, q.Scale
+		if q.Format == "rgbaBase64" && int64(w)*int64(h)*4 > 778240 {
+			factor := math.Sqrt(778240 / float64(w*h*4))
+			w, h, scale = max(1, int(float64(w)*factor)), max(1, int(float64(h)*factor)), scale*factor
+		}
+		newW, newH := float64(w)/scale, float64(h)/scale
 		if t.NativeUI && t.InitialView && t.LayoutW > 0 && t.LayoutH > 0 && t.DragMode == "" {
 			t.PanX += (newW - t.LayoutW) / 2
 			t.PanY += (newH - t.LayoutH) / 2
 		}
 		t.LayoutW, t.LayoutH = newW, newH
+		rw, _ := boundedRasterSize(t.Quality, w, h)
+		t.ExportScale = float64(rw) / newW
 		ver := t.Version
 		if t.Doc != nil {
 			t.initView()
 			t.input(q.Events)
-		}
-		w, h, scale := q.Width, q.Height, q.Scale
-		if q.Format == "rgbaBase64" && int64(w)*int64(h)*4 > 778240 {
-			factor := math.Sqrt(778240 / float64(w*h*4))
-			w, h, scale = max(1, int(float64(w)*factor)), max(1, int(float64(h)*factor)), scale*factor
 		}
 		im := renderFrameInto(t, w, h, scale, s.Frame)
 		s.Frame = im
@@ -635,6 +685,7 @@ func (s *Server) handle(m Message) bool {
 				}
 			}
 		}
+		s.propagateScratch(t)
 		s.ask(t)
 		if t.PreviewRequested {
 			t.PreviewRequested = false
@@ -855,6 +906,7 @@ func (s *Server) closeTab(tab int64) {
 	}
 	if !hasDiagram {
 		s.Appearance.close()
+		s.Scratch = nil
 		s.Frame = nil
 		clearFontCaches()
 		debug.FreeOSMemory()

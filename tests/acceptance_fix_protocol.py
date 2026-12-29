@@ -45,7 +45,7 @@ with tempfile.TemporaryDirectory() as td:
         return get(id=99)["result"]
     assert render([],2560,1440,1.5)["width"]==2560
     render()
-    render(drag(34,140,350,400));v=get("winc/setDirty")["params"]["version"]
+    render(drag(34,224,350,400));v=get("winc/setDirty")["params"]["version"]
     def action(a,v):
         note("winc/action",dict(action=a,version=v,context=dict(page="diagram",plugin="dot.drawio-native",tab=2,source="key",target="editor")))
         r=get("winc/setDirty");assert r["params"]["version"]==v
@@ -53,7 +53,7 @@ with tempfile.TemporaryDirectory() as td:
     action("undo",v+1);v+=1
     action("redo",v+1);v+=1
     # Delete selected via host action (after undo selection might be reset, select a new inserted shape).
-    render(drag(34,140,365,405));v=get("winc/setDirty")["params"]["version"]
+    render(drag(34,224,365,405));v=get("winc/setDirty")["params"]["version"]
     action("delete",v+1);v+=1
     action("undo",v+1);v+=1
     # Original SVG disk unchanged before successful publication.
@@ -66,7 +66,7 @@ with tempfile.TemporaryDirectory() as td:
     print("idle after last diagram close:",rss(p.pid))
     simple=d/"simple.drawio";simple.write_text("")
     openpage(2,"diagram",simple);render()
-    render(drag(34,140,340,250));v=get("winc/setDirty")["params"]["version"]
+    render(drag(34,224,340,250));v=get("winc/setDirty")["params"]["version"]
     # Four independent export buttons: native prompt, original file unchanged,
     # plain SVG/PNG have no embedded model; refusing overwrite preserves bytes.
     render(click(718,15))
@@ -93,7 +93,7 @@ with tempfile.TemporaryDirectory() as td:
     saved.write_bytes(stage.read_bytes());before=saved.read_bytes()
     note("winc/saveFinished",dict(page="diagram",tab=2,version=v,token=4,saved=True));get("winc/redrawCanvas")
     old=preview(openpage(4,"svg-preview",saved));assert old==before
-    render(drag(34,140,530,420));v=get("winc/setDirty")["params"]["version"]
+    render(drag(34,224,530,420));v=get("winc/setDirty")["params"]["version"]
     assert saved.read_bytes()==before
     note("winc/click",dict(page="svg-preview",tab=4,id="refresh"))
     r=get("winc/readFile");send(dict(id=r["id"],result=dict(content=dict(path=str(saved),bytes=len(before),token=4))))

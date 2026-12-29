@@ -15,6 +15,9 @@ files={
 "crates/winc-app/src/app/plugins/code/process.rs":"d111049e45e370661610604b98acbe4d37f8f2b695c87b51a6a2e7bc9c21f6c7",
 "crates/winc-app/src/app/plugins/code/lifetime.rs":"3bfac7a76131a72acbcdf5384fc5630747d4e29a3aac3f09f831058a20bf93ef",
 "crates/winc-app/src/app/plugins/code/views/canvas.rs":"1f7f70b806cfe19d6d944be3fabc4344ed162b35a65980564217bd7dbc0abb8f",
+"crates/winc-app/src/app/plugins/code/views/canvas/input.rs":"3a00e214bd1623d780281934ff72f616da9ca9ba50bc0395dc7c97c32d54bc2c",
+"crates/winc-app/src/app/input/mouse/canvas.rs":"73d52d17dffe0204c6edd8a6bc1296d3db02489c57413988f2f8c08a00e35617",
+"crates/winc-app/src/app/plugins/code/editor_keys.rs":"ea43449394c29d7203c279d566882f3f41ec5acc887064b37892cda4d7790f5a",
 "crates/winc-config/src/files.rs":"3b05108e73a463b97b91c574024c600e10bc7c73b7b0283c4598642a005d4bf0",
 "crates/winc-config/src/config/fields.rs":"49c4d8f77bb4cb638f07f258379d9be24565bcb50863c605b0c95cb46ee4256b",
 "crates/winc-app/src/app/plugins/code/spec.rs":"dfe7079eb4384866a17f80bf66bfba2013133ca999dae01d6bbd7bc04e3757b6",
@@ -31,7 +34,7 @@ def extract(text,marker):
     while depth:
         depth+= (text[j]=="{")-(text[j]=="}");j+=1
     return text[a:j]
-layout,glob,states,menu,contrib,view,canvas,process,lifetime,wire,filespec,fieldspec,launchspec,customtheme,lang=[read(f) for f in files]
+layout,glob,states,menu,contrib,view,canvas,process,lifetime,wire,canvasinput,mousecanvas,editorkeys,filespec,fieldspec,launchspec,customtheme,lang=[read(f) for f in files]
 assert "state.file_page_on(&plugin.id, &page.id)" in contrib and "code::resolve" in contrib
 assert 'MenuTarget::Tree' in menu and 'MenuTarget::Tab' in menu and 'workspace.multi_selected()' in menu and 'shown != Shown::Text' in menu
 assert 'extensions: &["svg"]' in lang and 'id: "svg"' in lang and 'id: "xml"' in lang
@@ -46,6 +49,10 @@ assert 'string_field!("lightTheme", light_theme)' in fieldspec and 'string_field
 assert 'string_field!("font", ui_font)' in fieldspec and 'key: "size"' in fieldspec and 'weight_field!(ui_font_weight)' in fieldspec
 assert 'Json::parse_jsonc(text)' in customtheme and all('"'+v+'"' in customtheme for v in ['frame','card','popup','text','textMuted','accent','accentFill','error'])
 print("Pinned stable Winc installed plugin cwd and appearance config structure verified.")
+assert '("modifiers", modifier_names(self.modifiers))' in canvasinput and 'Event::Wheel(dx, dy)' in canvasinput and 'c.input.push(event, at, modifiers)' in canvasinput
+assert '(m.control_key(), "ctrl")' in editorkeys and '(m.shift_key(), "shift")' in editorkeys
+assert 'let zoom = keys.control_key() || keys.super_key();' in mousecanvas and 'self.canvas_scroll(view, (-dx, -dy))' in mousecanvas
+print("Pinned stable canvas pointer and wheel event modifier names verified; Ctrl wheel is host pinch, Shift wheel remains logical scroll.")
 
 manifest=json.loads((ROOT/"plugin.json").read_text())
 assert 'let area = app.layout.editor;' in view and 'draw_ready(app, frame, doc, area)' in view

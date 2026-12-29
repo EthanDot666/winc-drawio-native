@@ -321,6 +321,9 @@ func canExportGraph(p *Page, g *graphIndex) error {
 		}
 		st := styleMap(c.Style)
 		if c.Vertex {
+			if !verifiedLibraryStyle(c, sh, st) {
+				return fmt.Errorf("unverified library geometry on %s; save as .drawio", c.ID)
+			}
 			overall, fo, so := shapeOpacity(st)
 			styled := overall < 1 || fo < 1 || so < 1
 			if styled && st["dashed"] == "1" {
@@ -347,7 +350,7 @@ func canExportGraph(p *Page, g *graphIndex) error {
 			if k == "shadow" && v != "0" && (v != "1" || !plainShadowShape(c, st) || !exportLayer(g.cells[c.Parent]) || len(g.children[c.ID]) > 0) {
 				return errors.New("Only simple opaque rectangle shadows can be image-exported; save as .drawio")
 			}
-			if !allowed[k] && !generalExportStyle(c, sh, k, v) && !exportContextStyle(g, c, sh, k, v) {
+			if !allowed[k] && !generalExportStyle(c, sh, k, v) && !libraryExportStyle(c, sh, k, v) && !exportContextStyle(g, c, sh, k, v) {
 				return fmt.Errorf("style %s is not supported in image export; save as .drawio", k)
 			}
 			if (k == "fillColor" || k == "strokeColor" || k == "fontColor") && v != "" && v != "none" && (len(v) != 7 || parseColor(v, transparent).A == 0) {
