@@ -24,6 +24,18 @@ except ImportError:
         def getchannel(self,name):
             assert name=="A"
             return AlphaChannel(self.data[3::4])
+        def tobytes(self):
+            return self.data
+        def getpixel(self,xy):
+            x,y=xy;w,h=self.size
+            assert 0<=x<w and 0<=y<h
+            i=(y*w+x)*4
+            return tuple(self.data[i:i+4])
+        def crop(self,box):
+            left,top,right,bottom=box;w,h=self.size
+            assert 0<=left<=right<=w and 0<=top<=bottom<=h
+            data=b"".join(self.data[(y*w+left)*4:(y*w+right)*4] for y in range(top,bottom))
+            return Image((right-left,bottom-top),data)
         def save(self,path):
             w,h=self.size
             def chunk(kind,data):
