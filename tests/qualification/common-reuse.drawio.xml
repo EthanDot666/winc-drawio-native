@@ -1,0 +1,15 @@
+<mxfile host="app.diagrams.net"><diagram id="page-a" name="Page-A"><mxGraphModel page="0" grid="0"><root>
+<mxCell id="0"/><mxCell id="1" parent="0"/>
+<mxCell id="rect" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=1;fontFamily=Helvetica;spacing=2;strokeWidth=2;fillColor=#dae8fc;" value="Synthetic rectangle"><mxGeometry x="30" y="40" width="100" height="60" as="geometry"/></mxCell>
+<mxCell id="dupe" parent="1" vertex="1" style="spacing=2;html=1;rounded=0;whiteSpace=wrap;fontFamily=Helvetica;fillColor=#dae8fc;strokeWidth=2;" value="Synthetic duplicate"><mxGeometry x="210" y="40" width="100" height="60" as="geometry"/></mxCell>
+<mxCell id="empty" parent="1" vertex="1" value="Default"><mxGeometry x="390" y="40" width="110" height="40" as="geometry"/></mxCell>
+<mxCell id="text" parent="1" vertex="1" style="text;html=1;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontFamily=Arial;spacingTop=3;labelBackgroundColor=none;" value="Synthetic text"><mxGeometry x="30" y="150" width="120" height="30" as="geometry"/></mxCell>
+<mxCell id="round" parent="1" vertex="1" style="rounded=1;whiteSpace=wrap;html=1;absoluteArcSize=1;arcSize=12;fillColor=#d5e8d4;" value="Rounded"><mxGeometry x="210" y="150" width="120" height="55" as="geometry"/></mxCell>
+<mxCell id="edge" parent="1" edge="1" source="rect" target="dupe" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" value="Synthetic connection"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="ellipse" parent="1" vertex="1" style="ellipse;fillColor=#111111;html=1;" value=""><mxGeometry x="420" y="150" width="6" height="6" as="geometry"/></mxCell>
+<mxCell id="hidden" parent="1" vertex="1" visible="0" style="rhombus;html=1;" value="Hidden"><mxGeometry x="30" y="250" width="100" height="60" as="geometry"/></mxCell>
+<mxCell id="unknown" parent="1" vertex="1" style="shape=unknownStencil;html=1;" value="Unknown"><mxGeometry x="210" y="250" width="100" height="60" as="geometry"/></mxCell>
+<mxCell id="resource" parent="1" vertex="1" style="shape=rectangle;image=https://example.invalid/resource;" value="Resource"><mxGeometry x="390" y="250" width="100" height="60" as="geometry"/></mxCell>
+<mxCell id="locked" parent="0" style="locked=1;"/>
+<mxCell id="locked-vertex" parent="locked" vertex="1" style="triangle;html=1;" value="Locked"><mxGeometry x="30" y="350" width="90" height="60" as="geometry"/></mxCell>
+</root></mxGraphModel></diagram><diagram id="page-b" name="Page-B"><mxGraphModel page="0" grid="0"><root><mxCell id="0"/><mxCell id="1" parent="0"/><mxCell id="page2-diamond" parent="1" vertex="1" style="rhombus;html=1;whiteSpace=wrap;fillColor=#f8cecc;" value="Other page"><mxGeometry x="120" y="100" width="125" height="70" as="geometry"/></mxCell></root></mxGraphModel></diagram></mxfile>

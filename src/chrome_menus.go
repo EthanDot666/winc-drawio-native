@@ -568,13 +568,25 @@ func drawClassicPopup(p Painter, s *Session) {
 		} else if b.ID == s.PopupHover || b.Active {
 			p.rect(b.R, pal.active)
 		}
+		if strings.HasPrefix(b.ID, "menuScroll:") && libraryActionIcon(p, b, fg) {
+			continue
+		}
 		label := b.Label
+		submenu := strings.HasSuffix(label, "  ›")
+		if submenu {
+			label = strings.TrimSuffix(label, "  ›")
+			disclosureIcon(p, b.R.X+b.R.W-12, b.R.Y+b.R.H/2, false, fg)
+		}
 		if b.Active {
-			label = "✓ " + label
+			p.stroke([]Pt{{b.R.X + 8, b.R.Y + b.R.H/2}, {b.R.X + 11, b.R.Y + b.R.H/2 + 3}, {b.R.X + 17, b.R.Y + b.R.H/2 - 4}}, 1.4, fg, false, false)
 		}
 		if strings.HasPrefix(b.ID, "chrome:color:") {
 			v := strings.Split(b.ID, ":")[3]
-			sw := Rect{b.R.X + 9, b.R.Y + 5, 16, 16}
+			sx := b.R.X + 9
+			if b.Active {
+				sx += 14
+			}
+			sw := Rect{sx, b.R.Y + 5, 16, 16}
 			p.rect(sw, parseColor(v, white))
 			p.stroke(rectPts(sw), 1, pal.line, true, false)
 			if v == "none" {
@@ -582,13 +594,20 @@ func drawClassicPopup(p Painter, s *Session) {
 			}
 		}
 		x := b.R.X + 9
+		if b.Active {
+			x += 14
+		}
 		if strings.HasPrefix(b.ID, "chrome:color:") {
 			x += 21
 		}
-		for len([]rune(label)) > 2 && s.chromeMeasure(label, 12) > b.R.W-(x-b.R.X)-6 {
+		available := b.R.W - (x - b.R.X) - 6
+		if submenu {
+			available -= 16
+		}
+		for len([]rune(label)) > 2 && s.chromeMeasure(label, 12) > available {
 			label = string([]rune(label)[:len([]rune(label))-1])
 		}
-		p.text(x, b.R.Y+b.R.H*.69, 12, s.ellipsizeChrome(label, 12, b.R.W-(x-b.R.X)-6), fg)
+		p.text(x, b.R.Y+b.R.H*.69, 12, s.ellipsizeChrome(label, 12, available), fg)
 	}
 }
 

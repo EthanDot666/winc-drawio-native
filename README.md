@@ -1,7 +1,11 @@
 # Native Diagrams
 
-**v0.30.0 final bounded drawing-tools test candidate, not 1.0.0.** See [local qualification and actual original-editor reverse verification](QUALIFICATION.md). Windows Winc desktop and original VS Code extension checks remain. See [feedback fixes and retest](WINDOWS-FEEDBACK.md).
+**v0.30.1 Windows feedback fix candidate, not 1.0.0.** See [local qualification and actual original-editor reverse verification](QUALIFICATION.md). Windows Winc desktop and original VS Code extension checks remain. See [feedback fixes and retest](WINDOWS-FEEDBACK.md).
 Independent native diagram editor plugin for Winc 0.4.0, supporting basic .drawio files (including compressed XML and embedded SVG/PNG data). Uses the stable canvas and staged file APIs; no browser, WebView, Electron or external desktop window. The executable is a compiled Go renderer and document model. Native Diagrams is not made, endorsed, or sponsored by draw.io Ltd or Winc. draw.io is a registered trademark of draw.io Ltd. The project implements its own native editor and does not embed the draw.io web editor. It intentionally targets basic diagrams first; the three explicitly bounded toolbar/library/drawing-tool stages are implemented (see roadmap) and full mxGraph compatibility is not claimed. Use a copy for first testing.
+
+## 0.30.1 Windows feedback fixes
+
+Arrange stays selected with no object selection and prompts the user to select objects; ordinary safe arrange controls remain available once selected. Disclosure arrows, scratchpad edit/action symbols and zoom/menu navigation are native geometry, independent of the UI font's symbol glyphs. In this diagram recognizes normal default rectangles, text, rounded rectangles, small shapes and standard connector styles with common inert label/spacing/routing fields, strips endpoint anchors, retains representative geometry and renders a style preview. It remains a bounded (48) current-page style palette, not a literal copied instance or 1:1 stencil collection: unsupported styles/resources, hidden/locked objects and unsafe complex shapes are refused. No original text, object identifiers, or complete diagram is copied or stored.
 
 ## 0.30.0 Local drawing tools (stage 3)
 

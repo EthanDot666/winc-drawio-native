@@ -63,7 +63,7 @@ const maxStyleLength = 4096
 var reuseStyleKeys = map[string]bool{}
 
 func init() {
-	for _, k := range strings.Fields("rounded whiteSpace html fillColor strokeColor fontColor fontSize fontStyle align verticalAlign shape text ellipse rhombus triangle hexagon note strokeWidth dashed startArrow endArrow startSize endSize startFill endFill edgeStyle shadow opacity fillOpacity strokeOpacity opacityGroup dashPattern direction rotation flipH flipV aspect arcSize size fixedSize shapeInside perimeter boundedLbl backgroundOutline darkOpacity darkOpacity2 verticalLabelPosition verticalAlign labelPerimeter outlineConnect legacyAnchorPoints labelPosition horizontal textRotation line double dx dy notch") {
+	for _, k := range strings.Fields("rounded whiteSpace html fillColor strokeColor fontColor fontSize fontStyle align verticalAlign shape text ellipse rhombus triangle hexagon note strokeWidth dashed startArrow endArrow startSize endSize startFill endFill edgeStyle shadow opacity fillOpacity strokeOpacity opacityGroup dashPattern direction rotation flipH flipV aspect arcSize size fixedSize shapeInside perimeter boundedLbl backgroundOutline darkOpacity darkOpacity2 verticalLabelPosition verticalAlign labelPerimeter outlineConnect legacyAnchorPoints labelPosition horizontal textRotation line double dx dy notch fontFamily spacing spacingTop spacingBottom spacingLeft spacingRight labelBackgroundColor labelBorderColor pointerEvents connectable portConstraint absoluteArcSize perimeterSpacing sourcePerimeterSpacing targetPerimeterSpacing jettySize orthogonalLoop orthogonal curved glass overflow autosize labelWidth labelHeight defaultLabelBackgroundColor labelPadding base position baseSize wedgeWidth wedgeSize arrowWidth arrowSize startWidth endWidth headWidth headSize tailWidth tailSize") {
 		reuseStyleKeys[k] = true
 	}
 }
@@ -72,16 +72,35 @@ func reusableStyle(c *Cell) (string, bool) {
 		return "", false
 	}
 	st := styleMap(c.Style)
-	if c.Edge && (st["shape"] != "" || st["edgeStyle"] != "" && st["edgeStyle"] != "orthogonalEdgeStyle" || !supportedMarker(st["startArrow"]) || !supportedMarker(st["endArrow"])) {
+	if c.Edge && (st["shape"] != "" && st["shape"] != "connector" && st["shape"] != "flexArrow" || st["edgeStyle"] != "" && st["edgeStyle"] != "orthogonalEdgeStyle" || !supportedMarker(st["startArrow"]) || !supportedMarker(st["endArrow"])) {
 		return "", false
 	}
-	for key, value := range st {
-		if strings.HasPrefix(key, "entry") || strings.HasPrefix(key, "exit") { // do not recycle source-specific anchors
+	seen := map[string]bool{}
+	for _, part := range strings.Split(c.Style, ";") {
+		if part == "" {
 			continue
 		}
-		if !reuseStyleKeys[key] || strings.ContainsAny(value, "<>&\r\n\x00") || strings.Contains(value, "://") || strings.HasPrefix(strings.ToLower(value), "data:") {
+		key, value, eq := strings.Cut(part, "=")
+		if seen[key] {
 			return "", false
 		}
+		seen[key] = true
+		if strings.HasPrefix(key, "entry") || strings.HasPrefix(key, "exit") {
+			// Strip attachment coordinates, never recycle source-specific anchors.
+			if !c.Edge || !strings.Contains(" entryX entryY entryDx entryDy entryPerimeter exitX exitY exitDx exitDy exitPerimeter ", " "+key+" ") || !eq {
+				return "", false
+			}
+			continue
+		}
+		if !reuseStyleKeys[key] || !eq && !strings.Contains(" text ellipse rhombus triangle hexagon note ", " "+key+" ") || len(value) > 512 || strings.ContainsAny(value, "<>&\r\n\x00\\/:") || strings.Contains(strings.ToLower(value), "url(") {
+			return "", false
+		}
+	}
+	if st["html"] != "" && st["html"] != "0" && st["html"] != "1" {
+		return "", false
+	}
+	if st["glass"] != "" && st["glass"] != "0" || st["curved"] != "" && st["curved"] != "0" {
+		return "", false
 	}
 	// Preserve original style order/semantics, stripping only attachment coordinates.
 	var parts []string
@@ -91,13 +110,16 @@ func reusableStyle(c *Cell) (string, bool) {
 			parts = append(parts, p)
 		}
 	}
+	if len(parts) == 0 {
+		return "", true
+	}
 	return strings.Join(parts, ";") + ";", true
 }
 
 type usedStyle struct {
-	ID, Shape, Style string
-	W, H             float64
-	Edge             bool
+	Shape, Style string
+	W, H         float64
+	Edge         bool
 }
 
 func (s *Session) usedStyles() []usedStyle {
@@ -127,8 +149,13 @@ func (s *Session) usedStyles() []usedStyle {
 		sh := "connect"
 		if c.Vertex {
 			sh, ok = drawShape(c)
-			if !ok {
+			if !ok || !libraryShapeID(sh) || sh == "freehand" {
 				continue
+			}
+		} else if flexCell(c) {
+			sh = "flexArrow"
+			if styleValue(c.Style, "startArrow") == "classic" {
+				sh = "flexArrowBoth"
 			}
 		}
 		st := styleMap(sty)
@@ -145,15 +172,15 @@ func (s *Session) usedStyles() []usedStyle {
 		if seen[key.String()] {
 			continue
 		}
-		seen[key.String()] = true
 		w, h := c.Rect.W, c.Rect.H
 		if c.Edge {
 			w, h = 100, 40
 		}
-		if w < 8 || h < 8 || w > 10000 || h > 10000 || math.IsNaN(w) || math.IsNaN(h) {
+		if w < 1 || h < 1 || w > 10000 || h > 10000 || math.IsNaN(w) || math.IsNaN(h) {
 			continue
 		}
-		s.UsedStyles = append(s.UsedStyles, usedStyle{ID: c.ID, Shape: sh, Style: sty, W: w, H: h, Edge: c.Edge})
+		seen[key.String()] = true
+		s.UsedStyles = append(s.UsedStyles, usedStyle{Shape: sh, Style: sty, W: w, H: h, Edge: c.Edge})
 	}
 	return s.UsedStyles
 }
@@ -391,14 +418,10 @@ func (s *Session) libraryRows() []libraryRow {
 	}
 	for _, cat := range libraryCategories {
 		open := s.isLibraryOpen(cat)
-		prefix := "▸ "
-		if open {
-			prefix = "▾ "
-		}
-		name := prefix + s.tr(cat, libraryChinese[cat])
+		name := s.tr(cat, libraryChinese[cat])
 		r := libraryRow{H: 28}
 		if cat == "Scratchpad" {
-			r.Items = append(r.Items, makeBtn("library:"+cat, name, 8, lw-68, 25, open, false), makeBtn("scratchAdd", "+", lw-57, 24, 25, false, len(s.Selected) == 0 || s.ReadOnly), makeBtn("scratchEdit", "✎", lw-30, 24, 25, s.ScratchEdit, false))
+			r.Items = append(r.Items, makeBtn("library:"+cat, name, 8, lw-68, 25, open, false), makeBtn("scratchAdd", "+", lw-57, 24, 25, false, len(s.Selected) == 0 || s.ReadOnly), makeBtn("scratchEdit", s.tr("Edit", "编辑"), lw-30, 24, 25, s.ScratchEdit, false))
 		} else {
 			r.Items = append(r.Items, makeBtn("library:"+cat, name, 8, lw-16, 25, open, false))
 		}
@@ -422,7 +445,7 @@ func (s *Session) libraryRows() []libraryRow {
 				rr := libraryRow{H: 34, Items: []Button{makeBtn("scratch:"+n, label, 8, w, 30, false, !s.canInsert())}}
 				if s.ScratchEdit {
 					for j, k := range []string{"scratchRename", "scratchUp", "scratchDown", "scratchDelete"} {
-						rr.Items = append(rr.Items, makeBtn(k+":"+n, []string{"✎", "↑", "↓", "×"}[j], lw-103+float64(j)*24, 23, 30, false, k == "scratchUp" && i == 0 || k == "scratchDown" && i == len(s.Scratch.Entries)-1))
+						rr.Items = append(rr.Items, makeBtn(k+":"+n, []string{s.tr("Rename", "重命名"), s.tr("Up", "上移"), s.tr("Down", "下移"), s.tr("Remove", "删除")}[j], lw-103+float64(j)*24, 23, 30, false, k == "scratchUp" && i == 0 || k == "scratchDown" && i == len(s.Scratch.Entries)-1))
 					}
 				}
 				rows = append(rows, rr)

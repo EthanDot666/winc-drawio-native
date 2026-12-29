@@ -304,7 +304,7 @@ func (s *Session) nativeParts() nativeParts {
 							n := fmt.Sprint(i)
 							rr := []any{s.nativeNewButton("shapes", "scratch:"+n, e.Name, !s.canInsert(), s.NativeArmed == "scratch:"+n, a)}
 							if s.ScratchEdit {
-								rr = append(rr, s.nativeNewButton("shapes", "scratchRename:"+n, "✎", false, false, a), s.nativeNewButton("shapes", "scratchUp:"+n, "↑", i == 0, false, a), s.nativeNewButton("shapes", "scratchDown:"+n, "↓", i == len(s.Scratch.Entries)-1, false, a), s.nativeNewButton("shapes", "scratchDelete:"+n, "×", false, false, a))
+								rr = append(rr, s.nativeNewButton("shapes", "scratchRename:"+n, s.tr("Rename", "重命名"), false, false, a), s.nativeNewButton("shapes", "scratchUp:"+n, s.tr("Up", "上移"), i == 0, false, a), s.nativeNewButton("shapes", "scratchDown:"+n, s.tr("Down", "下移"), i == len(s.Scratch.Entries)-1, false, a), s.nativeNewButton("shapes", "scratchDelete:"+n, s.tr("Remove", "删除"), false, false, a))
 							}
 							nodes = append(nodes, nodeBox("nd-scratch-"+n, rr, true))
 						}
@@ -342,9 +342,9 @@ func (s *Session) nativeParts() nativeParts {
 	}
 	footer := []any{
 		s.nativeNewButton("pages", "addPage", "", s.ReadOnly || s.singleSVG() || len(pages) >= 200, false, a),
-		s.nativeNewButton("pages", "prev", "‹", s.Page == 0, false, a),
+		s.nativeNewButton("pages", "prev", s.tr("Previous", "上一页"), s.Page == 0, false, a),
 		Fields{"type": "select", "id": "nd-page-select", "label": s.tr("Page", "页面"), "options": pages, "value": s.Page, "compact": true, "opens": "up"},
-		s.nativeNewButton("pages", "next", "›", s.Page == len(pages)-1, false, a),
+		s.nativeNewButton("pages", "next", s.tr("Next", "下一页"), s.Page == len(pages)-1, false, a),
 		s.nativeNewButton("pages", "renamePage", s.tr("Rename", "重命名"), s.ReadOnly, false, a),
 		s.nativeNewButton("pages", "pageDelete", s.tr("Delete page", "删除页"), s.ReadOnly || len(pages) <= 1, false, a),
 		s.nativeNewButton("pages", "pageManage", "", false, s.PropertyTab == "pages" && !s.HideFormat, a),
@@ -356,7 +356,7 @@ func (s *Session) nativeInspector(props []Button, a map[string]string) []any {
 	// Keep the original property tabs, plus direct native access to the
 	// two other inspector modes that used to be top right buttons.
 	tab := s.PropertyTab
-	if len(s.Selected) == 0 && tab != "pages" && tab != "layers" && tab != "export" {
+	if len(s.Selected) == 0 && tab != "pages" && tab != "layers" && tab != "export" && tab != "arrange" && tab != "auto-layout" {
 		tab = "style"
 	}
 	var nodes []any
@@ -383,6 +383,8 @@ func (s *Session) nativeInspector(props []Button, a map[string]string) []any {
 			st = styleMap(c.Style)
 		}
 		nodes = append(nodes, nativeMuted(s.tr("Font size ", "字号 ")+fmtNum(num(st["fontSize"], 12))+" pt"))
+	} else if tab == "arrange" && len(s.Selected) == 0 {
+		nodes = append(nodes, nativeMuted(s.tr("Select shapes to arrange", "请选择要排列的图形")))
 	} else if tab == "export" {
 		nodes = append(nodes, nativeMuted(s.tr("Independent export to a new sibling file; editable formats contain model data.", "独立导出同目录新文件；可编辑格式包含模型数据。")))
 	}

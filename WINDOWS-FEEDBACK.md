@@ -89,3 +89,8 @@ Using a synthetic two-node connected diagram only: verify that Scratchpad + stor
 ## 0.30.0 stage 3 Windows retest
 
 Use a new disposable synthetic .drawio. In Workspace, Table → 3×3, double-click a cell, add one row and one column via the inspector, Alt-drag a cell to move the whole table, then Undo/Redo. Save/reopen to check retained text and relative cell geometry. Freehand → drag a short stroke, cancel a second stroke with Escape, check only one new object; Undo/Redo. Add three rectangles with two directed connectors, select them, choose Layout → Vertical flow and Undo; check geometry and edge endpoints. Export editable SVG/PNG and reopen the SVG in original draw.io (including the original VS Code draw.io extension, not just the native helper). Check menus at the configured UI font and 125% DPI. Do not use a company diagram for this qualification. These are test-candidate instructions, not claims of actual Windows GUI success.
+
+
+## 0.30.1 three-item real Windows feedback retest
+
+In a new synthetic diagram with a rectangle, text, rounded rectangle, orthogonal arrow and ellipse, clear selection, click Arrange and verify it stays selected and prompts to select shapes; select a rectangle and check the existing geometry controls. Open Scratchpad and In this diagram: disclosure/pencil and zoom dropdown should display even in a font without symbol glyphs. The current-page palette shows representative supported styles; click one, confirm a blank-label copy with new ID, change page, check refreshed palette, and undo. Unsupported custom/locked/hidden/resource-backed items are intentionally not reusable. The independent synthetic fixture and packed helper test verify these paths; real Windows Winc desktop remains the user's retest.

@@ -198,7 +198,7 @@ func (s *Session) buttons(w, h float64) []Button {
 	zoomID := "fit"
 	if !s.NativeDescriptors {
 		zoomID = "menu:zoom"
-		zoomCaption += " ▾"
+		// The disclosure chevron is rendered geometrically below.
 	}
 	b(zoomID, zoomCaption, 40, 34, 54, 28, false, false)
 	b("zoom-", "−", 96, 34, 30, 28, false, false)
@@ -227,7 +227,7 @@ func (s *Session) buttons(w, h float64) []Button {
 				b("menu:"+m.id, s.tr(m.en, m.zh), 4+float64(i)*mw, 3, mw-2, 25, s.Popup == m.id, false)
 			}
 		} else {
-			b("menu:main", s.tr("Menu ▾", "菜单 ▾"), 4, 3, 80, 25, s.Popup == "main", false)
+			b("menu:main", s.tr("Menu", "菜单"), 4, 3, 80, 25, s.Popup == "main", false)
 		}
 		for _, a := range []struct {
 			id, label   string
@@ -279,7 +279,7 @@ func (s *Session) buttons(w, h float64) []Button {
 	if rw > 0 {
 		left := w - rw
 		tab := s.PropertyTab
-		if tab == "" || no && tab != "layers" && tab != "pages" && tab != "export" && tab != "auto-layout" {
+		if tab == "" || no && tab != "layers" && tab != "pages" && tab != "export" && tab != "auto-layout" && tab != "arrange" {
 			tab = "style"
 		}
 		for i, a := range [][3]string{{"style", "Style", "样式"}, {"text", "Text", "文本"}, {"arrange", "Arrange", "排列"}} {
@@ -377,6 +377,8 @@ func (s *Session) buttons(w, h float64) []Button {
 			b("export:png", "PNG", left+14+half, 350, half, 29, false, s.Path == "")
 			b("export:editable-svg", s.tr("Editable SVG (page)", "可编辑 SVG（当前页）"), left+12, 385, rw-24, 29, false, s.Path == "")
 			b("export:editable-png", s.tr("Editable PNG (all pages)", "可编辑 PNG（所有页）"), left+12, 420, rw-24, 29, false, s.Path == "")
+		} else if no && tab == "arrange" {
+			// The tab is a real selectable view, even with no selection.
 		} else if no {
 			half := (rw - 26) / 2
 			b("grid", s.tr("Grid", "网格"), left+12, 132, half, 29, s.Grid, locked)
@@ -908,6 +910,9 @@ func drawChrome(p Painter, s *Session, w, h float64) {
 		} else if s.PropertyTab == "export" {
 			s.ExportScale = p.scale
 			drawExportInspector(p, s.exportInspector(w, h), uiDark, mutedChrome, uiLine)
+		} else if len(s.Selected) == 0 && s.PropertyTab == "arrange" {
+			line(122, s.tr("Arrange", "排列"))
+			p.centered(Rect{x + 8, 139, rw - 16, 44}, 12, s.ellipsizeChrome(s.tr("Select shapes to arrange", "请选择要排列的图形"), 12, rw-22), mutedChrome)
 		} else if len(s.Selected) == 0 {
 			line(122, s.tr("View", "视图"))
 			line(263, s.tr("Paper width × height", "纸张宽度 × 高度"))
@@ -972,8 +977,7 @@ func drawChrome(p Painter, s *Session, w, h float64) {
 				a := s.usedStyles()
 				if i >= 0 && i < len(a) {
 					u := a[i]
-					st := styleMap(u.Style)
-					drawShapeGlyph(p, b.R, u.Shape, parseColor(st["strokeColor"], fg), parseColor(st["fillColor"], surface))
+					drawUsedGlyph(p, b.R, u)
 				}
 			} else {
 				drawShapeGlyph(p, b.R, strings.TrimPrefix(b.ID, "shape:"), fg, surface)
@@ -1018,7 +1022,14 @@ func drawChrome(p Painter, s *Session, w, h float64) {
 			}
 			if b.R.Y >= 34 && b.R.Y < toolbarH && toolbarIcon(p, b, fg) {
 			} else if strings.HasPrefix(b.ID, "library:") {
-				p.text(b.R.X+6, b.R.Y+b.R.H*.68, 12, s.ellipsizeChrome(b.Label, 12, b.R.W-10), fg)
+				disclosureIcon(p, b.R.X+9, b.R.Y+b.R.H/2, b.Active, fg)
+				p.text(b.R.X+18, b.R.Y+b.R.H*.68, 12, s.ellipsizeChrome(b.Label, 12, b.R.W-22), fg)
+			} else if b.ID == "menu:zoom" || b.ID == "menu:main" {
+				r := b.R
+				r.W -= 13
+				p.centered(r, 12, s.ellipsizeChrome(b.Label, 12, r.W-2), fg)
+				disclosureIcon(p, b.R.X+b.R.W-8, b.R.Y+b.R.H/2, true, fg)
+			} else if libraryActionIcon(p, b, fg) {
 			} else if strings.HasPrefix(b.ID, "scratch:") && s.Scratch != nil {
 				i, _ := strconv.Atoi(strings.TrimPrefix(b.ID, "scratch:"))
 				if i >= 0 && i < len(s.Scratch.Entries) {
