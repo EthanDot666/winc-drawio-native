@@ -67,8 +67,11 @@ with tempfile.TemporaryDirectory() as td:
         return v
     v=load();assert v==0
     assert node("nd:toolbar:undo")["disabled"]
+    assert node("canvas")["height"]==588
+    assert len(tree["nd-main"]["children"])==1 and tree["nd-main"]["children"][0]["id"]=="canvas"
+    click_action("toolbar","toggleShapes")
     assert node("nd:shapes:shape:rect")["text"]=="矩形"
-    assert node("canvas")["height"]==544
+    assert tree["nd-main"]["children"][0]["id"]=="nd-panel" and tree["nd-main"]["children"][1]["id"]=="canvas"
     def render(events=[],w=500,h=544,scale=1,initial=False):
         req(99,"winc/canvasFrame",dict(page="diagram",tab=42,id="canvas",width=w,height=h,scale=scale,format="rgbaFile",target=dict(path=str(frame),token=99),events=events,initial=initial))
         r=get(id=99)["result"];assert r["bytes"]==r["width"]*r["height"]*4
@@ -102,10 +105,10 @@ with tempfile.TemporaryDirectory() as td:
     assert node("nd-page-select")["value"]==0
     # Fit/pan/viewport resizing: no XML changes; high DPI and narrow layout supported.
     note("winc/pageResized",dict(page="diagram",tab=42,width=480,height=360));barrier()
-    assert node("canvas")["height"]==204
+    assert node("canvas")["height"]==120
     render([mouse("wheel",100,100,Dx=20,Dy=20)],480,204);barrier()
     note("winc/pageResized",dict(page="diagram",tab=42,width=1000,height=700));barrier()
-    assert node("canvas")["height"]==544
+    assert node("canvas")["height"]==444
     note("winc/change",dict(page="diagram",tab=42,id="nd-page-select",value=1));get("winc/redrawCanvas")
     r=click_action("pages","pageDelete",wait="winc/showInput");assert "DELETE" in r["params"]["title"]
     send(dict(id=r["id"],result={"value":"DELETE"}));v=get("winc/setDirty")["params"]["version"];get("winc/redrawCanvas")
@@ -132,6 +135,7 @@ with tempfile.TemporaryDirectory() as td:
     r=get("winc/render");assert len(r["params"]["nodes"])==1 and r["params"]["nodes"][0]["type"]=="canvas" and "height" not in r["params"]["nodes"][0]
     note("winc/settingsChanged",dict(settings=dict(interfaceLayout="native",rasterQuality="native",canvasViewScale="100")))
     r=get("winc/render");assert r["params"]["width"]=="wide";assert len(node("nd-page-select")["options"])==2
+    assert len(tree["nd-main"]["children"])==1 and node("canvas")["height"]==588
     render([],1000,1088,2,True);barrier()
     print("Native active helper (1000x1088 canvas):",rss(p.pid))
     count=updates;active=rss(p.pid);time.sleep(.35);barrier();assert updates==count,"idle native UI rebuilt"

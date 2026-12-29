@@ -4,7 +4,7 @@
   "type": "code",
   "id": "dot.drawio-native",
   "name": "Native Diagrams",
-  "version": "0.27.0",
+  "version": "0.27.1",
   "winc": ">=0.4.0,<0.5.0",
   "license": "LicenseRef-MITNC-1.0",
   "description": "Independent native diagram editor for Winc with native UI controls, draw.io file compatibility, and no WebView",
@@ -77,24 +77,24 @@
     ],
     "binaries": {
       "linux-x64": {
-        "url": "https://github.com/EthanDot666/winc-native-diagrams/releases/download/v0.27.0/winc-native-diagrams-0.27.0-linux-x64.zip",
-        "size": 2447845,
-        "sha256": "1b98fdd9831f3749d64af6e4a80b4f6ebdba3dce42b668a55d19415880ee6085"
+        "url": "https://github.com/EthanDot666/winc-native-diagrams/releases/download/v0.27.1/winc-native-diagrams-0.27.1-linux-x64.zip",
+        "size": 2449237,
+        "sha256": "a65dc8d080513a4d995a95cdb4ba9cbfe307bd83a27d2670891f6662982993d3"
       },
       "windows-x64": {
-        "url": "https://github.com/EthanDot666/winc-native-diagrams/releases/download/v0.27.0/winc-native-diagrams-0.27.0-windows-x64.zip",
-        "size": 2518568,
-        "sha256": "253b4367eb894c7d95a06916a7b679f743962a7ce5107597eb5f1a51290480ac"
+        "url": "https://github.com/EthanDot666/winc-native-diagrams/releases/download/v0.27.1/winc-native-diagrams-0.27.1-windows-x64.zip",
+        "size": 2520500,
+        "sha256": "b017d267c3dbc671219628eb168b6ea74ba50c2bb642407db1facc78872e5594"
       },
       "linux-arm64": {
-        "url": "https://github.com/EthanDot666/winc-native-diagrams/releases/download/v0.27.0/winc-native-diagrams-0.27.0-linux-arm64.zip",
-        "size": 2228869,
-        "sha256": "0de49f79af9707e31514bd23478bd5dcb3cd9cdcabdbe95500a2f13ce2655324"
+        "url": "https://github.com/EthanDot666/winc-native-diagrams/releases/download/v0.27.1/winc-native-diagrams-0.27.1-linux-arm64.zip",
+        "size": 2231507,
+        "sha256": "285f81c58ec7b8fb1a94a932eeb06549d9a3df0ec76d6e73a3caa1eb0548b4af"
       },
       "windows-arm64": {
-        "url": "https://github.com/EthanDot666/winc-native-diagrams/releases/download/v0.27.0/winc-native-diagrams-0.27.0-windows-arm64.zip",
-        "size": 2278303,
-        "sha256": "56bf9cc9346a056743e5038dc68b82f47c86cea6686f9438a2f85cb3f31efb77"
+        "url": "https://github.com/EthanDot666/winc-native-diagrams/releases/download/v0.27.1/winc-native-diagrams-0.27.1-windows-arm64.zip",
+        "size": 2279983,
+        "sha256": "07d9034bc17764368a275fcb6a458565b5614230be524ffe9e670689c519d1c3"
       }
     }
   },
@@ -123,7 +123,7 @@
       {
         "key": "interfaceLayout",
         "title": "Interface layout",
-        "description": "Native uses Winc fonts, theme and native controls, with one tool drawer at a time. Classic preserves the v0.26.1 raster UI and direct palette drag.",
+        "description": "Native: compact horizontal controls and a full-width canvas within Winc’s wide page limit. Classic: original full-tab canvas and direct drag.",
         "type": "choice",
         "default": "native",
         "options": [
@@ -169,9 +169,16 @@
       {
         "key": "diagramShortcuts",
         "title": "Diagram shortcuts (Ctrl+Z / Delete)",
-        "description": "Applies to draw.io filename suffixes. Disable when editing those same files directly as raw text.",
+        "description": "Ctrl+Z/Delete for typed diagram suffixes when Winc uses the text-language page placeholder; plain .drawio/.dio require separate opt-in.",
         "type": "boolean",
         "default": true
+      },
+      {
+        "key": "plainDiagramShortcuts",
+        "title": "Shortcuts for plain .drawio/.dio files",
+        "type": "boolean",
+        "default": false,
+        "description": "Opt in only if you do not edit these files as ordinary plain text. Stable Winc cannot scope plugin shortcuts to a page type. Toolbar or U/Shift+U/X works without this option."
       }
     ],
     "keybindings": [
@@ -180,8 +187,6 @@
         "command": "main:dot.drawio-native.undo",
         "when": {
           "extensions": [
-            "drawio",
-            "dio",
             "drawio.svg",
             "drawio.png",
             "drawio.xml"
@@ -199,8 +204,6 @@
         "command": "main:dot.drawio-native.redo",
         "when": {
           "extensions": [
-            "drawio",
-            "dio",
             "drawio.svg",
             "drawio.png",
             "drawio.xml"
@@ -218,8 +221,6 @@
         "command": "main:dot.drawio-native.redo",
         "when": {
           "extensions": [
-            "drawio",
-            "dio",
             "drawio.svg",
             "drawio.png",
             "drawio.xml"
@@ -237,8 +238,6 @@
         "command": "main:dot.drawio-native.delete",
         "when": {
           "extensions": [
-            "drawio",
-            "dio",
             "drawio.svg",
             "drawio.png",
             "drawio.xml"
@@ -248,6 +247,90 @@
           },
           "languages": [
             "text"
+          ]
+        }
+      },
+      {
+        "key": "ctrl+z",
+        "command": "main:dot.drawio-native.undo",
+        "when": {
+          "extensions": [
+            "drawio",
+            "dio"
+          ],
+          "settings": {
+            "diagramShortcuts": true,
+            "plainDiagramShortcuts": true
+          },
+          "languages": [
+            "text"
+          ]
+        }
+      },
+      {
+        "key": "ctrl+shift+z",
+        "command": "main:dot.drawio-native.redo",
+        "when": {
+          "extensions": [
+            "drawio",
+            "dio"
+          ],
+          "settings": {
+            "diagramShortcuts": true,
+            "plainDiagramShortcuts": true
+          },
+          "languages": [
+            "text"
+          ]
+        }
+      },
+      {
+        "key": "ctrl+y",
+        "command": "main:dot.drawio-native.redo",
+        "when": {
+          "extensions": [
+            "drawio",
+            "dio"
+          ],
+          "settings": {
+            "diagramShortcuts": true,
+            "plainDiagramShortcuts": true
+          },
+          "languages": [
+            "text"
+          ]
+        }
+      },
+      {
+        "key": "delete",
+        "command": "main:dot.drawio-native.delete",
+        "when": {
+          "extensions": [
+            "drawio",
+            "dio"
+          ],
+          "settings": {
+            "diagramShortcuts": true,
+            "plainDiagramShortcuts": true
+          },
+          "languages": [
+            "text"
+          ]
+        }
+      }
+    ],
+    "menus": [
+      {
+        "where": [
+          "file",
+          "tab"
+        ],
+        "title": "Open SVG source (text)",
+        "command": "main:dot.drawio-native.open-svg-text",
+        "position": "start",
+        "when": {
+          "extensions": [
+            "svg"
           ]
         }
       }

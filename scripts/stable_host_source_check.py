@@ -1,0 +1,64 @@
+#!/usr/bin/env python3
+"""Compile the exact v0.4.0 host geometry, filename and page-state functions.
+This is source-level regression, distinct from the actual GUI smoke."""
+import hashlib,json,pathlib,re,subprocess,sys,tempfile,urllib.request
+ROOT=pathlib.Path(__file__).resolve().parents[1]
+pin="4b1a55ec1aafa154ffecc3122385d368af5623c8"
+files={
+"crates/winc-app/src/plugin_page.rs":"01e5d296a627338cc9ebcf18b355aae58594b4cc97788a78569f26c2409fb3c7",
+"crates/winc-config/src/plugin/discover.rs":"eb9b75ae90dcee7699c868517eb0155104d0245de011ba658b17023cfbaf6372",
+"crates/winc-config/src/state/file_pages.rs":"dd6095e73ed5f15a374a9489cd079871ffd1c7f5f7fcf705af39df722c9f5049",
+"crates/winc-app/src/app/plugins/file_pages/menu.rs":"b21df370e8592700619053d452067db0890836f79669dac78539a3e9118fec4e",
+"crates/winc-app/src/app/plugins/contributions.rs":"a74e536d03fa994495d7709c4fc94d4ec5a5329c763dd2b3f9a469054ae534a9",
+"crates/winc-syntax/src/lang/generated/part4.rs":"aeb3f5ef5ee903ca4f070ffa93431ad584896774e87e5cbc18aed06f5f3e31df"}
+def read(name):
+    if len(sys.argv)>1:b=(pathlib.Path(sys.argv[1])/name).read_bytes()
+    else:
+        with urllib.request.urlopen(f"https://raw.githubusercontent.com/DEEIX-AI/Winc/{pin}/{name}",timeout=60) as r:b=r.read()
+    assert hashlib.sha256(b).hexdigest()==files[name],name
+    return b.decode()
+def extract(text,marker):
+    a=text.index(marker);i=text.index("{",a);depth=1;j=i+1
+    while depth:
+        depth+= (text[j]=="{")-(text[j]=="}");j+=1
+    return text[a:j]
+layout,glob,states,menu,contrib,lang=[read(f) for f in files]
+assert "state.file_page_on(&plugin.id, &page.id)" in contrib and "code::resolve" in contrib
+assert 'MenuTarget::Tree' in menu and 'MenuTarget::Tab' in menu and 'workspace.multi_selected()' in menu and 'shown != Shown::Text' in menu
+assert 'extensions: &["svg"]' in lang and 'id: "svg"' in lang and 'id: "xml"' in lang
+manifest=json.loads((ROOT/"plugin.json").read_text())
+patterns=[p["opens"] for p in manifest["contributes"]["pages"]]
+assert len(patterns)==2
+with tempfile.TemporaryDirectory() as tmp:
+    d=pathlib.Path(tmp)
+    consts="\n".join(re.search(r"const "+c+r": f32 = [^;]+;",layout).group() for c in ["MAX_WIDTH","SIDE_PAD","SIDE_PAD_NARROW"])
+    code='struct Rect {w:f32}\n'+consts+"\n"+extract(layout,"pub(crate) fn page_column").replace("area.x + ","")+"\n"
+    code+=extract(glob,"pub fn glob_matches")+"\n"+extract(states,"fn key(plugin:")+"\n"
+    code+="struct State {file_pages_off:std::collections::BTreeSet<String>}\nimpl State {"+extract(states,"pub fn file_page_on") +"}\n"
+    code+=f'''fn main(){{
+      for (pane, expected) in [(1698.,1200.),(1200.,1136.),(430.,406.)]{{
+        let (_,width)=page_column(Rect{{w:pane}},true,false);
+        assert_eq!(width,expected);
+        println!("Actual Winc page_column: pane {{pane}} -> {{width}}; default sole embedded child width {{width}}");
+        for dpi in [1.,1.25,2.]{{println!("DPR {{dpi}} => {{}} physical pixels",width*dpi);}}
+      }}
+      let a={json.dumps(patterns[0])}; let b={json.dumps(patterns[1])};
+      for (name,edit,preview) in [("test.drawio.svg",true,true),("TEST.DRAWIO.SVG",true,true),("plain.svg",false,true),("test.drawio",true,false),("plain.txt",false,false)]{{
+        assert_eq!(a.iter().any(|p|glob_matches(p,name,true)), edit); assert_eq!(b.iter().any(|p|glob_matches(p,name,true)),preview);
+      }}
+      let mut s=State{{file_pages_off:Default::default()}};
+      assert!(s.file_page_on("dot.drawio-native","diagram"));
+      assert!(s.file_page_on("dot.drawio-native","svg-preview"));
+      s.file_pages_off.insert("dot.drawio-native.diagram".into());
+      assert!(!s.file_page_on("dot.drawio-native","diagram"));
+      assert!(s.file_page_on("dot.drawio-native","svg-preview"));
+      println!("Exact stable glob matching and legacy page-off migration passed.");
+    }}'''
+    # The original host uses area.x; supply its original field instead of modifying behavior.
+    code=code.replace("struct Rect {w:f32}","struct Rect {x:f32,w:f32}").replace("((area.w - width)","((area.w - width)").replace("let left = ((area.w", "let left = (area.x + (area.w").replace("Rect{w:pane}","Rect{x:0.,w:pane}")
+    # Preserve exact source function verbatim.
+    a=code.index("pub(crate) fn page_column");b=code.index("pub fn glob_matches")
+    code=code[:a]+extract(layout,"pub(crate) fn page_column")+"\n"+code[b:]
+    (d/"check.rs").write_text(code)
+    subprocess.run(["rustc","--edition=2021",str(d/"check.rs"),"-o",str(d/"check")],check=True)
+    subprocess.run([str(d/"check")],check=True)

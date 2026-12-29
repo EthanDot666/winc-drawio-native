@@ -30,6 +30,7 @@ type Snapshot struct {
 	Page  int
 }
 type Session struct {
+	InlinePreview                       bool
 	NativeUI, NativeDescriptors         bool
 	NativeArmed                         string
 	PageW, PageH                        float64

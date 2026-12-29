@@ -92,3 +92,30 @@ jobs:
         run: python -X utf8 scripts/run_protocol_tests.py dist/ci ${{ matrix.target }}
       - name: Actual official stable Winc CLI
         run: python -X utf8 scripts/check_winc.py dist/ci ${{ matrix.target }}
+  stable-host-gui:
+    name: Actual Winc stable X11 layout and Open With smoke
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: candidate-release-packages
+          path: dist/ci
+      - name: Compile exact stable host geometry and association functions
+        run: python3 scripts/stable_host_source_check.py
+      - name: Install isolated GUI validation tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xvfb xauth xdotool imagemagick tesseract-ocr python3-pil
+      - name: Actual Winc stable GUI smoke (synthetic data)
+        run: xvfb-run -a -s "-screen 0 2048x1152x24 -dpi 96" /usr/bin/python3 scripts/host_gui_smoke_linux.py dist/ci dist/host-gui
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: host-gui-evidence
+          path: dist/host-gui/
+          if-no-files-found: warn

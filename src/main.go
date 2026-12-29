@@ -113,6 +113,9 @@ func integer(f Fields, k string) int64 { v, _ := f[k].(float64); return int64(v)
 func obj(f Fields, k string) Fields    { v, _ := f[k].(map[string]any); return v }
 func tabFields(t *Session) Fields      { return Fields{"page": t.pageID(), "tab": t.Tab} }
 func (s *Server) redraw(t *Session) {
+	if t.InlinePreview {
+		return
+	}
 	if t.NativeUI {
 		s.refreshNative(t)
 		if t.Doc == nil {
@@ -124,6 +127,10 @@ func (s *Server) redraw(t *Session) {
 	s.notify("winc/redrawCanvas", f)
 }
 func (s *Server) render(t *Session) {
+	if t.InlinePreview {
+		s.openSVG(t)
+		return
+	}
 	if t.NativeUI {
 		s.renderNative(t)
 		return
@@ -158,7 +165,7 @@ func (s *Server) read(t *Session, done func([]byte, error)) {
 		path := str(o, "path")
 		n := integer(o, "bytes")
 		limit := int64(maxFile)
-		if t.Preview {
+		if t.Preview || t.InlinePreview {
 			limit = previewLimit
 		}
 		if path == "" || n < 0 || n > limit {
@@ -476,13 +483,18 @@ func (s *Server) handle(m Message) bool {
 	case "winc/settingsChanged":
 		s.settings(obj(p, "settings"))
 	case "winc/action":
-		s.editAction(p)
+		if str(p, "action") == "open-svg-text" {
+			s.openSVGText(p)
+		} else {
+			s.editAction(p)
+		}
 	case "winc/pageOpened":
 		t = newSession(tab, str(p, "path"), p["remote"])
 		t.Chinese = s.Chinese
 		t.Quality = s.Quality
 		t.NativeUI = !s.ClassicUI
 		if t.NativeUI {
+			t.HideShapes = true
 			t.HideFormat = true
 		}
 		t.PageW, _ = p["width"].(float64)
@@ -495,13 +507,18 @@ func (s *Server) handle(m Message) bool {
 			s.open(t)
 		}
 	case "winc/click":
-		if t != nil && t.Preview && str(p, "id") == "refresh" {
+		if t != nil && t.InlinePreview && str(p, "id") == "return-diagram" {
+			t.InlinePreview = false
+			t.NativeReady = false
+			s.render(t)
+			s.redraw(t)
+		} else if t != nil && (t.Preview || t.InlinePreview) && str(p, "id") == "refresh" {
 			s.openSVG(t)
-		} else if t != nil && t.NativeUI && str(p, "page") == "diagram" {
+		} else if t != nil && t.NativeUI && !t.InlinePreview && str(p, "page") == "diagram" {
 			s.nativeClick(t, str(p, "id"))
 		}
 	case "winc/change":
-		if t != nil && t.NativeUI && !t.Preview && t.Doc != nil && str(p, "id") == "nd-page-select" && str(p, "page") == "diagram" && t.DragMode == "" {
+		if t != nil && t.NativeUI && !t.Preview && !t.InlinePreview && t.Doc != nil && str(p, "id") == "nd-page-select" && str(p, "page") == "diagram" && t.DragMode == "" {
 			if i, ok := p["value"].(float64); ok && i == math.Trunc(i) && i >= 0 && i < float64(len(t.Doc.Pages)) {
 				t.NativeArmed = ""
 				t.selectPage(int(i))
@@ -509,7 +526,7 @@ func (s *Server) handle(m Message) bool {
 			}
 		}
 	case "winc/pageResized":
-		if t != nil && t.NativeUI && !t.Preview {
+		if t != nil && t.NativeUI && !t.Preview && !t.InlinePreview {
 			t.PageW, _ = p["width"].(float64)
 			t.PageH, _ = p["height"].(float64)
 			s.refreshNative(t)
@@ -528,7 +545,7 @@ func (s *Server) handle(m Message) bool {
 		s.reply(m.ID, nil)
 		return false
 	case "winc/canvasFrame":
-		if t == nil || t.Preview {
+		if t == nil || t.Preview || t.InlinePreview {
 			s.fail(m.ID, "Unknown page")
 			break
 		}
@@ -751,7 +768,7 @@ func (s *Server) settings(f Fields) {
 			t.NativeActions = nil
 			t.NativeStamp = ""
 			t.NativeArmed = ""
-			t.HideShapes = false
+			t.HideShapes = !classic
 			t.HideFormat = !classic
 			t.InitialView = false
 			s.render(t)
@@ -773,7 +790,7 @@ func (s *Server) editAction(p Fields) {
 		return
 	}
 	t := s.Tabs[integer(c, "tab")]
-	if t == nil || t.Doc == nil || t.Preview {
+	if t == nil || t.Doc == nil || t.Preview || t.InlinePreview {
 		return
 	}
 	a := str(p, "action")

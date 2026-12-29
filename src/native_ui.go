@@ -192,7 +192,21 @@ func (s *Session) nativeHeight() int {
 	}
 	// The host's UI font size isn't exposed. The growing middle region owns
 	// scrolling when the measured header/footer leave less room than estimated.
-	return int(math.Max(96, math.Min(4096, h-156)))
+	reserve := 112.0
+	if !s.HideShapes || !s.HideFormat {
+		reserve += float64(s.nativeShelfHeight()) + 4
+	}
+	if s.PageW > 0 && s.PageW < 700 {
+		reserve += 44
+	}
+	return int(math.Max(96, math.Min(4096, h-reserve)))
+}
+func (s *Session) nativeShelfHeight() int {
+	h := s.PageH
+	if h <= 0 || math.IsNaN(h) || math.IsInf(h, 0) {
+		h = 700
+	}
+	return int(math.Max(80, math.Min(156, h*.20)))
 }
 func (s *Session) nativeCanvas() Fields {
 	return Fields{"type": "canvas", "id": "canvas", "version": 1, "height": s.nativeHeight(), "hover": true, "formats": []string{"rgbaFile", "rgbaBase64"}, "label": "Native diagram editing canvas"}
@@ -225,6 +239,9 @@ func (s *Session) nativeParts() nativeParts {
 			toolbar = append(toolbar, s.nativeButton("toolbar", b, a))
 			seen[b.ID] = true
 		}
+	}
+	if s.singleSVG() {
+		toolbar = append(toolbar, s.nativeNewButton("toolbar", "previewSavedSVG", s.tr("Preview saved SVG", "预览已保存SVG"), s.Dirty(), false, a))
 	}
 	status := s.tr("Ctrl+S Save", "Ctrl+S 保存")
 	if s.Dirty() {
@@ -259,23 +276,13 @@ func (s *Session) nativeParts() nativeParts {
 		panel = nodeBox("nd-panel", s.nativeInspector(props, a), false)
 	}
 	canvas := s.nativeCanvas()
-	var middle []any
-	if panel == nil {
-		middle = []any{canvas}
-	} else if s.PageW > 0 && s.PageW < 700 {
-		// On a narrow tab keep full canvas width, with the drawer separately scrollable.
-		panel["maxHeight"] = min(190, s.nativeHeight())
+	middle := []any{canvas}
+	if panel != nil {
+		panel["maxHeight"] = s.nativeShelfHeight()
 		middle = []any{panel, canvas}
-	} else {
-		panel["maxHeight"] = s.nativeHeight()
-		if !s.HideShapes {
-			middle = []any{nodeBox("nd-split", []any{panel, canvas}, true)}
-		} else {
-			middle = []any{nodeBox("nd-split", []any{canvas, panel}, true)}
-		}
 	}
 	parts.panel = panel
-	parts.layout = fmt.Sprintf("%t/%t/%t/%d", s.HideShapes, s.HideFormat, s.PageW > 0 && s.PageW < 700, s.nativeHeight())
+	parts.layout = fmt.Sprintf("%t/%t/%d/%d", s.HideShapes, s.HideFormat, s.nativeShelfHeight(), s.nativeHeight())
 	parts.main = nodeBox("nd-main", middle, false)
 	parts.main["grow"] = true
 	// A real 200-item dropdown preserves page navigation without forcing rows
@@ -472,6 +479,12 @@ func (srv *Server) nativeClick(t *Session, id string) {
 	}
 	ver := t.Version
 	switch {
+	case action == "previewSavedSVG":
+		if !t.Dirty() && t.singleSVG() {
+			t.InlinePreview = true
+			srv.openSVG(t)
+			return
+		}
 	case action == "toggleShapes":
 		t.HideShapes = !t.HideShapes
 		if !t.HideShapes {

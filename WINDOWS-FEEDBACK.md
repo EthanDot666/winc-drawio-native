@@ -42,3 +42,12 @@ For a local .drawio, use Export → SVG / PNG (visual-only, no embedded model), 
 - Save/reopen, switch Native↔Classic with unsaved changes, confirm undo/redo and file/model intact. Also retest SVG Open With, saved-image refresh and independent export from previous candidate.
 - Stable 0.4.0 has no native button drag-start events or OS cursor override. Old direct library drag is available in Classic. Native mode click-to-arm uses the canvas's own events; no OS hooks. No GUI screenshots are manufactured.
 - Native control trees are sent once per tab/mode, then stable-ID section/drawer updates only on relevant state changes; passive hover and idle don't rebuild the tree. The host generates actual UI font metrics/theme, and native icon masks are original, bounded SVG geometry. No external resources or new dependencies.
+
+
+## v0.27.1 compact layout and Open With
+
+Native Shapes and Properties initially folded; the canvas occupies 100% of the actual 1200 logical-pixel maximum stable Winc wide column, never a horizontal equal-width split. Opening controls uses a capped horizontal shelf above the canvas. On a 1698px logical pane Winc's 1200 cap uses about 71% of the pane; Classic mode remains the full-pane alternative. This is an explicit host limit, not an invented full-width API.
+
+Right-click **one file in the file tree or its tab**, not inside the drawing canvas (right-click there pans). Settings → Native Diagrams → Open files: both Open draw.io and Open SVG (Image Preview) must be enabled. Stable Winc's approval is version-specific; approve the new installed version. The new svg-preview page is enabled by default; only explicit page-off records disable it. Previous custom default associations still take priority. The independent right-click **Open SVG source (text)** uses host openFile(view:text), refuses an open dirty diagram. In a clean .drawio.svg Native toolbar, Preview saved SVG opens read-only image in the same tab; Return to diagram preserves editable model/history. Save first before preview; no rename or overwrites. Stable Winc has no direct named-provider openFile API.
+
+Raw SVG is normally detected as svg language and raw XML as xml; the Winc plugin placeholder is text. If explicitly assigning raw text language to the typed diagram suffix, disable Diagram shortcuts. Ordinary .drawio/.dio raw text and placeholder both may be text, so Ctrl+Z/Delete are opt-in separately (Plain diagram shortcuts off by default); toolbar, U/Shift+U/X remain functional without intercepting regular text. No hidden command forwarding.

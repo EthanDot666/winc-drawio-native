@@ -184,9 +184,15 @@ func (s *Server) openSVG(t *Session) {
 		if s.Tabs[t.Tab] != t {
 			return
 		}
+		if !t.Preview && !t.InlinePreview {
+			return
+		}
 		f := tabFields(t)
 		msg := t.tr("Read-only preview of last saved SVG. Save draw.io edits, then reopen or Refresh. Only the saved image range is shown.", "只读预览上次保存的 SVG。编辑后保存，再重新打开或刷新；只显示已保存的图片范围。")
 		nodes := []any{Fields{"type": "button", "id": "refresh", "text": t.tr("Refresh", "刷新")}, Fields{"type": "text", "text": msg}}
+		if t.InlinePreview {
+			nodes = append([]any{Fields{"type": "button", "id": "return-diagram", "text": t.tr("Return to diagram", "返回绘图")}}, nodes...)
+		}
 		if e == nil {
 			var stripped bool
 			b, stripped, e = safeSVG(b)
@@ -210,4 +216,25 @@ func nameOf(s []string) string {
 		return ""
 	}
 	return s[len(s)-1]
+}
+
+// The stable host accepts only default or text view for openFile. Never
+// claim that a main action can explicitly select a named file provider.
+func (s *Server) openSVGText(p Fields) {
+	c := obj(p, "context")
+	if str(c, "source") != "menu" {
+		return
+	}
+	path := str(c, "path")
+	if path == "" || !strings.HasSuffix(strings.ToLower(path), ".svg") {
+		return
+	}
+	for _, t := range s.Tabs {
+		if !t.Preview && strings.EqualFold(t.Path, path) && t.Dirty() {
+			t.Message = t.tr("Save diagram edits before opening its source text", "请先保存绘图修改，再打开原始文本")
+			s.redraw(t)
+			return
+		}
+	}
+	s.notify("winc/openFile", Fields{"path": path, "view": "text"})
 }
