@@ -89,8 +89,10 @@ with tempfile.TemporaryDirectory(prefix="winc-gui-synthetic-") as tmp:
             except subprocess.CalledProcessError:pass
             time.sleep(.5)
         raise AssertionError("Actual Winc window could not be located")
-    def activate_plugin():
-        subprocess.run(["xdotool","key","ctrl+comma"],check=True)
+    def activate_plugin(w):
+        subprocess.run(["xdotool","windowfocus","--sync",w],check=True)
+        subprocess.run(["xdotool","mousemove","450","100","click","1"],check=True)
+        subprocess.run(["xdotool","key","--clearmodifiers","ctrl+comma"],check=True)
         time.sleep(1)
         lines=ocr("settings-initial")
         item=find(lines,lambda t,l:t.strip()=="plugins" and l[1]<500)
@@ -111,7 +113,7 @@ with tempfile.TemporaryDirectory(prefix="winc-gui-synthetic-") as tmp:
         turn=find(lines,lambda t,l:t.strip()=="turn on")
         if turn and any("native diagrams" in x[0].lower() for x in lines):
             move(turn,1);time.sleep(1);ocr("plugin-approved")
-        subprocess.run(["xdotool","key","Escape"],check=True)
+        subprocess.run(["xdotool","key","--clearmodifiers","Escape","Escape"],check=True)
         time.sleep(.6)
     def menu(path,expect_drawio):
         p,w=launch(path)
@@ -120,8 +122,8 @@ with tempfile.TemporaryDirectory(prefix="winc-gui-synthetic-") as tmp:
             # asynchronous plugin catalogue loading. Verify the actual menu,
             # then explicitly select the provider as the user would.
             time.sleep(3)
-            if expect_drawio:activate_plugin()
-            _,tab=wait_ocr(path.stem+"-tab",lambda t,l:path.name.lower() in t.replace(" ","") and l[2]<150)
+            if expect_drawio:activate_plugin(w)
+            _,tab=wait_ocr(path.stem+"-tab",lambda t,l:path.name.lower() in t.replace(" ","") and 42<l[2]<180 and l[1]<320)
             move(tab,3);time.sleep(.6)
             _,entry=wait_ocr(path.stem+"-menu",lambda t,l:"open with" in t and "default" not in t)
             move(entry);time.sleep(.7)
