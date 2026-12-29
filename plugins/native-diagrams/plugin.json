@@ -4,7 +4,7 @@
   "type": "code",
   "id": "dot.drawio-native",
   "name": "Native Diagrams",
-  "version": "0.30.3",
+  "version": "1.0.0",
   "winc": ">=0.4.0,<0.5.0",
   "license": "LicenseRef-MITNC-1.0",
   "description": "Independent native diagram editor for Winc with native UI controls, draw.io file compatibility, and no WebView",
@@ -102,22 +102,22 @@
     ],
     "binaries": {
       "linux-x64": {
-        "url": "https://github.com/EthanDot666/winc-native-diagrams/releases/download/v0.30.3/winc-native-diagrams-0.30.3-linux-x64.zip",
+        "url": "https://github.com/EthanDot666/winc-native-diagrams/releases/download/v1.0.0/winc-native-diagrams-1.0.0-linux-x64.zip",
         "size": 2838328,
         "sha256": "2c9c0f86c2e6e1822802fb851bc2603dfb0fa2b841db26ea47d9656b299d7433"
       },
       "windows-x64": {
-        "url": "https://github.com/EthanDot666/winc-native-diagrams/releases/download/v0.30.3/winc-native-diagrams-0.30.3-windows-x64.zip",
+        "url": "https://github.com/EthanDot666/winc-native-diagrams/releases/download/v1.0.0/winc-native-diagrams-1.0.0-windows-x64.zip",
         "size": 2827695,
         "sha256": "fe046c8a0bc5e71928eea6ea359c5117f94b0cd550b0437312fd83c0f03a8f97"
       },
       "linux-arm64": {
-        "url": "https://github.com/EthanDot666/winc-native-diagrams/releases/download/v0.30.3/winc-native-diagrams-0.30.3-linux-arm64.zip",
+        "url": "https://github.com/EthanDot666/winc-native-diagrams/releases/download/v1.0.0/winc-native-diagrams-1.0.0-linux-arm64.zip",
         "size": 2585700,
         "sha256": "295d02073cab955aa6a55c136c0bb8be78877f8df1280757843793b8adaca5f0"
       },
       "windows-arm64": {
-        "url": "https://github.com/EthanDot666/winc-native-diagrams/releases/download/v0.30.3/winc-native-diagrams-0.30.3-windows-arm64.zip",
+        "url": "https://github.com/EthanDot666/winc-native-diagrams/releases/download/v1.0.0/winc-native-diagrams-1.0.0-windows-arm64.zip",
         "size": 2557969,
         "sha256": "cdb941e43e9f3977b9a1c9254b7836c49be0c6432024778a48e6dd59d875bf66"
       }

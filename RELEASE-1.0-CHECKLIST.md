@@ -1,6 +1,6 @@
 # Native Diagrams 1.0 有限收敛清单 / 1.0 bounded release checklist
 
-目标是 **Winc 0.4.0 稳定版中可日用的原生、离线、轻量流程图编辑器**，不是把整个 draw.io 网页（包含数千专业图形与在线服务）重新实现。基于 v0.23.0（包①于 v0.24.0、包②于 v0.25.0、包③于 v0.26.0 完成支持子集自动验收及官网反向验收） 冻结常用图形库；新增能力须改善基础图编辑的完整闭环。实际官网操作和 [VS Code 扩展功能](https://github.com/hediet/vscode-drawio/blob/main/README.md) / [公开命令清单](https://github.com/hediet/vscode-drawio/blob/main/package.json) 为对照，不是代码依赖。以下是待验收路线，不是当前全部功能的承诺。
+目标是 **Winc 0.4.0 稳定版中可日用的原生、离线、轻量流程图编辑器**，不是把整个 draw.io 网页（包含数千专业图形与在线服务）重新实现。基于 v0.23.0（包①于 v0.24.0、包②于 v0.25.0、包③于 v0.26.0 完成支持子集自动验收及官网反向验收） 冻结常用图形库；新增能力须改善基础图编辑的完整闭环。实际官网操作和 [VS Code 扩展功能](https://github.com/hediet/vscode-drawio/blob/main/README.md) / [公开命令清单](https://github.com/hediet/vscode-drawio/blob/main/package.json) 为对照，不是代码依赖。以下记录历史验收路线及最终决策，不是完整 draw.io 功能的承诺。2026-12-29 Windows 用户明确确认 v0.30.3 整体可用并要求正式发布 1.0.0。正式版仅改版本与文档，不改可执行程序；原 VS Code 专项反向打开和 Windows 独立内存数据仍未确认，不将其写成通过。
 
 ## 已达成 / baseline (v0.23)
 - [x] 纯 Go 原生 helper + Winc stable canvas/staged file API；离线编辑，无 WebView/Electron/JVM。
@@ -10,7 +10,7 @@
 - [x] 基础样式、纯文字、全标签 B/I/U/S、颜色与对齐；基础富文本原样保留和近似显示。
 - [x] 当前页可编辑图像导出、完整多页 XML、普通背景/透明、图形/单纸张范围、边距；直接顶点旋转和局部透明组；复杂几何/样式仍拒绝。
 - [x] 四个 Windows/Linux x64/ARM64 原生 runner、可复现包、pin、SHA、稳定版 Winc CLI 验证、双语文档、合成截图。
-- [ ] 真实 Windows Winc GUI 安装/操作/任务管理器验证：现有 helper 协议和原生 runner 不等同完整 GUI。
+- [x] 用户在真实 Windows Winc 上测试多个候选版本并最终明确接受 v0.30.3；非独立逐项监督测试。任务管理器专项内存数据仍单独未确认。
 - [x] 官网真实反向打开本插件产出的 SVG/PNG：Device chooser 超时，正常 File→Open from URL 成功，七页及页ID一致，Page-5 10图形/1连接，SVG 标签编辑撤销、PNG 源目标及双语页实证。
 
 ## 三个实现里程碑（有界，可分批，范围不再扩张）
@@ -28,16 +28,16 @@
 - [x] 真实官网合成 XML/可编辑 SVG/PNG 输入、原生预览与原生输出重开（7页完整模型，真实 ASCII 与中文换行）；日常几何沿用 A/已有官方 fixture。字体随系统，CJK 字形回退及样式不承诺像素等价。官网及 VS Code 反向打开、实际完整 Windows GUI 明确归 C，未提前打勾。
 - [x] 稳定宿主 Canvas 保持现有固定浅色 UI；不将全暗色主题、自定义本地库列作 1.0 必须项，不引入外部图片加载或远程插件执行。
 
-### C. 可用导出与稳定发布（v0.26.0 最终测试候选；不挂1.0）
+### C. 可用导出与稳定发布（历史 v0.26.0 验收候选，v0.30.3 用户确认后正式发布 1.0.0）
 - [x] 当前页、选中基础图形、支持的可见多层及简单分组/容器正确输出视觉；裁剪、边距、透明度、基础标签不丢失，隐藏层视觉排除但保留模型。复杂路线或背景明确拒绝。
 - [x] 可编辑 .drawio.svg/.drawio.png 实际由官网 URL 入口重开；两份完整七页、相同页 ID，图形及连接可编辑，详见 QUALIFICATION.md。普通图片扩展名拒绝，完整模型保留（非脱敏）。
-- [ ] 原版 VS Code Draw.io Integration 反向重开两种文件，复核页数、图形、连接和编辑；未独立验证，不挂1.0。
-- [ ] Windows x64 真实 Winc GUI 安装→新建→打开原版→编辑/保存→另存图像→重开→切页/图层→撤销→重启，完整截图与结果。真实 GUI 或反向读取缺失则标记未验收，不能挂 1.0 标签。
+- [ ] 原版 VS Code Draw.io Integration 反向重开两种文件，复核页数、图形、连接和编辑；未独立验证；如后续使用该扩展，保留为专项复测。
+- [x] 真实 Windows Winc 用户已明确接受 v0.30.3 整体；多轮真实反馈及修复见 WINDOWS-FEEDBACK.md。未声称每个专项操作都有独立实机证明。
 - [x] 四平台原生 runner 固定 Go + schema 可重复构建；Go unit/vet/全协议 green；发布资产重新下载逐字节相同。
 - [x] Linux 自动验收门槛：参考机上 1000 图形/1280×800 reusable frame，普通 ≤2MiB/op、透明 ≤2.5MiB/op，重复 benchmark；普通 helper RSS ≤64MiB、上述常见整页导出/重开 ≤80MiB（非 Windows DWM 数据）。保持 4000 单轴/800万像素/局部组上限。
 - [ ] Windows 记录独立 Winc/helper idle、打开、编辑、关闭内存，不假设 DWM 修复。
 - [x] 安装/卸载、版本兼容、bug-report 模板、已知限制与 [3–5分钟真机验收](QUALIFICATION.md)。
-- [ ] Windows GUI/VS Code 真机通过且无数据保真/崩溃阻塞后方发1.0.0；此期间停止自主增加功能。
+- [x] 用户明确同意基于 v0.30.3 正式发布 1.0.0，原 VS Code 专项验证仍未确认。保持功能冻结，之后仅维护。
 
 ## 明确不进 1.0 / frozen exclusions
 - 数千专业 stencil（UML/BPMN/全电子元件/网络图标等）、任意第三方图形库解释器、全 mxGraph 路由/自动布局、所有内部样式参数和像素完全等价。
@@ -45,4 +45,4 @@
 - 全 HTML/CSS 富文本 WYSIWYG、LaTeX/手绘白板、Markdown live inlining、代码符号双向导航、Mermaid/PlantUML 自动转换、PDF/JPEG/WebP 与多页打印、全深色 SVG 自适应 CSS，列为未来可选扩展。
 - Winc nightly、WebView/Electron/JVM、绕过 host 安全模型、未经批准提交外部 registry PR。
 
-**停止条件：** A/B/C 中稳定宿主可支持的必做项完成，真实双向互操作与 Windows GUI 关键验证完成，低内存/格式保真回归和远端发布校验通过，发 **1.0.0** 并进入 bugfix-only；不再以「再增加一个 shape」持续滚动。若稳定 host API 缺失，列清具体缺口和限制；核心无法验收时停在候选版等待用户选择，不伪造功能或无限开发。新增功能须独立目标。
+**最终决策：** Windows 用户接受 v0.30.3 并明确要求 **1.0.0**；在四平台回归、可复现构建及发布资产校验通过后发布，与候选可执行程序一致。官网真正反向打开已验证，原 VS Code 扩展与 Windows 独立内存数据保持未确认。发布后进入 bugfix-only；不再自主增加功能，不伪造任何专项验收。

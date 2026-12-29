@@ -655,3 +655,8 @@ The actual original Classic UI was operated with a synthetic blank document. Its
 Table and freehand are real native model objects rather than flattened images. Unknown XML survives normal source saves; unsupported exact image export and unsafe structural mutations fail closed. Layout is restricted to eligible ordinary top-level nodes in one layer (selected graph or current editable layer), with 500 nodes / 2000 edges at most. Explicit routes are retained only when a common endpoint translation is safe. The packed-helper protocol drives the exposed toolbar, actual pointer gestures and staged saves, with exact model identity checks in SVG/PNG and untouched input files.
 
 Candidate only: actual Windows Winc desktop retesting, original VS Code extension GUI interoperability and supported export comparisons remain. No autonomous fourth feature stage; subsequent work is user-tested fixes and stable-host maintenance rather than adding unlimited tools or claiming full draw.io equivalence.
+
+
+## 1.0.0 stable acceptance and maintenance
+
+The Windows user explicitly accepted 0.30.3 on 2026-12-29 and requested 1.0.0. This is a release-metadata/documentation update only; the native executable source and payloads are unchanged. The actual original web-editor reverse-open checks described in QUALIFICATION.md were performed on public synthetic fixtures; original VS Code extension reverse-open and separate Windows memory measurement are not independently confirmed. The bounded feature matrix and conservative file/geometry guards remain in force. No more autonomous feature rounds, no claim of complete draw.io equivalence, no marketplace PR. Only verified bug fixes and stable-host maintenance follow 1.0.0.

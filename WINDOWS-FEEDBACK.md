@@ -104,3 +104,8 @@ A new independent synthetic XML fixture tests two framed text-style rectangles w
 ## 0.30.3 same-type and composite retest
 
 Use independent disposable shape models. Differently sized and colored rectangles and trapezoids should each occupy only one slot. A rectangle containing a triangle and a short line is not an ordinary rectangle; scaled but proportional copies coalesce, and shifting the internal triangle creates a distinct type. Reuse both composites and inspect their child structure, relative coordinates, new blank labels and new IDs, then Undo. Also verify a strict closed inline stencil with interior stroke-only paths, where these are the actual format used. Complex unknown stencils/resources are not interpreted. No original user design or private screenshot is used; the exact source representation of the reported register-like item is not confirmed.
+
+
+## 1.0.0 final Windows acceptance
+
+The Windows user confirmed 0.30.3 worked and explicitly requested the formal 1.0.0 GitHub release on 2026-12-29. Only release metadata and documentation change. Prior feedback reports and candidate retest steps are retained as history. This is overall user acceptance, not a claim that the original VS Code extension or Windows independent memory measurements have been separately verified; see QUALIFICATION.md. Preserve feature freeze and use synthetic/sanitized bug reports for maintenance.

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.0 (stable)
+- User accepted 0.30.3 on Windows and explicitly authorized stable release. No functional changes or executable source changes versus that accepted candidate.
+- Bounded true native 58-shape palette, local Scratchpad, geometry-family reuse with safe composite/interior path structure, resizable workspace, followed theme/font, classic local menus, SVG preview, editable source/images, standard table, bounded Freehand and four finite flow/tree layouts.
+- Earlier Windows feedback addressed empty Arrange tab, font-independent chrome symbols, visible closed connectable shape recognition, and size-independent deduplication with structural distinctions.
+- Actual original web editor reopened public synthetic editable SVG/PNG; original VS Code extension reverse-open and dedicated Windows memory measurements remain independently unverified. Feature freeze; verified bug fixes/stable-host maintenance only. MITNC-1.0 project license and all third-party notices retained.
+
 ## 0.26.0 (final feature-frozen test candidate)
 - Scoped image artwork, visible layer ordering and hidden endpoint suppression; supported untransformed direct groups, ordinary/vertical/horizontal swimlanes and canonical lists. Transparent body and header, preserved complete editable model.
 - Explicit .drawio.svg/.drawio.png only; all pages and hidden data stay embedded, not redacted. Refuse unverified route or geometry.

@@ -1,5 +1,7 @@
 # Native Diagrams
 
+**1.0.0 stable release** for Winc 0.4.0. The user accepted 0.30.3 in Windows; only release metadata and documentation were updated. The original web editor reverse-open was verified on synthetic samples; original VS Code extension has not been independently qualified. Feature scope is frozen.
+
 A native Winc document-tab editor for basic diagrams.net XML diagrams. It
 supports ordinary and compressed .drawio/.dio/.drawio.xml, as well as
 editable .drawio.svg/.drawio.png model metadata. It is independently
@@ -51,8 +53,8 @@ Copy/Cut/Paste supported same-layer subgraphs and their internal connectors thro
 
 Bounded source XML (16 KiB single-line native dialog), explicit clean Reload with validation, and shared whole-label formatting/wrapping for editable PNG/SVG. Complex markup is preserved as source. No live XML synchronization; see full README for safe external XML editing.
 
-Final feature-frozen candidate v0.26: selection artwork, visible multiple layers, simple untransformed groups/containers and canonical lists. Every editable image contains all original pages and hidden/unselected content, not redacted; only .drawio.svg/.drawio.png. Actual original web editor reverse-open verified; desktop Winc Windows and VS Code qualification still pending.
+Final feature-frozen candidate v0.26: selection artwork, visible multiple layers, simple untransformed groups/containers and canonical lists. Every editable image contains all original pages and hidden/unselected content, not redacted; only .drawio.svg/.drawio.png. Actual original web editor reverse-open verified; at that historical candidate stage desktop Winc Windows and VS Code qualification were pending. Windows user later accepted 0.30.3; original VS Code extension is still independently unverified.
 
 **0.29.0 candidate**: collapsible General, Advanced, Basic, Arrows and Flowchart groups; 25 new verified common shapes; local bounded Scratchpad and current-page reusable blank-label styles. No complete stencil coverage. Ctrl+left-drag pans and Shift+wheel scrolls horizontally; the export panel uses measured font flow. See [source repository roadmap](https://github.com/EthanDot666/winc-native-diagrams/blob/main/ROADMAP.md) for specifics and limitations.
 
-The 0.30.0 candidate adds standard rectangular editable tables (1–12 rows and columns), a bounded open Freehand path, and safe horizontal/vertical flow and tree arrangements. It is the final finite feature stage, not 1.0; complex tables/stencils/layouts and online generation are not supported.
+The 0.30.0 candidate adds standard rectangular editable tables (1–12 rows and columns), a bounded open Freehand path, and safe horizontal/vertical flow and tree arrangements. That historical candidate was the final finite feature stage before the subsequent Windows feedback corrections; complex tables/stencils/layouts and online generation are not supported.
