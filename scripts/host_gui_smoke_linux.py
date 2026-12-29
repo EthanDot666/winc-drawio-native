@@ -72,7 +72,7 @@ with tempfile.TemporaryDirectory(prefix="winc-gui-synthetic-") as tmp:
     env=dict(os.environ,HOME=str(home),XDG_CONFIG_HOME=str(d/"config"),XDG_STATE_HOME=str(d/"state"),XDG_CACHE_HOME=str(d/"cache"),XDG_RUNTIME_DIR=str(runtime),LANG="C.UTF-8",LC_ALL="C.UTF-8",WINIT_UNIX_BACKEND="x11")
     def launch(path):
         log=(art/(path.name+".log")).open("wb")
-        p=subprocess.Popen([str(exe),"-n",str(path)],env=env,stdout=log,stderr=log)
+        p=subprocess.Popen([str(exe),"-n",str(work),str(path)],env=env,stdout=log,stderr=log)
         for _ in range(30):
             if p.poll() is not None:raise AssertionError(f"Winc exited: {p.returncode}")
             try:
@@ -86,6 +86,27 @@ with tempfile.TemporaryDirectory(prefix="winc-gui-synthetic-") as tmp:
     def menu(path,expect_drawio):
         p,w=launch(path)
         try:
+            # A CLI startup file can be restored in the text editor before
+            # asynchronous plugin catalogue loading. Verify the actual menu,
+            # then explicitly select the provider as the user would.
+            time.sleep(3)
+            _,tab=wait_ocr(path.stem+"-tab",lambda t,l:path.name.lower() in t.replace(" ","") and l[2]<150)
+            move(tab,3);time.sleep(.6)
+            _,entry=wait_ocr(path.stem+"-menu",lambda t,l:"open with" in t and "default" not in t)
+            move(entry);time.sleep(.7)
+            lines=ocr(path.stem+"-open-with")
+            words=" ".join(x[0].lower() for x in lines)
+            print("Actual Open With OCR:",words)
+            assert "open svg" in words and "text editor" in words,words
+            if expect_drawio:
+                assert "open draw" in words,words
+                choose=find(lines,lambda t,l:"open draw" in t)
+            else:
+                assert "open draw" not in words,words
+                choose=find(lines,lambda t,l:"open svg" in t and "preview" in t)
+            assert choose
+            move(choose,1)
+            time.sleep(1)
             if expect_drawio:
                 wait_ocr("diagram-initial",lambda t,l:"shapes" in t or "properties" in t)
                 f=screenshot("diagram-wide");span=longest_color_span(Image.open(f),(250,193,35))
@@ -94,22 +115,15 @@ with tempfile.TemporaryDirectory(prefix="winc-gui-synthetic-") as tmp:
                 subprocess.run(["xdotool","windowsize",w,"1280","800"],check=True);time.sleep(2)
                 f=screenshot("diagram-narrow");span2=longest_color_span(Image.open(f),(250,193,35));print("Actual Winc canvas span at 1280x800:",span2)
                 assert span2>=800,(span2,"narrow canvas unexpectedly cramped")
-                subprocess.run(["xdotool","windowsize",w,"2048","1152"],check=True);time.sleep(1)
             else:
                 wait_ocr("plain-preview",lambda t,l:"read-only preview" in t or "refresh" in t)
-            _,tab=wait_ocr(path.stem+"-tab",lambda t,l:path.name.lower() in t.replace(" ","") and l[2]<150)
-            move(tab,3);time.sleep(.6)
-            _,entry=wait_ocr(path.stem+"-menu",lambda t,l:"open with" in t and "default" not in t)
-            move(entry);time.sleep(.7)
-            lines=ocr(path.stem+"-open-with")
-            words=" ".join(x[0].lower() for x in lines)
-            print("Actual Open With OCR:",words)
-            assert "open svg" in words and ("text editor" in words or "text" in words),words
-            if expect_drawio:assert "open draw" in words,words
-            else:assert "open draw" not in words,words
         finally:
             p.terminate()
             try:p.wait(timeout=7)
             except subprocess.TimeoutExpired:p.kill();p.wait()
+            # The test profile contains only generated fixtures and public
+            # plugin permissions; preserve diagnostics for actual install.
+            for src in (config/"config.json",state/"state.json"):
+                if src.exists():shutil.copyfile(src,art/(path.name+"-"+src.name))
     menu(source,True);menu(plain,False)
 print("PASS: actual isolated Winc 0.4.0 installed plugin GUI, compact geometry and both real provider menus")
