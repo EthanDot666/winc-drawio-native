@@ -36,6 +36,8 @@ type Server struct {
 	ViewScale      float64
 	CompactUI      bool
 	WorkspaceTheme string
+	FollowFont     bool
+	Appearance     appearanceFollower
 	Next           int64
 }
 
@@ -493,6 +495,10 @@ func (s *Server) handle(m Message) bool {
 		t.Quality = s.Quality
 		t.NativeUI = s.CompactUI
 		t.WorkspaceTheme = s.WorkspaceTheme
+		if str(p, "page") != "svg-preview" {
+			s.refreshAppearance(true)
+			s.applyAppearance(t)
+		}
 		if t.NativeUI {
 			t.HideShapes = true
 			t.HideFormat = true
@@ -564,6 +570,7 @@ func (s *Server) handle(m Message) bool {
 			s.fail(m.ID, "Invalid canvas dimensions")
 			break
 		}
+		s.refreshAppearance(false)
 		vscale := s.ViewScale
 		if vscale <= 0 {
 			vscale = 1
@@ -761,17 +768,30 @@ func (s *Server) settings(f Fields) {
 	s.ViewScale = scale
 	s.CompactUI = compact
 	s.WorkspaceTheme = str(f, "workspaceTheme")
+	if s.WorkspaceTheme == "" {
+		s.WorkspaceTheme = "follow"
+	}
+	s.FollowFont = true
+	if v, ok := f["followWincFont"].(bool); ok {
+		s.FollowFont = v
+	}
+	if len(s.Tabs) > 0 {
+		s.refreshAppearance(true)
+	}
 	for _, t := range s.Tabs {
 		if t.Preview {
 			continue
 		}
 		t.Quality = quality
 		t.WorkspaceTheme = s.WorkspaceTheme
+		s.applyAppearance(t)
 		if t.NativeUI != compact {
 			if t.DragMode != "" {
 				t.input([]Event{{Type: "cancel"}})
 			}
 			t.NativeUI = compact
+			t.Popup = ""
+			t.ChromeFullscreen = false
 			t.NativeReady = false
 			t.NativeSections = nil
 			t.NativeActions = nil
@@ -834,8 +854,53 @@ func (s *Server) closeTab(tab int64) {
 		}
 	}
 	if !hasDiagram {
+		s.Appearance.close()
 		s.Frame = nil
 		clearFontCaches()
 		debug.FreeOSMemory()
+	}
+}
+
+func (s *Server) applyAppearance(t *Session) {
+	t.FollowPalette = nil
+	t.ChromeFont = nil
+	t.AppearanceStatus = ""
+	t.FontStatus = ""
+	if s.WorkspaceTheme == "follow" && s.Appearance.hasPalette {
+		t.FollowPalette = &s.Appearance.palette
+	}
+	if s.FollowFont {
+		t.ChromeFont = s.Appearance.font
+	}
+	if s.WorkspaceTheme == "follow" {
+		if s.Appearance.hasPalette {
+			t.AppearanceStatus = "Theme: " + s.Appearance.themeID
+		} else {
+			t.AppearanceStatus = t.tr("Theme fallback (host not resolved)", "主题回退（未识别宿主主题）")
+		}
+	} else {
+		t.AppearanceStatus = t.tr("Manual theme", "手动主题")
+	}
+	if s.FollowFont && s.Appearance.font != nil {
+		t.AppearanceStatus += fmt.Sprintf(" · %.0fpx", s.Appearance.font.size)
+		if len(s.Appearance.font.fonts) == 0 {
+			t.FontStatus = fmt.Sprintf("%s %.0fpx", t.tr("System fallback", "系统回退字体"), s.Appearance.font.size)
+			t.AppearanceStatus += t.tr(" (font fallback)", "（字体回退）")
+		} else {
+			f := s.Appearance.font.fonts[0]
+			t.FontStatus = fmt.Sprintf("%s %.0fpx · %d", fontName(f, 4), s.Appearance.font.size, staticFontWeight(f))
+		}
+	} else if s.FollowFont {
+		t.AppearanceStatus += t.tr(" · font fallback", " · 字体回退")
+	}
+
+}
+func (s *Server) refreshAppearance(force bool) {
+	if s.Appearance.refresh(force, s.WorkspaceTheme == "follow", s.FollowFont) {
+		for _, t := range s.Tabs {
+			if !t.Preview {
+				s.applyAppearance(t)
+			}
+		}
 	}
 }

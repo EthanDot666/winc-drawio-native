@@ -126,7 +126,7 @@ func (s *Session) canvasRect() Rect {
 	if s.NativeUI {
 		return Rect{0, 0, math.Max(1, s.LayoutW), math.Max(1, s.LayoutH)}
 	}
-	return Rect{s.leftW(), toolbarH, math.Max(1, s.LayoutW-s.leftW()-s.rightW()), math.Max(1, s.LayoutH-toolbarH-footerH)}
+	return Rect{s.leftW(), s.toolbarHeight(), math.Max(1, s.LayoutW-s.leftW()-s.rightW()), math.Max(1, s.LayoutH-s.toolbarHeight()-footerH)}
 }
 func (s *Session) single() *Cell { return s.graph().cells[s.only()] }
 func (s *Session) hasFillable() bool {
@@ -138,12 +138,22 @@ func (s *Session) hasFillable() bool {
 	return false
 }
 func (s *Session) buttons(w, h float64) []Button {
+	if s.FrameGraph == nil && s.Doc != nil {
+		s.FrameGraph = indexGraph(s.page())
+		defer func() { s.FrameGraph = nil }()
+	}
+	offset := s.chromeOffset()
+	h += offset
 	var out []Button
 	add := func(id, label string, r Rect, act, disabled bool) {
 		if r.Y >= toolbarH && r.Y < h-footerH && r.Y+r.H > h-footerH {
 			return
 		}
 		if r.W > 0 && r.H > 0 && r.X >= 0 && r.Y >= 0 && r.X+r.W <= w+.01 && r.Y+r.H <= h+.01 {
+			if offset > 0 && r.Y < 32 {
+				return
+			}
+			r.Y -= offset
 			out = append(out, Button{id, label, r, act, disabled})
 		}
 	}
@@ -161,7 +171,12 @@ func (s *Session) buttons(w, h float64) []Button {
 	if s.Zoom < .01 {
 		zoomCaption = fmt.Sprintf("%.3g%%", s.Zoom*100)
 	}
-	b("fit", zoomCaption, 40, 34, 54, 28, false, false)
+	zoomID := "fit"
+	if !s.NativeDescriptors {
+		zoomID = "menu:zoom"
+		zoomCaption += " ▾"
+	}
+	b(zoomID, zoomCaption, 40, 34, 54, 28, false, false)
 	b("zoom-", "−", 96, 34, 30, 28, false, false)
 	b("zoom+", "+ ", 128, 34, 30, 28, false, false)
 	x := 164.
@@ -175,10 +190,37 @@ func (s *Session) buttons(w, h float64) []Button {
 		{"select", "Select", "选择", false, s.Tool == "select", 49}, {"hand", "Pan", "平移", false, s.Tool == "hand", 43}, {"connect", "Link", "连接", insertLocked, s.Tool == "connect", 45},
 		{"grid", "Grid", "网格", locked, s.Grid, 43}, {"reload", "Reload", "重载", s.Dirty(), false, 54},
 	} {
-		if x+a.width < w-42 {
+		if x+a.width < w-110 || s.NativeDescriptors && x+a.width < w-42 {
 			b(a.id, s.tr(a.en, a.zh), x, 34, a.width, 28, a.active, a.off)
 			x += a.width + 3
 		}
+	}
+	if !s.NativeDescriptors {
+		// Keep established core shortcut positions and put additional compact
+		// tools directly after them. All actions remain reachable from menus.
+		if mw := s.classicMenuWidth(w); mw > 0 {
+			for i, m := range classicMenus {
+				b("menu:"+m.id, s.tr(m.en, m.zh), 4+float64(i)*mw, 3, mw-2, 25, s.Popup == m.id, false)
+			}
+		} else {
+			b("menu:main", s.tr("Menu ▾", "菜单 ▾"), 4, 3, 80, 25, s.Popup == "main", false)
+		}
+		for _, a := range []struct {
+			id, label   string
+			off, active bool
+		}{
+			{"chrome:front", "", !s.classicReorderable(), false}, {"chrome:back", "", !s.classicReorderable(), false},
+			{"menu:fill", "", len(s.selectedForChrome("fill")) == 0, false}, {"menu:line", "", len(s.selectedForChrome("line")) == 0, false},
+			{"chrome:shadow", "", len(s.selectedForChrome("shadow")) == 0, s.allChrome("shadow", "shadow", "1")},
+			{"menu:connection", "", len(s.selectedForChrome("arrow")) == 0, false}, {"menu:route", "", len(s.selectedForChrome("route")) == 0, false},
+		} {
+			if x+29 < w-110 {
+				b(a.id, a.label, x, 34, 29, 28, a.active, a.off)
+				x += 32
+			}
+		}
+		b("chrome:fullscreen", "", w-104, 34, 30, 28, s.ChromeFullscreen, false)
+		b("chrome:collapse", "", w-70, 34, 30, 28, s.ChromeCollapsed, false)
 	}
 	if !s.NativeDescriptors && w >= 1000 && s.singleSVG() {
 		b("previewSavedSVG", s.tr("Preview SVG", "预览 SVG"), w-532, 3, 104, 25, false, s.Dirty())
@@ -204,7 +246,7 @@ func (s *Session) buttons(w, h float64) []Button {
 		if query == "" {
 			query = s.tr("Search shapes…", "搜索图形…")
 		}
-		for !s.NativeDescriptors && len([]rune(query)) > 2 && measure(query, 12) > lw-48 {
+		for !s.NativeDescriptors && len([]rune(query)) > 2 && s.chromeMeasure(query, 12) > lw-48 {
 			query = string([]rune(query)[:len([]rune(query))-1])
 		}
 		b("shapeSearch", query, 8, 73, lw-42, 26, s.ShapeSearch != "", false)
@@ -257,7 +299,7 @@ func (s *Session) buttons(w, h float64) []Button {
 					break
 				}
 				label := fmt.Sprintf("%d. %s", i+1, s.Doc.Pages[i].label(i))
-				for !s.NativeDescriptors && len([]rune(label)) > 3 && measure(label, 12) > rw-30 {
+				for !s.NativeDescriptors && len([]rune(label)) > 3 && s.chromeMeasure(label, 12) > rw-30 {
 					label = string([]rune(label)[:len([]rune(label))-1])
 				}
 				b(fmt.Sprintf("page:%d", i), label, left+12, y, rw-24, 29, i == s.Page, false)
@@ -286,7 +328,7 @@ func (s *Session) buttons(w, h float64) []Button {
 				}
 				label := layerName(c)
 				runes := []rune(label)
-				for !s.NativeDescriptors && len(runes) > 2 && measure(string(runes), 12) > rw-132 {
+				for !s.NativeDescriptors && len(runes) > 2 && s.chromeMeasure(string(runes), 12) > rw-132 {
 					runes = runes[:len(runes)-1]
 				}
 				if len(runes) < len([]rune(label)) {
@@ -485,7 +527,7 @@ func (s *Session) buttons(w, h float64) []Button {
 		}
 		width := 130.0
 		if !s.NativeDescriptors {
-			width = math.Max(76, math.Min(150, measure(label, 12)+24))
+			width = math.Max(76, math.Min(150, s.chromeMeasure(label, 12)+24))
 		}
 		if x+width > w-160 {
 			break
@@ -528,9 +570,19 @@ func (s *Session) uiAction(id string) bool {
 		s.scrollShapes(1)
 		return true
 	case "toggleShapes":
+		if s.ChromeFullscreen {
+			s.ChromeFullscreen = false
+			s.HideFormat = s.WasHideFormat
+			s.HideShapes = s.WasHideShapes
+		}
 		s.HideShapes = !s.HideShapes
 		return true
 	case "toggleFormat":
+		if s.ChromeFullscreen {
+			s.ChromeFullscreen = false
+			s.HideFormat = s.WasHideFormat
+			s.HideShapes = s.WasHideShapes
+		}
 		s.HideFormat = !s.HideFormat
 		return true
 	}
@@ -760,22 +812,31 @@ func drawShapeGlyph(p Painter, r Rect, id string, col, fill color.NRGBA) {
 	}
 }
 func drawChrome(p Painter, s *Session, w, h float64) {
+	realPainter := p
+	offset := s.chromeOffset()
+	realH := h
+	h += offset
+	p.oy += int(math.Round(offset * p.scale))
 	r := s.canvasRect()
-	palette := workspacePalette(s.WorkspaceTheme)
+	r.Y += offset
+	palette := s.workspaceColors()
+	p.chrome = s.ChromeFont
+	realPainter.chrome = s.ChromeFont
 	uiBG, uiLine, uiDark, activeBG, uiAccent := palette.background, palette.line, palette.text, palette.active, palette.accent
 	surface, mutedChrome := palette.surface, palette.muted
 	p.rect(Rect{0, 0, w, toolbarH}, uiBG)
 	p.rect(Rect{0, 0, w, 31}, surface)
-	// Original distinctive monogram, deliberately unrelated to any vendor mark.
-	p.poly(shapePts(Rect{8, 5, 23, 23}, "round"), color.NRGBA{34, 91, 111, 255})
-	p.line(Pt{14, 22}, Pt{14, 11}, 2, white)
-	p.line(Pt{14, 11}, Pt{25, 22}, 2, white)
-	p.line(Pt{25, 22}, Pt{25, 11}, 2, white)
-	p.text(39, 21, 15, "Native Diagrams", uiDark)
-	if s.Dirty() {
-		p.text(171, 20, 12, s.tr("Unsaved • Ctrl+S", "未保存 · Ctrl+S"), palette.danger)
-	} else {
-		p.text(171, 20, 12, s.tr("Ctrl+S  Save", "Ctrl+S 保存"), mutedChrome)
+	// Winc owns the filename tab; the first row is the Classic menu bar.
+	statusX := 92.
+	if mw := s.classicMenuWidth(w); mw > 0 {
+		statusX = 4 + mw*6 + 14
+	}
+	if w > statusX+532+130 {
+		if s.Dirty() {
+			p.text(statusX, 20, 12, s.tr("Unsaved · Ctrl+S", "未保存 · Ctrl+S"), palette.danger)
+		} else {
+			p.text(statusX, 20, 12, s.tr("Ctrl+S to save", "Ctrl+S 保存"), mutedChrome)
+		}
 	}
 	p.line(Pt{0, 32}, Pt{w, 32}, 1, uiLine)
 	p.line(Pt{0, toolbarH}, Pt{w, toolbarH}, 1, uiLine)
@@ -862,7 +923,8 @@ func drawChrome(p Painter, s *Session, w, h float64) {
 	}
 	p.rect(Rect{0, h - footerH, w, footerH}, uiBG)
 	p.line(Pt{0, h - footerH}, Pt{w, h - footerH}, 1, uiLine)
-	for _, b := range s.buttons(w, h) {
+	for _, b := range s.buttons(w, realH) {
+		b.R.Y += offset
 		if strings.HasPrefix(b.ID, "shape:") {
 			if b.Active || s.Hover == b.ID {
 				p.rect(b.R, activeBG)
@@ -873,10 +935,7 @@ func drawChrome(p Painter, s *Session, w, h float64) {
 				fg = mutedChrome
 			}
 			drawShapeGlyph(p, b.R, strings.TrimPrefix(b.ID, "shape:"), fg, surface)
-			label := b.Label
-			for len([]rune(label)) > 2 && measure(label, 10) > b.R.W-2 {
-				label = string([]rune(label)[:len([]rune(label))-1])
-			}
+			label := s.ellipsizeChrome(b.Label, 10, b.R.W-2)
 			p.centered(Rect{b.R.X, b.R.Y + b.R.H - 17, b.R.W, 17}, 10, label, fg)
 		} else if strings.HasPrefix(b.ID, "set:") {
 			a := strings.Split(b.ID, ":")
@@ -894,6 +953,9 @@ func drawChrome(p Painter, s *Session, w, h float64) {
 			}
 		} else {
 			bg := uiBG
+			if b.R.Y < 32 {
+				bg = surface
+			}
 			fg := uiDark
 			if b.Active {
 				bg = activeBG
@@ -911,7 +973,10 @@ func drawChrome(p Painter, s *Session, w, h float64) {
 			if b.Active || strings.HasPrefix(b.ID, "geometry:") || strings.HasPrefix(b.ID, "tab:") {
 				p.stroke(rectPts(b.R), .7, uiLine, true, false)
 			}
-			p.centered(b.R, 12, b.Label, fg)
+			if b.R.Y >= 34 && b.R.Y < toolbarH && toolbarIcon(p, b, fg) {
+			} else {
+				p.centered(b.R, 12, b.Label, fg)
+			}
 		}
 	}
 	// A visible splitter is also the hit zone; Winc 0.4 cannot expose
@@ -942,9 +1007,20 @@ func drawChrome(p Painter, s *Session, w, h float64) {
 		if len([]rune(t)) > 54 {
 			t = string([]rune(t)[:53]) + "…"
 		}
-		width := math.Min(r.W-20, measure(t, 11)+20)
+		width := math.Min(r.W-20, s.chromeMeasure(t, 11)+20)
 		hint := Rect{r.X + 10, r.Y + r.H - 26, width, 20}
 		p.rect(hint, uiBG)
 		p.centered(hint, 11, t, mutedChrome)
 	}
+	if s.Popup == "" && s.Hover != "" {
+		if help := s.toolbarHelp(s.Hover); help != "" {
+			tw := math.Min(w-8, s.chromeMeasure(help, 12)+14)
+			tx := limit(s.Pointer.X-tw/2, 4, math.Max(4, w-tw-4))
+			rr := Rect{tx, toolbarH + 4, tw, 22}
+			p.rect(rr, palette.surface)
+			p.stroke(rectPts(rr), 1, uiLine, true, false)
+			p.centered(rr, 12, help, uiDark)
+		}
+	}
+	drawClassicPopup(realPainter, s)
 }

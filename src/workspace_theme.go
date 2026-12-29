@@ -46,8 +46,7 @@ func workspacePalette(name string) chromePalette {
 		return chromePalette{chromeRGB(0x26282C), chromeRGB(0x1F2125), chromeRGB(0x35383D), chromeRGB(0x464A50), chromeRGB(0xDEE1E6), chromeRGB(0xA5ACB7), chromeRGB(0x84BCF8), chromeRGB(0x2E4155), chromeRGB(0xF08A82), chromeRGB(0x9299A3)}
 	}
 	if base, ok := workspaceThemes[name]; ok {
-		card, frame, surface, fg, muted, accent, danger := chromeRGB(base.card), chromeRGB(base.frame), chromeRGB(base.popup), chromeRGB(base.text), chromeRGB(base.muted), chromeRGB(base.accent), chromeRGB(base.danger)
-		return chromePalette{card, surface, frame, chromeMix(card, fg, .18), fg, muted, accent, chromeMix(card, accent, .17), danger, chromeMix(card, fg, .42)}
+		return paletteFromBase(base)
 	}
 	return chromePalette{uiBG, white, panel, uiLine, uiDark, muted, uiAccent, activeBG, chromeRGB(0xAD4034), chromeRGB(0xA4ABB3)}
 }
@@ -73,4 +72,9 @@ func (p chromePalette) activeText() color.NRGBA {
 		return p.accent
 	}
 	return p.text
+}
+
+func paletteFromBase(base chromeBase) chromePalette {
+	card, frame, surface, fg, muted, accent, danger := chromeRGB(base.card), chromeRGB(base.frame), chromeRGB(base.popup), chromeRGB(base.text), chromeRGB(base.muted), chromeRGB(base.accent), chromeRGB(base.danger)
+	return chromePalette{card, surface, frame, chromeMix(card, fg, .18), fg, muted, accent, chromeMix(card, accent, .17), danger, chromeMix(card, fg, .42)}
 }

@@ -64,7 +64,7 @@ func (s *Session) shapeColumns() int {
 	}
 	return max(3, int((s.leftW()-20)/66))
 }
-func (s *Session) shapeRows() int { return max(1, int((s.LayoutH-footerH-110-36)/64)) }
+func (s *Session) shapeRows() int { return max(1, int((s.LayoutH+s.chromeOffset()-footerH-110-36)/64)) }
 func (s *Session) scrollShapes(d int) {
 	cols := s.shapeColumns()
 	maxRow := max(0, (len(s.catalog())+cols-1)/cols-s.shapeRows())

@@ -5,7 +5,7 @@ import "math"
 const sidebarHitRadius = 5.
 
 func (s *Session) sidebarAt(q Pt) string {
-	if s.NativeUI || q.Y < toolbarH || q.Y >= s.LayoutH-footerH {
+	if s.NativeUI || q.Y < s.toolbarHeight() || q.Y >= s.LayoutH-footerH {
 		return ""
 	}
 	l, r := s.panelWidths()

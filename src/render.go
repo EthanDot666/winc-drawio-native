@@ -30,7 +30,8 @@ var (
 )
 
 type Painter struct {
-	im *image.NRGBA
+	chrome *chromeTypography
+	im     *image.NRGBA
 	// All output pixels are opaque: RGBA and NRGBA have identical memory
 	// representations at alpha=255. Alias the single raster for vector/text
 	// fast paths, without allocating a second frame.
@@ -268,13 +269,28 @@ func measure(t string, sz int) float64 {
 	return float64(n) / 64
 }
 func (p Painter) text(x, y, size float64, t string, c color.NRGBA) {
+	if p.chrome != nil {
+		size = p.chrome.textSize(size, 0)
+	}
+	p.textRaw(x, y, size, t, c)
+}
+func (p Painter) textRaw(x, y, size float64, t string, c color.NRGBA) {
 	sz := int(math.Round(size * p.scale))
+	px, py := p.point(x, y)
+	d := font.Drawer{Dst: p.rgba, Src: image.NewUniform(c), Dot: fixed.P(px, py)}
+	if p.chrome != nil {
+		for _, r := range t {
+			if f := p.chrome.face(sz, r); f != nil {
+				d.Face = f
+				d.DrawString(string(r))
+			}
+		}
+		return
+	}
 	a := getFaces(sz)
 	if len(a) == 0 {
 		return
 	}
-	px, py := p.point(x, y)
-	d := font.Drawer{Dst: p.rgba, Src: image.NewUniform(c), Dot: fixed.P(px, py)}
 	for _, r := range t {
 		d.Face = glyphFace(a, r)
 		d.DrawString(string(r))
@@ -284,14 +300,18 @@ func (p Painter) centered(r Rect, size float64, t string, c color.NRGBA) {
 	if r.W <= 0 || r.H <= 0 {
 		return
 	}
-	s := int(math.Round(size * p.scale))
+	if p.chrome != nil {
+		size = p.chrome.textSize(size, math.Max(7, r.H-4))
+	}
+	sz := int(math.Round(size * p.scale))
+	width := func(v string) float64 { return chromeMeasure(p.chrome, v, sz) }
 	maxw := r.W * p.scale
 	var lines []string
 	for _, line := range strings.Split(t, "\n") {
 		var b strings.Builder
 		w := 0.
 		for _, ch := range line {
-			cw := measure(string(ch), s)
+			cw := width(string(ch))
 			if w+cw > maxw && b.Len() > 0 {
 				lines = append(lines, b.String())
 				b.Reset()
@@ -307,13 +327,22 @@ func (p Painter) centered(r Rect, size float64, t string, c color.NRGBA) {
 		lines = lines[:lim]
 		lines[lim-1] += "…"
 	}
+	// Trim ellipsis overflow when a larger followed font needs the room.
+	if p.chrome != nil {
+		for i, l := range lines {
+			rs := []rune(l)
+			for len(rs) > 0 && width(string(rs)) > maxw {
+				rs = rs[:len(rs)-1]
+			}
+			lines[i] = string(rs)
+		}
+	}
 	y := r.Y + r.H/2 - float64(len(lines)-1)*size*.62 + size*.34
 	for _, l := range lines {
-		p.text(r.X+(r.W-measure(l, s)/p.scale)/2, y, size, l, c)
+		p.textRaw(r.X+(r.W-width(l)/p.scale)/2, y, size, l, c)
 		y += size * 1.25
 	}
 }
-
 func drawShape(c *Cell) (string, bool) { return shapeFromStyle(styleMap(c.Style)) }
 func shapeFromStyle(s map[string]string) (string, bool) {
 	if laneStyle(s) {
@@ -692,7 +721,7 @@ func drawGraph(p Painter, s *Session, logicalW, logicalH, minX, minY float64) {
 		if r.W <= 0 || r.H <= 0 {
 			continue
 		}
-		if !hasTransformStyle(c.Style) && (r.X+r.W < minX || r.Y+r.H < minY || r.X > logicalW || r.Y > logicalH) {
+		if styleValue(c.Style, "shadow") != "1" && !hasTransformStyle(c.Style) && (r.X+r.W < minX || r.Y+r.H < minY || r.X > logicalW || r.Y > logicalH) {
 			shape := styleValue(c.Style, "shape")
 			if shape != "wedgeCallout" && shape != "umlActor" {
 				continue
@@ -713,6 +742,9 @@ func drawGraph(p Painter, s *Session, logicalW, logicalH, minX, minY float64) {
 			lb := generalLabelRect(r, sh, st, size, s.Zoom)
 			x, y := math.Min(box.X, lb.X), math.Min(box.Y, lb.Y)
 			box = Rect{x, y, math.Max(box.X+box.W, lb.X+lb.W) - x, math.Max(box.Y+box.H, lb.Y+lb.H) - y}
+		}
+		if st["shadow"] == "1" && plainShadowShape(c, st) {
+			box = shadowBounds(r, st, s.Zoom)
 		}
 		if box.X+box.W < minX || box.Y+box.H < minY || box.X > logicalW || box.Y > logicalH {
 			continue
@@ -741,6 +773,9 @@ func drawGraph(p Painter, s *Session, logicalW, logicalH, minX, minY float64) {
 		if !ok {
 			fill = color.NRGBA{255, 247, 237, 255}
 			stroke = color.NRGBA{234, 88, 12, 255}
+		}
+		if st["shadow"] == "1" && plainShadowShape(c, st) {
+			drawShadow(p, r, st, s.Zoom)
 		}
 		overall, fillOpacity, lineOpacity := shapeOpacity(st)
 		sw := math.Max(.9, math.Min(12, num(st["strokeWidth"], 1)*s.Zoom))

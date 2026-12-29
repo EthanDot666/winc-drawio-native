@@ -30,6 +30,15 @@ type Snapshot struct {
 	Page  int
 }
 type Session struct {
+	FontStatus                                                      string
+	AppearanceStatus                                                string
+	FollowPalette                                                   *chromePalette
+	ChromeFont                                                      *chromeTypography
+	Popup, PopupHover                                               string
+	PopupX, PopupY                                                  float64
+	PopupScroll                                                     int
+	ChromeCollapsed, ChromeFullscreen, WasHideShapes, WasHideFormat bool
+
 	InlinePreview, PreviewRequested                   bool
 	LeftWidth, RightWidth                             float64
 	SidebarStartX, SidebarStartWidth, SidebarOriginal float64
@@ -356,7 +365,7 @@ func (s *Session) textAsk() {
 }
 func (s *Session) button(id string) {
 	s.sanitizeSelection()
-	if s.exportAction(id) || s.foldAction(id) || s.pageManagement(id) || s.pageAction(id) || s.layerAction(id) || s.groupAction(id) || s.arrangeAction(id) || s.transformAction(id) || s.uiAction(id) {
+	if s.chromeAction(id) || s.exportAction(id) || s.foldAction(id) || s.pageManagement(id) || s.pageAction(id) || s.layerAction(id) || s.groupAction(id) || s.arrangeAction(id) || s.transformAction(id) || s.uiAction(id) {
 		return
 	}
 	switch id {
@@ -498,6 +507,9 @@ func (s *Session) input(events []Event) {
 			s.sanitizeSelection()
 		}
 		q := Pt{e.X, e.Y}
+		if s.popupEvent(e, q) {
+			continue
+		}
 		if s.sidebarEvent(e, q) {
 			continue
 		}
@@ -506,7 +518,7 @@ func (s *Session) input(events []Event) {
 		case "pinch":
 			s.zoomAt(e.Factor, e.X, e.Y)
 		case "wheel":
-			if e.X < s.leftW() && e.Y >= toolbarH && e.Y < s.LayoutH-footerH {
+			if e.X < s.leftW() && e.Y >= s.toolbarHeight() && e.Y < s.LayoutH-footerH {
 				if e.Dy > 0 {
 					s.scrollShapes(1)
 				} else if e.Dy < 0 {

@@ -4,7 +4,7 @@
   "type": "code",
   "id": "dot.drawio-native",
   "name": "Native Diagrams",
-  "version": "0.27.3",
+  "version": "0.28.0",
   "winc": ">=0.4.0,<0.5.0",
   "license": "LicenseRef-MITNC-1.0",
   "description": "Independent native diagram editor for Winc with native UI controls, draw.io file compatibility, and no WebView",
@@ -118,10 +118,11 @@
       {
         "key": "workspaceTheme",
         "title": "Workspace colors",
-        "description": "Select the same palette as Winc manually. Stable 0.4 does not send the current theme to full-pane canvas plugins. White paper and explicit document colors remain unchanged.",
+        "description": "Follow Winc reads only its confirmed installation data/config.json theme fields and selected themes/<id>.json (local, read-only; never scans or uploads). Choose a manual preset to disable theme reading. Document colors remain unchanged.",
         "type": "choice",
-        "default": "light",
+        "default": "follow",
         "options": [
+          "follow",
           "light",
           "dark",
           "winc-day",
@@ -142,6 +143,7 @@
           "veil-umber"
         ],
         "optionLabels": [
+          "Follow Winc (read-only) / 跟随 Winc（只读）",
           "Light (legacy)",
           "Dark (legacy)",
           "Winc Daylight / Winc 晴昼",
@@ -161,6 +163,13 @@
           "Night Veil / 夜幕",
           "Umber Veil / 檀幕"
         ]
+      },
+      {
+        "key": "followWincFont",
+        "title": "Follow Winc interface font",
+        "description": "Read ui.font, ui.size and ui.fontWeight from the same verified Winc config. Resolve only the selected local font; large sizes fit controls, unavailable faces use a fallback. Does not change diagram text or exports.",
+        "type": "boolean",
+        "default": true
       },
       {
         "key": "rasterQuality",

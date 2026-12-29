@@ -4,7 +4,7 @@
   "type": "code",
   "id": "dot.drawio-native",
   "name": "Native Diagrams",
-  "version": "0.27.3",
+  "version": "0.28.0",
   "winc": ">=0.4.0,<0.5.0",
   "license": "LicenseRef-MITNC-1.0",
   "description": "Independent native diagram editor for Winc with native UI controls, draw.io file compatibility, and no WebView",
@@ -77,24 +77,24 @@
     ],
     "binaries": {
       "linux-x64": {
-        "url": "https://github.com/EthanDot666/winc-native-diagrams/releases/download/v0.27.3/winc-native-diagrams-0.27.3-linux-x64.zip",
-        "size": 2457464,
-        "sha256": "ae3c1fe13d631df6ee1c3abe79f70655b98ce5f538573bbe127cb553f2fee657"
+        "url": "https://github.com/EthanDot666/winc-native-diagrams/releases/download/v0.28.0/winc-native-diagrams-0.28.0-linux-x64.zip",
+        "size": 2627920,
+        "sha256": "6791cdfba78923b7aa5058ad07709ef9fcaf8fe4156852f3c02b5a7f148ede36"
       },
       "windows-x64": {
-        "url": "https://github.com/EthanDot666/winc-native-diagrams/releases/download/v0.27.3/winc-native-diagrams-0.27.3-windows-x64.zip",
-        "size": 2527175,
-        "sha256": "00db1c5b8738a03647df2f45d79fc69c48743690f1275bb9ce6f5f1641ca3b05"
+        "url": "https://github.com/EthanDot666/winc-native-diagrams/releases/download/v0.28.0/winc-native-diagrams-0.28.0-windows-x64.zip",
+        "size": 2616158,
+        "sha256": "7a3df74c93d9a5fbf5bd751c886964e975726a362cf075e9f53a4cca5097e186"
       },
       "linux-arm64": {
-        "url": "https://github.com/EthanDot666/winc-native-diagrams/releases/download/v0.27.3/winc-native-diagrams-0.27.3-linux-arm64.zip",
-        "size": 2241305,
-        "sha256": "d93cdcafe5380a5f0fc8b8fb5380a9012671202de7abf234f30f7dd3c65e23c9"
+        "url": "https://github.com/EthanDot666/winc-native-diagrams/releases/download/v0.28.0/winc-native-diagrams-0.28.0-linux-arm64.zip",
+        "size": 2395341,
+        "sha256": "07651f9336701cda3b3658f3c666b1a94ef952effa972c8914a82a28e0a3c866"
       },
       "windows-arm64": {
-        "url": "https://github.com/EthanDot666/winc-native-diagrams/releases/download/v0.27.3/winc-native-diagrams-0.27.3-windows-arm64.zip",
-        "size": 2287012,
-        "sha256": "248ab28ba9838c85ae36571928af5f3e9ad7ee042805c817137b7c1964ee5795"
+        "url": "https://github.com/EthanDot666/winc-native-diagrams/releases/download/v0.28.0/winc-native-diagrams-0.28.0-windows-arm64.zip",
+        "size": 2368341,
+        "sha256": "1b89f10e4a1d2e12175c0db8daf328e52e651c9324544008864170f249c654a2"
       }
     }
   },
@@ -140,10 +140,11 @@
       {
         "key": "workspaceTheme",
         "title": "Workspace colors",
-        "description": "Select the same palette as Winc manually. Stable 0.4 does not send the current theme to full-pane canvas plugins. White paper and explicit document colors remain unchanged.",
+        "description": "Follow Winc reads only its confirmed installation data/config.json theme fields and selected themes/<id>.json (local, read-only; never scans or uploads). Choose a manual preset to disable theme reading. Document colors remain unchanged.",
         "type": "choice",
-        "default": "light",
+        "default": "follow",
         "options": [
+          "follow",
           "light",
           "dark",
           "winc-day",
@@ -164,6 +165,7 @@
           "veil-umber"
         ],
         "optionLabels": [
+          "Follow Winc (read-only) / 跟随 Winc（只读）",
           "Light (legacy)",
           "Dark (legacy)",
           "Winc Daylight / Winc 晴昼",
@@ -183,6 +185,13 @@
           "Night Veil / 夜幕",
           "Umber Veil / 檀幕"
         ]
+      },
+      {
+        "key": "followWincFont",
+        "title": "Follow Winc interface font",
+        "description": "Read ui.font, ui.size and ui.fontWeight from the same verified Winc config. Resolve only the selected local font; large sizes fit controls, unavailable faces use a fallback. Does not change diagram text or exports.",
+        "type": "boolean",
+        "default": true
       },
       {
         "key": "rasterQuality",

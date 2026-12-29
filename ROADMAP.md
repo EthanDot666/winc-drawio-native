@@ -1,4 +1,4 @@
-# Native Diagrams development roadmap (historical; feature scope frozen v0.26)
+# Native Diagrams development roadmap (bounded three-stage Classic additions, after v0.27.3)
 
 Goal: an independent, low-memory native Winc diagram editor with progressively
 broader draw.io file compatibility and editing behavior. Do not embed a browser,
@@ -6,6 +6,24 @@ Electron, WebView2, a server, Node, or a JVM. Use stable Winc APIs, maintain the
 Git history, and make no claim of full parity until demonstrated. The official
 online editor is a usability and format reference, not a source of copied code
 or branding.
+
+## Finite follow-up scope approved after v0.27.3
+
+This is not a promise of total draw.io parity. See official [Classic toolbar](https://www.drawio.com/docs/manual/editor/toolbars/) and [local menus](https://www.drawio.com/docs/manual/editor/menus/).
+
+| Stage / control | Supported bounded behavior / acceptance |
+|---|---|
+| 1: File | Local export SVG/PNG (with or without model, existing conservative scope), source XML, reload and clean SVG preview; explicit Winc instructions for creating/opening/saving. No fake programmatic open/Save As, online share, print, library import or server storage. |
+| 1: Edit | Undo/redo, delete with guard, in-tab copy/cut/paste, edit label, select/clear editable direct-layer artwork; a style submenu exposes fill/line colors, shadow and supported connectors. All real actions are disabled or refused for unsafe selections; no placeholder fake commands. |
+| 1: View | Left/right toggle, layers/pages, grid/paper view, fit drawing/paper and zoom presets; full canvas hides both sidebars and restores prior visibility; collapse menu row frees 32 logical px (the host window itself does not enter fullscreen). |
+| 1: Arrange | Same-parent editable top-level z-order; existing group/ungroup/align/distribute/snap safe subsets. Other layout is stage 3. |
+| 1: Settings / Help | Local view options, actual host plugin settings instructions and followed appearance status; no fake theme editor or network call. |
+| 1: Toolbar | Original native icons for undo/redo/delete, compact view, fill/line colors, layer order, shadow (ordinary opaque untransformed rectangle only), start/end styles for supported connectors, straight polyline / orthogonal switching while retaining explicit intermediate points and endpoint/anchor IDs. |
+| 1: Appearance | Verified installed-plugin-root read-only current Winc appearance, including custom palettes and UI font/size, supported Windows system-mode precedence; manual options remain. Synthetic data and hostile path/size tests, no unrelated configuration scan; theme/font does not change model or image exports. |
+| 2 (pending) | Scratchpad, current diagram shapes/styles, and bounded General/Advanced/Basic/Arrows/Flowchart categories. |
+| 3 (pending) | Local Insert, bounded table and freehand tools and a constrained automatic layout implementation. No AI Generate, server sharing or implicit network usage. |
+
+Stage 1 stops after actual binary/menu, undo, source round-trip, image, view/DPI, configuration security, four-platform CI and user-facing candidate. Windows Winc GUI acceptance remains separate; no new shape library, table, freehand or automatic layout code enters this round.
 
 ## 2026-12-28 reference session
 

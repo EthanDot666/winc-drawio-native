@@ -175,6 +175,11 @@ func drawingBoundsGraph(g *graphIndex) Rect {
 			r := absRect(c, m)
 			st := styleMap(c.Style)
 			sh, _ := drawShape(c)
+			if st["shadow"] == "1" && plainShadowShape(c, st) {
+				b := shadowBounds(r, st, 1)
+				add(b.X, b.Y)
+				add(b.X+b.W, b.Y+b.H)
+			}
 			q, details := transformedShape(r, sh, st)
 			pad := math.Max(.5, num(st["strokeWidth"], 1)/2)
 			for _, pt := range q {
@@ -274,7 +279,7 @@ func canExportGraph(p *Page, g *graphIndex) error {
 		included[c.ID] = true
 	}
 	allowed := map[string]bool{}
-	for _, k := range strings.Fields("rounded whiteSpace html fillColor strokeColor fontColor fontSize fontStyle align verticalAlign shape text ellipse rhombus triangle hexagon note strokeWidth dashed startArrow endArrow startSize endSize startFill endFill edgeStyle entryX entryY entryDx entryDy exitX exitY exitDx exitDy") {
+	for _, k := range strings.Fields("rounded whiteSpace html fillColor strokeColor fontColor fontSize fontStyle align verticalAlign shape text ellipse rhombus triangle hexagon note strokeWidth dashed startArrow endArrow startSize endSize startFill endFill edgeStyle shadow entryX entryY entryDx entryDy exitX exitY exitDx exitDy") {
 		allowed[k] = true
 	}
 	m := g.cells
@@ -339,6 +344,9 @@ func canExportGraph(p *Page, g *graphIndex) error {
 			}
 		}
 		for k, v := range st {
+			if k == "shadow" && v != "0" && (v != "1" || !plainShadowShape(c, st) || !exportLayer(g.cells[c.Parent]) || len(g.children[c.ID]) > 0) {
+				return errors.New("Only simple opaque rectangle shadows can be image-exported; save as .drawio")
+			}
 			if !allowed[k] && !generalExportStyle(c, sh, k, v) && !exportContextStyle(g, c, sh, k, v) {
 				return fmt.Errorf("style %s is not supported in image export; save as .drawio", k)
 			}
@@ -549,6 +557,17 @@ func exportSVG(g *graphIndex, data []byte, r Rect, bg color.NRGBA) ([]byte, erro
 		if sh == "text" {
 			fill = parseColor(st["fillColor"], transparent)
 			stroke = parseColor(st["strokeColor"], transparent)
+		}
+		if st["shadow"] == "1" && plainShadowShape(c, st) {
+			var paths [65]strings.Builder
+			shadowTiles(r, st, 1, func(q Rect, a uint8) {
+				fmt.Fprintf(&paths[a], "M%s %sh%sv%sh-%sZ", fmtNum(q.X), fmtNum(q.Y), fmtNum(q.W), fmtNum(q.H), fmtNum(q.W))
+			})
+			for a := 1; a < len(paths); a++ {
+				if paths[a].Len() > 0 {
+					fmt.Fprintf(&b, "<path d=\"%s\" fill=\"#000000\" fill-opacity=\"%s\"/>", paths[a].String(), svgOpacity(float64(a)/255))
+				}
+			}
 		}
 		overall, fo, so := shapeOpacity(st)
 		grouped := overall < 1 && st["opacityGroup"] == "1"
