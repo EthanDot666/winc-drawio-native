@@ -34,7 +34,7 @@ func TestOfficialTextLinesInterchange(t *testing.T) {
 		updateStyle(c, "fontColor", "#dd0000")
 		updateStyle(c, "fontStyle", "15")
 		before := s.data()
-		svg, _, e := s.saveBytes("text.drawio.svg")
+		svg, expectedSVG, e := fixtureImage(t, s, "text.drawio.svg")
 		if e != nil {
 			t.Fatal(name, e)
 		}
@@ -58,10 +58,13 @@ func TestOfficialTextLinesInterchange(t *testing.T) {
 			t.Fatal("SVG must preserve two left-aligned lines at 12px size", name)
 		}
 		extracted, e := extractModel(svg)
-		if e != nil || !bytes.Equal(before, extracted) {
+		if e != nil || !bytes.Equal(expectedSVG, extracted) {
 			t.Fatal(name, "embedded SVG changed model", e)
 		}
-		pix, _, e := s.saveBytes("text.drawio.png")
+		pix, pngModel, e := s.saveBytes("text.drawio.png")
+		if !bytes.Equal(before, pngModel) {
+			t.Fatal("PNG changed full model")
+		}
 		if e != nil {
 			t.Fatal(name, e)
 		}

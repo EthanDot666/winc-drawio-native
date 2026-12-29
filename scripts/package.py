@@ -68,7 +68,7 @@ def main():
     elif m["main"].get("binaries")!=pins or (ROOT/"plugin.json").read_bytes()!=manifest_bytes(portable_manifest(m)):
         raise SystemExit("Reproducibility/legacy-manifest mismatch. Do not release.")
     archive=out/f"winc-native-diagrams-{version}.zip"
-    docs=[(name,(ROOT/name).read_bytes(),0o644) for name in ("README.md","README.zh-CN.md")]
+    docs=[(name,(ROOT/name).read_bytes(),0o644) for name in ("README.md","README.zh-CN.md","WINDOWS-FEEDBACK.md")]
     package(archive,docs+license_items+portable+[("plugin.json",manifest_bytes(portable_manifest(m)),0o644)])
     files=sorted([archive.name]+[pathlib.PurePosixPath(v["url"]).name for v in pins.values()])
     (out/f"SHA256SUMS-{version}.txt").write_bytes("".join(f"{digest(out/name)}  {name}\n" for name in files).encode("ascii"))

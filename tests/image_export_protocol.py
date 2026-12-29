@@ -67,11 +67,18 @@ with tempfile.TemporaryDirectory() as dir:
         render(tab,click(75,684)+click(75,684))
         Image.frombytes("RGBA",(1000,700),frame.read_bytes()).save(root/"docs/screenshots/editable-image-reopen.png")
         for j,outExt in enumerate(("svg","png")):
-            dest=d/("native.drawio."+outExt);dest.touch()
-            serial+=1
-            req(serial,"winc/save",dict(page="diagram",tab=tab,path=str(dest),version=v,saveToken="opaque",output=dict(path=str(dest),token=500+j,maxBytes=16777216)))
-            r=get(id=serial)["result"];assert r["bytes"]==dest.stat().st_size and orig.read_bytes()==initial
-            assert semantic(embedded(dest))==expected
+            dest=d/(f"native-{index}.drawio."+outExt)
+            if outExt=="svg":
+                render(tab,click(718,15));render(tab,click(887,399));r=get(method="winc/showInput")
+                send(dict(id=r["id"],result={"value":dest.name}));get(method="winc/redrawCanvas")
+                assert dest.exists() and orig.read_bytes()==initial
+                assert len(embedded(dest).findall("diagram"))==1
+                assert semantic(embedded(dest).findall("diagram")[0])==semantic(embedded(orig).findall("diagram")[2])
+            else:
+                dest.touch();serial+=1
+                req(serial,"winc/save",dict(page="diagram",tab=tab,path=str(dest),version=v,saveToken="opaque",output=dict(path=str(dest),token=500+j,maxBytes=16777216)))
+                r=get(id=serial)["result"];assert r["bytes"]==dest.stat().st_size and orig.read_bytes()==initial
+                assert semantic(embedded(dest))==expected
             if outExt=="svg":assert dest.read_bytes().count(b"<polygon")==7
             elif os.environ.get("ND_EXPORT_FIXTURE_DIR"):
                 import shutil;shutil.copyfile(dest,pathlib.Path(os.environ["ND_EXPORT_FIXTURE_DIR"])/dest.name)
@@ -86,4 +93,4 @@ with tempfile.TemporaryDirectory() as dir:
         except (OSError,StopIteration): pass
         note("winc/pageClosed",{"page":"diagram","tab":tab})
     note("winc/exit",{});p.wait(timeout=5);assert p.returncode==0
-print("PASS: actual official SVG/PNG; full five-page XML; native staged exports and reopened native images")
+print("PASS: actual official SVG/PNG; single-page SVG and full multi-page PNG XML; native staged exports and reopened native images")

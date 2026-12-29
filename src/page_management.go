@@ -309,6 +309,10 @@ func (s *Session) pageManagement(id string) bool {
 		}
 		return true
 	case "pageDuplicate":
+		if s.singleSVG() {
+			s.Message = s.tr("SVG allows only one page; use .drawio for multiple pages", "SVG 仅支持一页；多页请另存为 .drawio")
+			return true
+		}
 		s.change(func() {
 			if e := s.Doc.duplicatePage(s.Page); e != nil {
 				s.Message = e.Error()

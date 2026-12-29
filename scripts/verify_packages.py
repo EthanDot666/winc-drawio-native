@@ -44,7 +44,7 @@ for target,pin in sorted(pins.items()):
     print("Verified",target,p.stat().st_size)
 p=out/f"winc-native-diagrams-{version}.zip"
 data=contents(p)
-assert set(data)==notices|{"README.md","README.zh-CN.md","plugin.json","bin/drawio-native","bin/drawio-native.exe"}
+assert set(data)==notices|{"README.md","README.zh-CN.md","WINDOWS-FEEDBACK.md","plugin.json","bin/drawio-native","bin/drawio-native.exe"}
 assert data["plugin.json"]==manifest_bytes(portable_manifest(m))==(ROOT/"plugin.json").read_bytes()
 for n in notices:assert data[n]==(PLUGIN/n).read_bytes()
 for system in ("windows","linux"):

@@ -140,6 +140,9 @@ func (s *Session) buttons(w, h float64) []Button {
 			x += a.width + 3
 		}
 	}
+	if w >= 790 {
+		b("paperOptions", s.tr("Paper size", "画布尺寸"), w-421, 3, 90, 25, false, false)
+	}
 	if w >= 670 {
 		b("openExport", s.tr("Export", "导出"), w-327, 3, 92, 25, s.PropertyTab == "export", false)
 		b("sourceXML", "XML", w-231, 3, 45, 25, false, false)
@@ -197,7 +200,7 @@ func (s *Session) buttons(w, h float64) []Button {
 		}
 		if tab == "pages" {
 			half := (rw - 26) / 2
-			b("pageDuplicate", s.tr("Duplicate page", "复制当前页"), left+12, 135, rw-24, 29, false, locked || len(s.Doc.Pages) >= 200)
+			b("pageDuplicate", s.tr("Duplicate page", "复制当前页"), left+12, 135, rw-24, 29, false, locked || s.singleSVG() || len(s.Doc.Pages) >= 200)
 			b("renamePage", s.tr("Rename page…", "重命名…"), left+12, 170, rw-24, 29, false, locked)
 			b("pageEarlier", s.tr("Move left", "向前移动"), left+12, 205, half, 29, false, locked || s.Page == 0)
 			b("pageLater", s.tr("Move right", "向后移动"), left+14+half, 205, half, 29, false, locked || s.Page == len(s.Doc.Pages)-1)
@@ -258,6 +261,10 @@ func (s *Session) buttons(w, h float64) []Button {
 			b("export:transparent", s.tr("Transparent background", "透明背景"), left+12, 200, rw-24, 29, s.ExportTransparent, false)
 			b("export:border", s.tr("Border ", "边距 ")+strconv.Itoa(s.ExportBorder)+" px", left+12, 259, rw-24, 29, false, false)
 			b("export:selection", s.tr("Selected artwork", "选区图形"), left+12, 300, rw-24, 29, s.ExportSelection, no)
+			b("export:svg", "SVG", left+12, 350, half, 29, false, s.Path == "")
+			b("export:png", "PNG", left+14+half, 350, half, 29, false, s.Path == "")
+			b("export:editable-svg", s.tr("Editable SVG (page)", "可编辑 SVG（当前页）"), left+12, 385, rw-24, 29, false, s.Path == "")
+			b("export:editable-png", s.tr("Editable PNG (all pages)", "可编辑 PNG（所有页）"), left+12, 420, rw-24, 29, false, s.Path == "")
 		} else if no {
 			half := (rw - 26) / 2
 			b("grid", s.tr("Grid", "网格"), left+12, 132, half, 29, s.Grid, locked)
@@ -419,7 +426,7 @@ func (s *Session) buttons(w, h float64) []Button {
 	}
 	// Actual page tabs / navigation, not a status line masquerading as tabs.
 	y := h - footerH
-	b("addPage", "+", 5, y+3, 28, 26, false, locked)
+	b("addPage", "+", 5, y+3, 28, 26, false, locked || s.singleSVG())
 	b("prev", "‹", 37, y+3, 25, 26, false, s.Page == 0)
 	b("next", "›", 64, y+3, 25, 26, false, s.Page == len(s.Doc.Pages)-1)
 	x = 94
@@ -433,22 +440,30 @@ func (s *Session) buttons(w, h float64) []Button {
 			label = string([]rune(label)[:14]) + "…"
 		}
 		width := math.Max(76, math.Min(150, measure(label, 12)+24))
-		if x+width > w-80 {
+		if x+width > w-160 {
 			break
 		}
 		b(fmt.Sprintf("page:%d", i), label, x, y+2, width, 28, i == s.Page, false)
 		x += width + 3
 	}
-	if x+76 < w-80 {
+	if x+76 < w-160 {
 		b("renamePage", s.tr("Rename", "重命名"), x, y+3, 70, 26, false, locked)
 	}
 	if w >= 670 {
+		b("pageDelete", s.tr("Delete page", "删除页"), w-155, y+3, 75, 26, false, locked || len(s.Doc.Pages) <= 1)
 		b("pageManage", s.tr("Pages…", "页面…"), w-75, y+3, 70, 26, s.PropertyTab == "pages", false)
+	} else if w >= 300 {
+		b("pageDelete", s.tr("Delete page", "删除页"), w-80, y+3, 75, 26, false, locked || len(s.Doc.Pages) <= 1)
 	}
 	return out
 }
 func (s *Session) uiAction(id string) bool {
 	switch id {
+	case "paperOptions":
+		s.Selected = map[string]bool{}
+		s.PropertyTab = "style"
+		s.HideFormat = false
+		return true
 	case "shapeSearch":
 		s.Ask = &Ask{Kind: "shapeSearch", Value: s.ShapeSearch, Page: s.Page, Rev: s.Version}
 		return true

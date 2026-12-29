@@ -137,6 +137,10 @@ func (s *Session) applySourceXML(original, value string) bool {
 		s.Message = "Invalid XML; current model unchanged: " + e.Error()
 		return false
 	}
+	if s.singleSVG() && len(d.Pages) != len(s.Doc.Pages) {
+		s.Message = s.tr("SVG page count cannot be changed via XML; use confirmed page deletion or Save As .drawio", "SVG 不允许通过 XML 修改页数；请确认删除页面或另存为 .drawio")
+		return false
+	}
 	if _, e = d.marshal(); e != nil {
 		s.Message = "Invalid XML; current model unchanged: " + e.Error()
 		return false

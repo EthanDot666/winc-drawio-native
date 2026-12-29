@@ -567,8 +567,15 @@ func renderFrameInto(s *Session, w, h int, scale float64, reuse *image.NRGBA) *i
 		scale = 1
 	}
 	logicalW, logicalH := float64(w)/scale, float64(h)/scale
-	factor := math.Min(1, math.Sqrt(2400000/float64(w*h)))
-	factor = math.Min(factor, math.Min(1920/float64(w), 1440/float64(h)))
+	budget, maxW, maxH := 4000000.0, 3200.0, 2400.0
+	switch s.Quality {
+	case "economy":
+		budget, maxW, maxH = 2400000, 1920, 1440
+	case "sharp":
+		budget, maxW, maxH = 8000000, 4096, 4096
+	}
+	factor := math.Min(1, math.Sqrt(budget/float64(w*h)))
+	factor = math.Min(factor, math.Min(maxW/float64(w), maxH/float64(h)))
 	w = max(1, int(float64(w)*factor))
 	h = max(1, int(float64(h)*factor))
 	im := reuse
@@ -784,6 +791,9 @@ func drawGraph(p Painter, s *Session, logicalW, logicalH, minX, minY float64) {
 					for _, h := range rowHandles(r) {
 						q := h.At
 						p.rect(Rect{q.X - 3.5, q.Y - 3.5, 7, 7}, white)
+						if s.DragMode == "" && s.Tool == "select" && !s.ReadOnly && s.only() == c.ID && near(s.Pointer, q, 7) {
+							drawResizeHint(p, q, h.Name, rotationAngle(st))
+						}
 						p.stroke(rectPts(Rect{q.X - 3.5, q.Y - 3.5, 7, 7}), 1, blue, true, false)
 					}
 				}
@@ -795,6 +805,9 @@ func drawGraph(p Painter, s *Session, logicalW, logicalH, minX, minY float64) {
 			for _, h := range transformedHandles(c, r) {
 				q := h.At
 				p.rect(Rect{q.X - 3.5, q.Y - 3.5, 7, 7}, white)
+				if s.DragMode == "" && s.Tool == "select" && !s.ReadOnly && s.only() == c.ID && near(s.Pointer, q, 7) {
+					drawResizeHint(p, q, h.Name, rotationAngle(st))
+				}
 				p.stroke(rectPts(Rect{q.X - 3.5, q.Y - 3.5, 7, 7}), 1, blue, true, false)
 			}
 			if s.only() == c.ID && !c.Relative && layerCell(g.cells[c.Parent]) && !s.ReadOnly {
@@ -807,4 +820,43 @@ func drawGraph(p Painter, s *Session, logicalW, logicalH, minX, minY float64) {
 			}
 		}
 	}
+}
+
+func clearFontCaches() {
+	for k, a := range faces {
+		for _, f := range a {
+			f.Close()
+		}
+		delete(faces, k)
+	}
+	for k, f := range styledFaces {
+		f.Close()
+		delete(styledFaces, k)
+	}
+	clear(styledFonts)
+	fonts = nil
+}
+
+// Stable Winc canvas has no cursor override. Draw a real directional
+// affordance at the hovered handle rather than claiming to change OS cursor.
+func drawResizeHint(p Painter, q Pt, side string, angle float64) {
+	dx, dy := 1.0, 0.0
+	switch side {
+	case "n", "s", "height":
+		dx, dy = 0, 1
+	case "nw", "se":
+		dx, dy = 1, 1
+	case "ne", "sw":
+		dx, dy = 1, -1
+	}
+	a := angle * math.Pi / 180
+	u, v := dx*math.Cos(a)-dy*math.Sin(a), dx*math.Sin(a)+dy*math.Cos(a)
+	norm := math.Hypot(u, v)
+	u *= 11 / norm
+	v *= 11 / norm
+	a1, b1 := Pt{q.X - u, q.Y - v}, Pt{q.X + u, q.Y + v}
+	p.line(a1, b1, 4, white)
+	p.line(a1, b1, 2, uiAccent)
+	arrow(p, q, a1, uiAccent)
+	arrow(p, q, b1, uiAccent)
 }

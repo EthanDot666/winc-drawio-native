@@ -4,7 +4,7 @@
   "type": "code",
   "id": "dot.drawio-native",
   "name": "Native Diagrams",
-  "version": "0.26.0",
+  "version": "0.26.1",
   "winc": ">=0.4.0,<0.5.0",
   "license": "LicenseRef-MITNC-1.0",
   "description": "Independent native diagram editor for Winc, supports basic .drawio files (no WebView)",
@@ -44,24 +44,24 @@
     ],
     "binaries": {
       "linux-x64": {
-        "url": "https://github.com/EthanDot666/winc-native-diagrams/releases/download/v0.26.0/winc-native-diagrams-0.26.0-linux-x64.zip",
-        "size": 2349818,
-        "sha256": "6b155cd4392f4b00395379d33e0318588a2c77d94d0d220d41eb296fb149f7a4"
+        "url": "https://github.com/EthanDot666/winc-native-diagrams/releases/download/v0.26.1/winc-native-diagrams-0.26.1-linux-x64.zip",
+        "size": 2403025,
+        "sha256": "6781c34b39294052a4002da4b66c599be67ce8f2b6ee4b5db6625e2f1e6239b3"
       },
       "windows-x64": {
-        "url": "https://github.com/EthanDot666/winc-native-diagrams/releases/download/v0.26.0/winc-native-diagrams-0.26.0-windows-x64.zip",
-        "size": 2406162,
-        "sha256": "f37740010ddc3cffd4aaf40077d7deca56309ce5462b66e07d9b1a7d63621787"
+        "url": "https://github.com/EthanDot666/winc-native-diagrams/releases/download/v0.26.1/winc-native-diagrams-0.26.1-windows-x64.zip",
+        "size": 2471668,
+        "sha256": "790ac21bb6927202084ce3e752267d366639bd2b6fe7b9f36dcdac119832100d"
       },
       "linux-arm64": {
-        "url": "https://github.com/EthanDot666/winc-native-diagrams/releases/download/v0.26.0/winc-native-diagrams-0.26.0-linux-arm64.zip",
-        "size": 2143795,
-        "sha256": "a66f5052a633c1ed1608ad42bfe89b6bd0213e38df1dff678be7129d647c0f4f"
+        "url": "https://github.com/EthanDot666/winc-native-diagrams/releases/download/v0.26.1/winc-native-diagrams-0.26.1-linux-arm64.zip",
+        "size": 2189489,
+        "sha256": "4b6814c1aaf978802028e981641defcea8ca0efd45ea8ad45ffa2661c379bfbf"
       },
       "windows-arm64": {
-        "url": "https://github.com/EthanDot666/winc-native-diagrams/releases/download/v0.26.0/winc-native-diagrams-0.26.0-windows-arm64.zip",
-        "size": 2178131,
-        "sha256": "736ded4386e74955939c074631b111f471bd90247213c3a1d467b13b75676197"
+        "url": "https://github.com/EthanDot666/winc-native-diagrams/releases/download/v0.26.1/winc-native-diagrams-0.26.1-windows-arm64.zip",
+        "size": 2238315,
+        "sha256": "849a87be9e527236c0b64e361f030f04506bfaca9af1d3addc59222c7df858cb"
       }
     }
   },
@@ -69,7 +69,7 @@
     "pages": [
       {
         "id": "diagram",
-        "title": "Native Diagrams",
+        "title": "Open draw.io",
         "opens": [
           "*.drawio",
           "*.dio",
@@ -77,6 +77,131 @@
           "*.drawio.svg",
           "*.drawio.png"
         ]
+      },
+      {
+        "id": "svg-preview",
+        "title": "Open SVG (Image Preview)",
+        "opens": [
+          "*.svg"
+        ]
+      }
+    ],
+    "settings": [
+      {
+        "key": "rasterQuality",
+        "title": "Canvas raster quality",
+        "description": "Native: max 4M pixels; Sharp: max 8M pixels; Economy: old 2.4M cap. High-resolution active frames require more memory.",
+        "type": "choice",
+        "default": "native",
+        "options": [
+          "native",
+          "sharp",
+          "economy"
+        ]
+      },
+      {
+        "key": "canvasViewScale",
+        "title": "Canvas interface size",
+        "description": "Scale canvas controls and workspace view without changing document paper size.",
+        "type": "choice",
+        "default": "100",
+        "options": [
+          "75",
+          "100",
+          "125",
+          "150"
+        ],
+        "optionLabels": [
+          "75%",
+          "100%",
+          "125%",
+          "150%"
+        ]
+      },
+      {
+        "key": "diagramShortcuts",
+        "title": "Diagram shortcuts (Ctrl+Z / Delete)",
+        "description": "Applies to draw.io filename suffixes. Disable when editing those same files directly as raw text.",
+        "type": "boolean",
+        "default": true
+      }
+    ],
+    "keybindings": [
+      {
+        "key": "ctrl+z",
+        "command": "main:dot.drawio-native.undo",
+        "when": {
+          "extensions": [
+            "drawio",
+            "dio",
+            "drawio.svg",
+            "drawio.png",
+            "drawio.xml"
+          ],
+          "settings": {
+            "diagramShortcuts": true
+          },
+          "languages": [
+            "text"
+          ]
+        }
+      },
+      {
+        "key": "ctrl+shift+z",
+        "command": "main:dot.drawio-native.redo",
+        "when": {
+          "extensions": [
+            "drawio",
+            "dio",
+            "drawio.svg",
+            "drawio.png",
+            "drawio.xml"
+          ],
+          "settings": {
+            "diagramShortcuts": true
+          },
+          "languages": [
+            "text"
+          ]
+        }
+      },
+      {
+        "key": "ctrl+y",
+        "command": "main:dot.drawio-native.redo",
+        "when": {
+          "extensions": [
+            "drawio",
+            "dio",
+            "drawio.svg",
+            "drawio.png",
+            "drawio.xml"
+          ],
+          "settings": {
+            "diagramShortcuts": true
+          },
+          "languages": [
+            "text"
+          ]
+        }
+      },
+      {
+        "key": "delete",
+        "command": "main:dot.drawio-native.delete",
+        "when": {
+          "extensions": [
+            "drawio",
+            "dio",
+            "drawio.svg",
+            "drawio.png",
+            "drawio.xml"
+          ],
+          "settings": {
+            "diagramShortcuts": true
+          },
+          "languages": [
+            "text"
+          ]
+        }
       }
     ]
   }

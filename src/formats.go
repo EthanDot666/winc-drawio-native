@@ -420,9 +420,13 @@ func colorSVG(v color.NRGBA) string {
 }
 func exportSVG(g *graphIndex, data []byte, r Rect, bg color.NRGBA) ([]byte, error) {
 	var b bytes.Buffer
-	fmt.Fprintf(&b, "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"%s\" height=\"%s\" viewBox=\"%s %s %s %s\" content=\"", fmtNum(r.W), fmtNum(r.H), fmtNum(r.X), fmtNum(r.Y), fmtNum(r.W), fmtNum(r.H))
-	xml.EscapeText(&b, data)
-	b.WriteString("\">")
+	fmt.Fprintf(&b, "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"%s\" height=\"%s\" viewBox=\"%s %s %s %s\"", fmtNum(r.W), fmtNum(r.H), fmtNum(r.X), fmtNum(r.Y), fmtNum(r.W), fmtNum(r.H))
+	if data != nil {
+		b.WriteString(" content=\"")
+		xml.EscapeText(&b, data)
+		b.WriteString("\"")
+	}
+	b.WriteString(">")
 	if bg.A != 0 {
 		fmt.Fprintf(&b, "<rect x=\"%s\" y=\"%s\" width=\"%s\" height=\"%s\" fill=\"%s\"/>", fmtNum(r.X), fmtNum(r.Y), fmtNum(r.W), fmtNum(r.H), colorSVG(bg))
 	}
@@ -611,17 +615,24 @@ func exportSVG(g *graphIndex, data []byte, r Rect, bg color.NRGBA) ([]byte, erro
 	return b.Bytes(), nil
 }
 func (s *Session) saveBytes(path string) ([]byte, []byte, error) {
+	name := strings.ToLower(path)
+	if strings.HasSuffix(name, ".drawio.svg") && len(s.Doc.Pages) != 1 {
+		return nil, nil, errors.New("SVG diagrams are limited to one page; Save As .drawio to preserve all pages, or explicitly delete pages until one remains")
+	}
 	model, e := s.Doc.marshal()
 	if e != nil {
 		return nil, nil, e
 	}
-	name := strings.ToLower(path)
 	if strings.HasSuffix(name, ".drawio") || strings.HasSuffix(name, ".dio") || strings.HasSuffix(name, ".xml") {
 		return model, model, nil
 	}
 	if !strings.HasSuffix(name, ".drawio.svg") && !strings.HasSuffix(name, ".drawio.png") {
 		return nil, nil, errors.New("use .drawio, .drawio.svg or .drawio.png; editable images contain the entire model, not redacted artwork")
 	}
+	return s.renderImage(name, model)
+}
+
+func (s *Session) renderImage(name string, model []byte) ([]byte, []byte, error) {
 	g, e := s.imageGraph()
 	if e != nil {
 		return nil, nil, e
@@ -655,6 +666,9 @@ func (s *Session) saveBytes(path string) ([]byte, []byte, error) {
 	var buf bytes.Buffer
 	if e = png.Encode(&buf, p.rgba); e != nil {
 		return nil, nil, e
+	}
+	if model == nil {
+		return buf.Bytes(), nil, nil
 	}
 	b, e := appendModelPNG(buf.Bytes(), model)
 	return b, model, e

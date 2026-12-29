@@ -30,6 +30,8 @@ type Snapshot struct {
 	Page  int
 }
 type Session struct {
+	Preview                             bool
+	Quality                             string
 	EqualSpacing                        bool
 	ExportPaper, ExportTransparent      bool
 	ExportSelection                     bool
@@ -124,6 +126,9 @@ func (s *Session) installDoc(d *Diagram) error {
 	s.CurrentHash = s.SavedHash
 	s.ReadOnly = d.Root.get("locked") == "true" || d.Root.get("locked") == "1"
 	s.Message = ""
+	if s.singleSVG() && len(d.Pages) > 1 {
+		s.Message = s.tr("Legacy multi-page SVG: Save As .drawio or explicitly remove pages before saving SVG", "旧版多页 SVG：请另存为 .drawio，或明确删除页面后再保存 SVG")
+	}
 	s.InitialView = false
 	return nil
 }
@@ -443,7 +448,7 @@ func (s *Session) button(id string) {
 		s.LinkFrom = ""
 		s.fit()
 	case "addPage":
-		if len(s.Doc.Pages) < 200 {
+		if !s.singleSVG() && len(s.Doc.Pages) < 200 {
 			s.change(func() {
 				s.Doc.addPage()
 				s.Page = len(s.Doc.Pages) - 1
@@ -817,6 +822,14 @@ func (s *Session) input(events []Event) {
 				continue
 			}
 			switch strings.ToLower(e.Key) {
+			case "u":
+				if mods(e, "shift") {
+					s.button("redo")
+				} else {
+					s.button("undo")
+				}
+			case "x":
+				s.button("delete")
 			case "delete", "backspace":
 				s.button("delete")
 			case "enter", "f2":
@@ -912,3 +925,20 @@ func (s *Session) applyDrag(q Pt) {
 }
 
 var chineseButtons = map[string]string{"undo": "撤销", "redo": "重做", "delete": "删除", "label": "文字", "copy": "复制", "paste": "粘贴", "fill": "填充色", "stroke": "线条色", "fit": "适应", "grid": "网格", "addPage": "+ 页面", "renamePage": "重命名", "reload": "重载", "saveHint": "Ctrl+S 保存", "select": "选择", "hand": "平移", "rect": "矩形", "round": "圆角矩形", "ellipse": "椭圆", "diamond": "菱形", "note": "便笺", "text": "文本", "connect": "连接线"}
+
+func (s *Session) pageID() string {
+	if s.Preview {
+		return "svg-preview"
+	}
+	return "diagram"
+}
+
+func (s *Session) singleSVG() bool {
+	path := s.Path
+	if path == "" {
+		if r, ok := s.Remote.(map[string]any); ok {
+			path, _ = r["path"].(string)
+		}
+	}
+	return strings.HasSuffix(strings.ToLower(path), ".drawio.svg")
+}

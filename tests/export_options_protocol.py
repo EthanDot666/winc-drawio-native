@@ -72,12 +72,18 @@ with tempfile.TemporaryDirectory() as dir:
     im.save(root/"docs/screenshots/export-options.png")
     def save(outExt,token):
         global serial
-        dest=d/(f"native-{token}.drawio."+outExt);dest.touch()
-        serial+=1
-        req(serial,"winc/save",dict(page="diagram",tab=tab,path=str(dest),version=v,saveToken="opaque",output=dict(path=str(dest),token=token,maxBytes=16777216)))
-        r=get(id=serial)["result"];assert r["bytes"]==dest.stat().st_size and orig.read_bytes()==initial and semantic(embedded(dest))==model
-        # Host acknowledgement, never write the original by helper.
-        note("winc/saveFinished",dict(page="diagram",tab=tab,version=v,token=token,saved=True));get(method="winc/redrawCanvas")
+        dest=d/(f"native-{token}.drawio."+outExt)
+        if outExt=="svg":
+            render(tab,click(887,399));r=get(method="winc/showInput")
+            send(dict(id=r["id"],result={"value":dest.name}));get(method="winc/redrawCanvas")
+            assert dest.exists() and orig.read_bytes()==initial
+            assert len(embedded(dest).findall("diagram"))==1
+            assert semantic(embedded(dest).findall("diagram")[0])==semantic(embedded(orig).findall("diagram")[-1])
+        else:
+            dest.touch();serial+=1
+            req(serial,"winc/save",dict(page="diagram",tab=tab,path=str(dest),version=v,saveToken="opaque",output=dict(path=str(dest),token=token,maxBytes=16777216)))
+            r=get(id=serial)["result"];assert r["bytes"]==dest.stat().st_size and orig.read_bytes()==initial and semantic(embedded(dest))==model
+            note("winc/saveFinished",dict(page="diagram",tab=tab,version=v,token=token,saved=True));get(method="winc/redrawCanvas")
         return dest
     cropped=save("png",500)
     w,h=struct.unpack(">II",cropped.read_bytes()[16:24])
@@ -98,4 +104,4 @@ with tempfile.TemporaryDirectory() as dir:
     except (OSError,StopIteration): pass
     note("winc/pageClosed",{"page":"diagram","tab":tab})
     note("winc/exit",{});p.wait(timeout=5);assert p.returncode==0
-print("PASS: official color PNG; native export UI, border, transparent crop, whole-paper SVG/PNG, same version and full six-page model upon reopen")
+print("PASS: official color PNG; native export UI, border, transparent crop, whole-paper SVG/PNG, same version, single-page SVG and full six-page PNG upon reopen")

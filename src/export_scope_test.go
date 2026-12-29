@@ -26,17 +26,37 @@ func scopeImages(t *testing.T, s *Session) ([]byte, image.Image) {
 	model := append([]byte(nil), s.data()...)
 	v := s.Version
 	dirty := s.Dirty()
-	svg, embedded, e := s.saveBytes("image.drawio.svg")
-	if e != nil || !bytes.Equal(model, embedded) {
+	svgSession := s
+	if len(s.Doc.Pages) > 1 {
+		if out, _, err := s.saveBytes("image.drawio.svg"); err == nil || out != nil {
+			t.Fatal("multi-page SVG accepted")
+		}
+		svgSession = newSession(3, "selected-page.drawio", nil)
+		if err := svgSession.load(s.page().Model.bytes()); err != nil {
+			t.Fatal(err)
+		}
+		svgSession.ExportTransparent = s.ExportTransparent
+		svgSession.ExportBorder = s.ExportBorder
+		svgSession.ExportPaper = s.ExportPaper
+		svgSession.ExportSelection = s.ExportSelection
+		svgSession.Selected = s.Selected
+	}
+	svgModel := svgSession.data()
+	svg, embedded, e := svgSession.saveBytes("image.drawio.svg")
+	if e != nil || !bytes.Equal(svgModel, embedded) {
 		t.Fatal("SVG", e)
 	}
 	b, embedded, e := s.saveBytes("image.drawio.png")
 	if e != nil || !bytes.Equal(model, embedded) {
 		t.Fatal("PNG", e)
 	}
-	for _, out := range [][]byte{svg, b} {
+	for i, out := range [][]byte{svg, b} {
+		expected := model
+		if i == 0 {
+			expected = svgModel
+		}
 		x := newSession(2, "image", nil)
-		if e = x.load(out); e != nil || !bytes.Equal(x.data(), model) {
+		if e = x.load(out); e != nil || !bytes.Equal(x.data(), expected) {
 			t.Fatal("entire model not retained", e)
 		}
 	}
@@ -145,6 +165,11 @@ func TestOfficialExpandedContainerImageAndSelection(t *testing.T) {
 func TestExportScopeConservativeRejection(t *testing.T) {
 	s := scopeFixture(t, "official-expanded-containers.drawio.png")
 	s.Page = 4
+	one := newSession(6, "selected-page.drawio", nil)
+	if e := one.load(s.page().Model.bytes()); e != nil {
+		t.Fatal(e)
+	}
+	s = one
 	g := s.graph()
 	container := g.cells["QaDlb5ZlsEvPDB_4eYNK-2"]
 	child := g.cells["QaDlb5ZlsEvPDB_4eYNK-9"]
@@ -176,13 +201,22 @@ func TestExportScopeConservativeRejection(t *testing.T) {
 func TestPublishedReverseQualificationModels(t *testing.T) {
 	want := scopeFixture(t, "official-expanded-containers.drawio.png").data()
 	for _, ext := range []string{"svg", "png"} {
-		p := newSession(1, "native."+ext, nil)
+		p := newSession(1, "native.drawio."+ext, nil)
 		b, e := os.ReadFile("../tests/qualification/native-full-containers.drawio." + ext)
 		if e != nil {
 			t.Fatal(e)
 		}
 		if e = p.load(b); e != nil || !bytes.Equal(want, p.data()) || len(p.Doc.Pages) != 7 {
 			t.Fatal("reverse fixture differs", ext, e)
+		}
+		if ext == "svg" {
+			if _, _, e := p.saveBytes("copy.drawio.svg"); e == nil {
+				t.Fatal("legacy SVG unexpectedly resaved")
+			}
+			out, _, e := p.saveBytes("copy.drawio")
+			if e != nil || !bytes.Equal(want, out) {
+				t.Fatal("legacy pages lost", e)
+			}
 		}
 	}
 	s := scopeFixture(t, "official-expanded-containers.drawio.png")

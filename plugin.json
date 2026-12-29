@@ -4,7 +4,7 @@
   "type": "code",
   "id": "dot.drawio-native",
   "name": "Native Diagrams",
-  "version": "0.26.0",
+  "version": "0.26.1",
   "winc": ">=0.4.0,<0.5.0",
   "license": "LicenseRef-MITNC-1.0",
   "description": "Independent native diagram editor for Winc, supports basic .drawio files (no WebView)",
@@ -47,7 +47,7 @@
     "pages": [
       {
         "id": "diagram",
-        "title": "Native Diagrams",
+        "title": "Open draw.io",
         "opens": [
           "*.drawio",
           "*.dio",
@@ -55,6 +55,131 @@
           "*.drawio.svg",
           "*.drawio.png"
         ]
+      },
+      {
+        "id": "svg-preview",
+        "title": "Open SVG (Image Preview)",
+        "opens": [
+          "*.svg"
+        ]
+      }
+    ],
+    "settings": [
+      {
+        "key": "rasterQuality",
+        "title": "Canvas raster quality",
+        "description": "Native: max 4M pixels; Sharp: max 8M pixels; Economy: old 2.4M cap. High-resolution active frames require more memory.",
+        "type": "choice",
+        "default": "native",
+        "options": [
+          "native",
+          "sharp",
+          "economy"
+        ]
+      },
+      {
+        "key": "canvasViewScale",
+        "title": "Canvas interface size",
+        "description": "Scale canvas controls and workspace view without changing document paper size.",
+        "type": "choice",
+        "default": "100",
+        "options": [
+          "75",
+          "100",
+          "125",
+          "150"
+        ],
+        "optionLabels": [
+          "75%",
+          "100%",
+          "125%",
+          "150%"
+        ]
+      },
+      {
+        "key": "diagramShortcuts",
+        "title": "Diagram shortcuts (Ctrl+Z / Delete)",
+        "description": "Applies to draw.io filename suffixes. Disable when editing those same files directly as raw text.",
+        "type": "boolean",
+        "default": true
+      }
+    ],
+    "keybindings": [
+      {
+        "key": "ctrl+z",
+        "command": "main:dot.drawio-native.undo",
+        "when": {
+          "extensions": [
+            "drawio",
+            "dio",
+            "drawio.svg",
+            "drawio.png",
+            "drawio.xml"
+          ],
+          "settings": {
+            "diagramShortcuts": true
+          },
+          "languages": [
+            "text"
+          ]
+        }
+      },
+      {
+        "key": "ctrl+shift+z",
+        "command": "main:dot.drawio-native.redo",
+        "when": {
+          "extensions": [
+            "drawio",
+            "dio",
+            "drawio.svg",
+            "drawio.png",
+            "drawio.xml"
+          ],
+          "settings": {
+            "diagramShortcuts": true
+          },
+          "languages": [
+            "text"
+          ]
+        }
+      },
+      {
+        "key": "ctrl+y",
+        "command": "main:dot.drawio-native.redo",
+        "when": {
+          "extensions": [
+            "drawio",
+            "dio",
+            "drawio.svg",
+            "drawio.png",
+            "drawio.xml"
+          ],
+          "settings": {
+            "diagramShortcuts": true
+          },
+          "languages": [
+            "text"
+          ]
+        }
+      },
+      {
+        "key": "delete",
+        "command": "main:dot.drawio-native.delete",
+        "when": {
+          "extensions": [
+            "drawio",
+            "dio",
+            "drawio.svg",
+            "drawio.png",
+            "drawio.xml"
+          ],
+          "settings": {
+            "diagramShortcuts": true
+          },
+          "languages": [
+            "text"
+          ]
+        }
       }
     ]
   }

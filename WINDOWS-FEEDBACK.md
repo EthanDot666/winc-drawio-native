@@ -1,0 +1,35 @@
+# v0.26.1 · Windows feedback retest / 验收反馈修复
+
+This is a bounded prerelease, not final 1.0. It runs under stable Winc 0.4.0. The real Windows desktop retest is still required; CLI and native process protocol tests are not GUI tests.
+
+| Feedback | Fix and retest |
+|---|---|
+| Blurry text | Default raster quality requests the actual host physical pixel size up to 4M pixels, 3200×2400; previous limit 2.4M/1920×1440 often forced upscaling. In Winc plugin settings, Native / Sharp (8M pixels, 4096 max side) / Economy (old cap). Test at your display DPI. The existing native text rasterizer remains, and tiny labels or very large displays may still look soft. Active Sharp frames cost up to 32 MB of RGBA memory. |
+| Ctrl+Z / Delete | Manifest declares Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y, Delete against exact diagram suffixes and the host page's plain-text placeholder language; actual `winc/action` is versioned, validates active plugin page, respects locks and undo history. Plain U / Shift+U / X and toolbar buttons are fallbacks when shortcuts conflict. Disable Diagram shortcuts when editing raw text with the same diagram suffix and plain-text language. The stable host cannot distinguish plugin page vs same-language/suffix text in its binding predicate. |
+| Resize cursor | Stable 0.4.0 canvas has no OS cursor-setting field. Hover now requests host events and shows the corresponding directional handle feedback. OS cursor stays controlled by Winc; no OS hooks. |
+| Canvas size | Paper size toolbar opens the Diagram panel for document page width/height; undoable XML attributes. Plugin Settings → Canvas interface size changes view/control scale 75–150%, without touching the diagram model. Actual tab viewport dimensions remain host-controlled. |
+| Close process | Closing the last diagram tab releases model, outstanding callbacks, raster and font caches immediately and triggers Go memory scavenging. Stable Winc deliberately retains an idle plugin process for 300 seconds and ends it via winc/exit; unrequested early exit is counted as a crash. Closing Winc terminates the helper. No other process is killed. |
+| Delete page | Footer Delete page, type DELETE to confirm; at least one page remains; page references and lock checks retained. Undo restores the deleted page. |
+| Open With | Fresh default: ordinary .svg → Open SVG (Image Preview); .drawio.svg → Open draw.io. Right-click Open With additionally shows Winc’s own Text Editor (original file). Existing host/user associations and already-open tabs take priority. The stable host's Choose default submenu uses *.svg for both suffixes; leave the plugin's default provider order in place for separate behaviors. No plugin override of user preferences. |
+| Preview updates | Preview shows actual saved SVG using Winc's existing native SVG rasterizer. Save draw.io edits; reopen or click Refresh. No fake live update of unsaved edits; last saved image range/current exported page shown, not all embedded editable pages. Failed publication cannot change preview. |
+
+SVG safety: local staged read (UTF-8 up to 2 MiB); no external resource fetches; reject custom XML declarations, scripts, external href, CSS resource refs and active media. The standard, exact standalone draw.io SVG1.1 DTD is stripped without resolution. HTML foreignObject in SVG switch is stripped; official embedded PNG fallback is retained if validated (total up to 4M pixels); unsupported standalone HTML is refused. Local SVG references and normal SVG text/geometry use Winc native rendering; unsupported SVG effects may differ, no full browser SVG/CSS conformance promised. No WebView, no additional process or renderer dependency.
+
+## Chinese recheck
+
+1. 更新合并安装包，打开一个测试用 .drawio.svg，确认字体变清晰；高 DPI 屏幕仍模糊可选 Sharp，需更多活动帧内存。
+2. 在画布选中测试矩形，Delete 删除，Ctrl+Z 撤销、Ctrl+Y 重做；移动鼠标到缩放手柄观察方向提示（系统鼠标样式受 Winc 限制）。
+3. 顶栏 Canvas/Paper size（画布尺寸）进入右侧纸张尺寸控制，修改宽高；插件设置 Canvas interface size 是独立的界面大小。
+4. 底部 + 新建一页，Delete page（删除页），输入 DELETE 后 Ctrl+Z 恢复；保存重开验证其它页。
+5. 右键打开方式：drawio.svg 有画布、SVG 图片和原始文本；普通 svg 有图片与原始文本。编辑画布、保存，再切换图片；预览页可 Refresh。旧的用户默认关联优先。
+6. 关掉全部绘图页，进程内存应下降；Winc 0.4.0 的进程缓存期为五分钟（非立即退出），关闭 Winc 则结束。不要用强杀进程验证，以免丢未保存数据。
+7. 对原版 draw.io/VS Code 插件反向打开仍按 QUALIFICATION.md 验证。若不一致，保留最小可公开合成样例和 DPI/分辨率即可，不要提交私人设计。
+
+Host reference: Winc 0.4.0 (`4b1a55ec1aafa154ffecc3122385d368af5623c8`), plugin schema and `crates/winc-app/src/app/plugins/code/views/canvas.rs`, `page_input.rs`, `code/targets.rs`, `code/saving.rs`, `code.rs`, `code/process.rs`, `file_pages/menu.rs`, `page_images.rs`; `crates/winc-preview/src/svg.rs`.
+
+## Single-page SVG and independent export (0.26.1)
+New and existing single-page .drawio.svg cannot add or duplicate pages; a multi-page Save As to .drawio.svg is refused. Historical multi-page SVGs are read without truncation and can be saved as .drawio preserving all pages, or pages can be explicitly removed and undone before saving SVG. This is a plugin design limit, not a draw.io format restriction. PNG and .drawio retain their existing multi-page behavior.
+
+For a local .drawio, use Export → SVG / PNG (visual-only, no embedded model), Editable SVG (current page, refuses cross-page dependencies), Editable PNG (entire model, current visual range). Export never overwrites the source or another file. The stable host lacks a save-file chooser; the native text prompt confirms a new filename in the source directory, no paths. The helper stages complete bytes using an exclusive temporary file in a rooted directory and publishes by atomic no-clobber hard link; unsupported filesystem or remote sources are refused. This is separate from Save As. Editable images are not redacted; even the isolated SVG page embeds its entire page including hidden elements.
+
+普通 drawio 的 Export 面板新增四个格式。可编辑 SVG 只嵌入当前页，若有跨页依赖则拒绝，不影响原文件；普通 SVG/PNG 不含可编辑模型。可编辑 PNG 保留全模型，不是脱敏。稳定 Winc 无另存文件选择器，因此输入同目录的新文件名确认，不覆盖旧文件；远程文件及不支持原子无覆盖链接的文件系统暂拒绝。

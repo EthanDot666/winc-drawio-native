@@ -12,6 +12,7 @@ import (
 	"io"
 	"math"
 	"os"
+	"runtime/debug"
 	"strconv"
 	"strings"
 )
@@ -26,12 +27,14 @@ type Message struct {
 }
 type Fields map[string]any
 type Server struct {
-	Chinese  bool
-	Writer   *bufio.Writer
-	Tabs     map[int64]*Session
-	Frame    *image.NRGBA
-	Requests map[int64]func(json.RawMessage, error)
-	Next     int64
+	Chinese   bool
+	Writer    *bufio.Writer
+	Tabs      map[int64]*Session
+	Frame     *image.NRGBA
+	Requests  map[int64]PendingRequest
+	Quality   string
+	ViewScale float64
+	Next      int64
 }
 
 func readMessage(r *bufio.Reader) (Message, error) {
@@ -91,17 +94,23 @@ func (s *Server) fail(id json.RawMessage, msg string) {
 	}
 	s.write(Fields{"jsonrpc": "2.0", "id": id, "error": Fields{"code": -32000, "message": msg}})
 }
-func (s *Server) request(method string, p Fields, f func(json.RawMessage, error)) {
+
+type PendingRequest struct {
+	Tab      int64
+	Callback func(json.RawMessage, error)
+}
+
+func (s *Server) request(tab int64, method string, p Fields, f func(json.RawMessage, error)) {
 	s.Next++
 	id := s.Next
-	s.Requests[id] = f
+	s.Requests[id] = PendingRequest{tab, f}
 	s.write(Fields{"jsonrpc": "2.0", "id": id, "method": method, "params": p})
 }
 func decode(v json.RawMessage) Fields  { f := Fields{}; json.Unmarshal(v, &f); return f }
 func str(f Fields, k string) string    { v, _ := f[k].(string); return v }
 func integer(f Fields, k string) int64 { v, _ := f[k].(float64); return int64(v) }
 func obj(f Fields, k string) Fields    { v, _ := f[k].(map[string]any); return v }
-func tabFields(t *Session) Fields      { return Fields{"page": "diagram", "tab": t.Tab} }
+func tabFields(t *Session) Fields      { return Fields{"page": t.pageID(), "tab": t.Tab} }
 func (s *Server) redraw(t *Session) {
 	f := tabFields(t)
 	f["id"] = "canvas"
@@ -109,12 +118,13 @@ func (s *Server) redraw(t *Session) {
 }
 func (s *Server) render(t *Session) {
 	f := tabFields(t)
-	f["nodes"] = []any{Fields{"type": "canvas", "id": "canvas", "version": 1, "formats": []string{"rgbaFile", "rgbaBase64"}, "label": "Native diagram editing canvas"}}
+	f["nodes"] = []any{Fields{"type": "canvas", "id": "canvas", "version": 1, "hover": true, "formats": []string{"rgbaFile", "rgbaBase64"}, "label": "Native diagram editing canvas"}}
 	s.notify("winc/render", f)
 }
 func (s *Server) dirty(t *Session) {
 	f := tabFields(t)
 	f["dirty"] = t.Dirty()
+	f["edits"] = []string{"undo", "redo", "delete"}
 	f["version"] = t.Version
 	s.notify("winc/setDirty", f)
 }
@@ -128,7 +138,7 @@ func (s *Server) read(t *Session, done func([]byte, error)) {
 		done(nil, errors.New("no file path"))
 		return
 	}
-	s.request("winc/readFile", p, func(v json.RawMessage, e error) {
+	s.request(t.Tab, "winc/readFile", p, func(v json.RawMessage, e error) {
 		if e != nil {
 			done(nil, e)
 			return
@@ -136,7 +146,11 @@ func (s *Server) read(t *Session, done func([]byte, error)) {
 		o := obj(decode(v), "content")
 		path := str(o, "path")
 		n := integer(o, "bytes")
-		if path == "" || n < 0 || n > maxFile {
+		limit := int64(maxFile)
+		if t.Preview {
+			limit = previewLimit
+		}
+		if path == "" || n < 0 || n > limit {
 			done(nil, errors.New("invalid/oversize file snapshot"))
 			return
 		}
@@ -145,7 +159,7 @@ func (s *Server) read(t *Session, done func([]byte, error)) {
 			done(nil, e)
 			return
 		}
-		b, e := io.ReadAll(io.LimitReader(f, maxFile+1))
+		b, e := io.ReadAll(io.LimitReader(f, limit+1))
 		f.Close()
 		if e != nil || int64(len(b)) != n {
 			done(nil, errors.New("snapshot size mismatch"))
@@ -243,6 +257,9 @@ func (s *Server) ask(t *Session) {
 	if a.Kind == "rotation" {
 		title = t.tr("Rotation angle (degrees)", "旋转角度（度）")
 	}
+	if a.Kind == "exportFile" {
+		title = t.tr("Export NEW sibling file (no overwrite; editable embeds model)", "导出新文件到同目录（不覆盖；可编辑格式内嵌模型）")
+	}
 	if a.Kind == "exportBorder" {
 		title = t.tr("Export border (0–512 px)", "导出边距（0–512像素）")
 	}
@@ -264,7 +281,7 @@ func (s *Server) ask(t *Session) {
 			title = t.tr("Background (#RRGGBB or none)", "背景色（#RRGGBB 或 none）")
 		}
 	}
-	s.request("winc/showInput", Fields{"title": title, "value": a.Value}, func(v json.RawMessage, e error) {
+	s.request(t.Tab, "winc/showInput", Fields{"title": title, "value": a.Value}, func(v json.RawMessage, e error) {
 		if s.Tabs[t.Tab] != t || t.Version != a.Rev || t.Page != a.Page {
 			return
 		}
@@ -313,6 +330,15 @@ func (s *Server) ask(t *Session) {
 		if strings.HasPrefix(a.Kind, "pageInput:") {
 			t.pageInput(strings.TrimPrefix(a.Kind, "pageInput:"), val, a.Value)
 			s.dirty(t)
+			s.redraw(t)
+			return
+		}
+		if a.Kind == "exportFile" {
+			if e := t.exportNewFile(a.Target, val); e != nil {
+				t.Message = e.Error()
+			} else {
+				t.Message = t.tr("Exported new file: ", "已导出新文件：") + val
+			}
 			s.redraw(t)
 			return
 		}
@@ -412,7 +438,7 @@ func (s *Server) handle(m Message) bool {
 	if m.Method == "" {
 		var id int64
 		if json.Unmarshal(m.ID, &id) == nil {
-			if f := s.Requests[id]; f != nil {
+			if f, ok := s.Requests[id]; ok {
 				delete(s.Requests, id)
 				var e error
 				if len(m.Error) > 0 && !bytes.Equal(m.Error, []byte("null")) {
@@ -421,7 +447,7 @@ func (s *Server) handle(m Message) bool {
 						e = errors.New("Winc request failed")
 					}
 				}
-				f(m.Result, e)
+				f.Callback(m.Result, e)
 			}
 		}
 		return true
@@ -432,29 +458,41 @@ func (s *Server) handle(m Message) bool {
 	switch m.Method {
 	case "winc/initialize":
 		s.Chinese = strings.HasPrefix(strings.ToLower(str(p, "locale")), "zh")
+		s.settings(obj(p, "settings"))
 		if len(m.ID) > 0 {
 			s.reply(m.ID, Fields{})
 		}
+	case "winc/settingsChanged":
+		s.settings(obj(p, "settings"))
+	case "winc/action":
+		s.editAction(p)
 	case "winc/pageOpened":
 		t = newSession(tab, str(p, "path"), p["remote"])
 		t.Chinese = s.Chinese
+		t.Quality = s.Quality
+		t.Preview = str(p, "page") == "svg-preview"
 		s.Tabs[tab] = t
-		s.open(t)
+		if t.Preview {
+			s.openSVG(t)
+		} else {
+			s.open(t)
+		}
+	case "winc/click":
+		if t != nil && t.Preview && str(p, "id") == "refresh" {
+			s.openSVG(t)
+		}
 	case "winc/pageMoved":
 		if t != nil {
 			t.Path = str(p, "path")
 			t.Remote = p["remote"]
 		}
 	case "winc/pageClosed":
-		delete(s.Tabs, tab)
-		if len(s.Tabs) == 0 {
-			s.Frame = nil
-		}
+		s.closeTab(tab)
 	case "winc/exit":
 		s.reply(m.ID, nil)
 		return false
 	case "winc/canvasFrame":
-		if t == nil {
+		if t == nil || t.Preview {
 			s.fail(m.ID, "Unknown page")
 			break
 		}
@@ -472,6 +510,18 @@ func (s *Server) handle(m Message) bool {
 		if e := json.Unmarshal(m.Params, &q); e != nil || q.Width <= 0 || q.Height <= 0 || q.Width > 8192 || q.Height > 8192 || int64(q.Width)*int64(q.Height) > 16777216 || q.Scale <= 0 || math.IsNaN(q.Scale) || math.IsInf(q.Scale, 0) {
 			s.fail(m.ID, "Invalid canvas dimensions")
 			break
+		}
+		vscale := s.ViewScale
+		if vscale <= 0 {
+			vscale = 1
+		}
+		q.Scale *= vscale
+		for i := range q.Events {
+			e := &q.Events[i]
+			e.X /= vscale
+			e.Y /= vscale
+			e.Dx /= vscale
+			e.Dy /= vscale
 		}
 		t.LayoutW = float64(q.Width) / q.Scale
 		t.LayoutH = float64(q.Height) / q.Scale
@@ -597,7 +647,7 @@ func (s *Server) handle(m Message) bool {
 }
 func main() {
 	r := bufio.NewReaderSize(os.Stdin, 64<<10)
-	s := &Server{Writer: bufio.NewWriter(os.Stdout), Tabs: map[int64]*Session{}, Requests: map[int64]func(json.RawMessage, error){}, Next: 10000}
+	s := &Server{Writer: bufio.NewWriter(os.Stdout), Tabs: map[int64]*Session{}, Requests: map[int64]PendingRequest{}, Next: 10000}
 	for {
 		m, e := readMessage(r)
 		if e != nil {
@@ -609,5 +659,82 @@ func main() {
 		if !s.handle(m) {
 			return
 		}
+	}
+}
+
+func (s *Server) settings(f Fields) {
+	if f == nil {
+		return
+	}
+	quality := str(f, "rasterQuality")
+	if quality != "sharp" && quality != "economy" {
+		quality = "native"
+	}
+	scale := 1.0
+	switch str(f, "canvasViewScale") {
+	case "75":
+		scale = .75
+	case "125":
+		scale = 1.25
+	case "150":
+		scale = 1.5
+	}
+	for _, t := range s.Tabs {
+		if t.Preview {
+			continue
+		}
+		t.Quality = quality
+		if s.ViewScale != scale {
+			t.InitialView = false
+		}
+		s.redraw(t)
+	}
+	s.Quality = quality
+	s.ViewScale = scale
+}
+func (s *Server) editAction(p Fields) {
+	c := obj(p, "context")
+	if str(c, "plugin") != "dot.drawio-native" || str(c, "page") != "diagram" {
+		return
+	}
+	t := s.Tabs[integer(c, "tab")]
+	if t == nil || t.Doc == nil || t.Preview {
+		return
+	}
+	a := str(p, "action")
+	if a != "undo" && a != "redo" && a != "delete" {
+		return
+	}
+	v := int(integer(p, "version"))
+	if v <= t.Version {
+		s.dirty(t)
+		return
+	}
+	if t.DragMode == "" {
+		t.button(a)
+	}
+	t.Version = max(t.Version, v)
+	s.dirty(t)
+	s.redraw(t)
+}
+func (s *Server) closeTab(tab int64) {
+	delete(s.Tabs, tab)
+	for id, r := range s.Requests {
+		if r.Tab == tab {
+			delete(s.Requests, id)
+			s.notify("$/cancelRequest", Fields{"id": id})
+		}
+	}
+	hasDiagram := false
+	for _, t := range s.Tabs {
+		if !t.Preview {
+			hasDiagram = true
+			break
+		}
+	}
+	if !hasDiagram {
+		s.Frame = nil
+		clearFontCaches()
+		debug.FreeOSMemory()
 	}
 }

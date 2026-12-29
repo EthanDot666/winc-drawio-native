@@ -80,24 +80,29 @@ with tempfile.TemporaryDirectory() as temp:
     send(dict(id=r["id"],result={"value":"13"}));get(method="winc/redrawCanvas")
     render(tab,[])
     Image.frombytes("RGBA",(1000,700),frame.read_bytes()).save(root/"docs/screenshots/final-selection-export.png")
-    svg=save(tab,v,orig,"selection.drawio.svg",501);png=save(tab,v,orig,"selection.drawio.png",502)
-    assert artwork(svg)==["Vertical Container"],artwork(svg)
+    save(tab,v,orig,"selection.drawio.svg",501,True);png=save(tab,v,orig,"selection.drawio.png",502)
     assert struct.unpack(">II",png.read_bytes()[16:24])==(228,228)
-    assert semantic(ET.fromstring(model(svg)))==original==semantic(ET.fromstring(model(png)))
-    for i,path in enumerate((svg,png)):reopen(path,60+i)
+    assert original==semantic(ET.fromstring(model(png)))
+    reopen(png,60)
     # With no selection, refuse rather than falling back to full-page visual.
     render(tab, click(740,620))
     save(tab,v,orig,"empty-selection.drawio.png",503,True)
     render(tab,click(825,155)) # Drawing
-    fullsvg=save(tab,v,orig,"full-containers.drawio.svg",504);fullpng=save(tab,v,orig,"full-containers.drawio.png",505)
-    assert len(artwork(fullsvg))>=6 and "Horizontal Container" in artwork(fullsvg) and "Item 1" in artwork(fullsvg),artwork(fullsvg)
-    assert semantic(ET.fromstring(model(fullsvg)))==original==semantic(ET.fromstring(model(fullpng)))
-    for i,path in enumerate((fullsvg,fullpng)):reopen(path,62+i)
+    save(tab,v,orig,"full-containers.drawio.svg",504,True);fullpng=save(tab,v,orig,"full-containers.drawio.png",505)
+    assert original==semantic(ET.fromstring(model(fullpng)))
+    reopen(fullpng,62)
+    # Historical previously exported multi-page SVG loads without data loss; resaving SVG is refused.
+    legacy=d/"legacy.drawio.svg";legacy.write_bytes((root/"tests/qualification/native-full-containers.drawio.svg").read_bytes())
+    lv=load(legacy,65);render(65,[],True)
+    save(65,lv,legacy,"legacy-rejected.drawio.svg",509,True)
+    legacyxml=save(65,lv,legacy,"legacy-preserved.drawio",510)
+    assert semantic(ET.parse(legacyxml).getroot())==original
+    note("winc/pageClosed",{"page":"diagram","tab":65})
     # Provide only synthetic generated artifacts for actual browser reverse-open,
     # optional and outside the repository; CI does not need this directory.
     if dest:=os.environ.get("ND_QUALIFICATION_DIR"):
         dest=pathlib.Path(dest);dest.mkdir(parents=True,exist_ok=True)
-        for f in (svg,png,fullsvg,fullpng):shutil.copyfile(f,dest/f.name)
+        for f in (png,fullpng):shutil.copyfile(f,dest/f.name)
     note("winc/pageClosed",{"page":"diagram","tab":tab})
     layer=d/"layers.drawio";layer.write_bytes((root/"tests/fixtures/official-layer-locked-reordered.drawio").read_bytes())
     tab=43;v=load(layer,tab);render(tab,[],True)
@@ -117,4 +122,4 @@ with tempfile.TemporaryDirectory() as temp:
     try: print("Linux helper HWM:",next(x for x in pathlib.Path(f"/proc/{p.pid}/status").read_text().splitlines() if x.startswith("VmHWM:")))
     except (OSError,StopIteration):pass
     note("winc/pageClosed",{"page":"diagram","tab":tab});note("winc/exit",{});p.wait(timeout=5);assert p.returncode==0
-print("PASS: official expanded containers, selection-only art + 7-page exact XML, visible multi-layer/group and hidden layer/edge artwork; staged save/reopen")
+print("PASS: official expanded containers, selection PNG + 7-page exact XML and legacy SVG preservation, visible multi-layer/group and hidden layer/edge artwork; staged save/reopen")

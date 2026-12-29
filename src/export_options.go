@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"math"
+	"path/filepath"
 	"strconv"
 	"strings"
 )
@@ -12,6 +13,21 @@ import (
 // staged editable image saves only.
 func (s *Session) exportAction(id string) bool {
 	switch id {
+	case "export:svg", "export:editable-svg", "export:png", "export:editable-png":
+		if s.Path == "" || !filepath.IsAbs(s.Path) || s.Remote != nil {
+			s.Message = s.tr("Export requires a local source file", "独立导出需要本地源文件")
+			return true
+		}
+		suffix := exportSuffix(id)
+		base := filepath.Base(s.Path)
+		for _, ext := range []string{".drawio.svg", ".drawio.png", ".drawio.xml", ".drawio", ".dio"} {
+			if strings.HasSuffix(strings.ToLower(base), ext) {
+				base = base[:len(base)-len(ext)]
+				break
+			}
+		}
+		s.Ask = &Ask{Kind: "exportFile", Target: id, Value: base + "-export" + suffix, Page: s.Page, Rev: s.Version}
+		return true
 	case "openExport":
 		s.PropertyTab = "export"
 		s.HideFormat = false
