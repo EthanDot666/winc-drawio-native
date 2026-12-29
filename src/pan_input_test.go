@@ -47,3 +47,29 @@ func TestCtrlDragAndShiftWheelViewOnly(t *testing.T) {
 		t.Fatal("view gestures modified document/history")
 	}
 }
+
+func TestCoordinateFreePanCancelRestoresOrdinaryShapeDrag(t *testing.T) {
+	s := librarySession(t)
+	id := s.page().addVertex("rect", "synthetic", Rect{100, 100, 100, 60})
+	s.fit()
+	s.Selected = map[string]bool{id: true}
+	original := s.data()
+	version := s.Version
+	pan := Pt{s.PanX, s.PanY}
+	q := s.screen(Pt{150, 130})
+	s.input([]Event{{Type: "down", Button: "left", X: q.X, Y: q.Y, Modifiers: []string{"ctrl"}}, {Type: "move", X: q.X + 32, Y: q.Y + 18}, {Type: "cancel"}})
+	if s.DragMode != "" || s.PanX != pan.X+32 || s.PanY != pan.Y+18 || !bytes.Equal(original, s.data()) || len(s.Undo) != 0 || s.Version != version {
+		t.Fatal("coordinate-free cancel did not terminate view-only pan")
+	}
+	pan = Pt{s.PanX, s.PanY}
+	q = s.screen(Pt{150, 130})
+	s.input(eventDrag(q, Pt{q.X + 42, q.Y + 28}))
+	c := cellMap(s.page())[id]
+	if c.Rect.X <= 100 || c.Rect.Y <= 100 || s.PanX != pan.X || s.PanY != pan.Y || s.Version == version || len(s.Undo) != 1 {
+		t.Fatal("next normal drag did not move actual shape", c.Rect, s.PanX, s.PanY, s.Message)
+	}
+	s.history(false)
+	if !bytes.Equal(original, s.data()) {
+		t.Fatal("normal drag undo changed original")
+	}
+}
