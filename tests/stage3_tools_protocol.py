@@ -44,7 +44,7 @@ with tempfile.TemporaryDirectory() as tmp:
     # Custom dimension dialog uses actual host input; rejection creates no dirty event.
     at(930,48);at(980,181);r=get("winc/showInput");assert "rows" in r["params"]["title"].lower();send(dict(id=r["id"],result=dict(value="13 x 2")));get("winc/redrawCanvas")
     # Table centered at (834,542); selected parent gives way to cell on double click.
-    render(click(760,492,2));ver=answer("Cell <synthetic>",kind="label");m=cmap(save(ver));first=next(c for c in m.values() if c.get("value")=="Cell <synthetic>");assert kind(first,"partialRectangle") and "html=0" in first.get("style")
+    render(click(760,492,2));ver=answer("A <B>",kind="label");m=cmap(save(ver));first=next(c for c in m.values() if c.get("value")=="A <B>");assert kind(first,"partialRectangle") and "html=0" in first.get("style")
     # Add row then column through actual inspector buttons; retain first cell ID.
     at(1510,235);ver=v();m=cmap(save(ver));assert len([c for c in m.values() if kind(c,"tableRow")])==4
     at(1510,271);ver=v();m=cmap(save(ver));assert len([c for c in m.values() if kind(c,"partialRectangle")])==16 and first.get("id") in m

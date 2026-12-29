@@ -304,3 +304,26 @@ func TestStandalonePartialRectangleIsNotTable(t *testing.T) {
 		t.Fatal("unsupported partial rectangle exported")
 	}
 }
+
+// Narrow cells may not fit even safe plain labels in all installed fonts.
+// Explicit newlines make the exported-overflow refusal font-independent.
+func TestTableExportRefusesUnfittableLabelWithoutChangingModel(t *testing.T) {
+	raw, err := os.ReadFile("../tests/qualification/official-table.drawio.xml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw = bytes.Replace(raw, []byte("value=\"Cell A\""), []byte("value=\"A&#10;B&#10;C&#10;D&#10;E&#10;F\""), 1)
+	s := newSession(1, "long-label.drawio", nil)
+	if err = s.load(raw); err != nil {
+		t.Fatal(err)
+	}
+	before := s.data()
+	for _, ext := range []string{"svg", "png"} {
+		if _, _, err := s.saveBytes("long-label.drawio." + ext); err == nil {
+			t.Fatal("export silently omitted overflow", ext)
+		}
+	}
+	if !bytes.Equal(before, s.data()) {
+		t.Fatal("export refusal altered source")
+	}
+}
