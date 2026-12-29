@@ -3,6 +3,12 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      gui_smoke:
+        description: "Run experimental real Linux Winc X11 GUI smoke (manual; previous OCR/approval blocker)"
+        required: false
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -29,6 +35,8 @@ jobs:
           python3 scripts/verify_packages.py dist/registry
           python3 scripts/package.py --output dist/rebuild
           diff -rq dist/registry dist/rebuild
+      - name: Compile exact stable host geometry, association and theme API checks
+        run: python3 scripts/stable_host_source_check.py
       - name: Validate official pinned Registry schemas
         run: |
           python3 -m venv "$RUNNER_TEMP/registry-check"
@@ -93,6 +101,7 @@ jobs:
       - name: Actual official stable Winc CLI
         run: python -X utf8 scripts/check_winc.py dist/ci ${{ matrix.target }}
   stable-host-gui:
+    if: github.event_name == 'workflow_dispatch' && inputs.gui_smoke
     name: Actual Winc stable X11 layout and Open With smoke
     needs: build
     runs-on: ubuntu-24.04

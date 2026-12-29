@@ -73,18 +73,55 @@ func shapeSize(id string) Rect {
 	}
 	return Rect{0, 0, 120, 60}
 }
-func (s *Session) leftW() float64 {
-	if s.NativeUI || s.HideShapes || s.LayoutW < 510 {
-		return 0
+
+const (
+	minLeftPanel       = 145.
+	minRightPanel      = 188.
+	minDrawingViewport = 240.
+	maxSidePanel       = 600.
+)
+
+func (s *Session) panelWidths() (float64, float64) {
+	if s.NativeUI {
+		return 0, 0
 	}
-	return math.Min(220, math.Max(145, s.LayoutW*.18))
-}
-func (s *Session) rightW() float64 {
-	if s.NativeUI || s.HideFormat || s.LayoutW < 670 {
-		return 0
+	w := s.LayoutW
+	l, r := 0., 0.
+	if !s.HideShapes && w >= 510 {
+		l = s.LeftWidth
+		if l == 0 || s.NativeDescriptors {
+			l = math.Min(220, math.Max(minLeftPanel, w*.18))
+		}
+		l = limit(l, minLeftPanel, maxSidePanel)
 	}
-	return math.Min(250, math.Max(188, s.LayoutW*.225))
+	if !s.HideFormat && w >= 670 {
+		r = s.RightWidth
+		if r == 0 || s.NativeDescriptors {
+			r = math.Min(250, math.Max(minRightPanel, w*.225))
+		}
+		r = limit(r, minRightPanel, maxSidePanel)
+	}
+	// Shrink user preferences proportionally only when necessary. Do not
+	// overwrite them during window resize, DPI or temporary auto-hide.
+	lm, rm := 0., 0.
+	if l > 0 {
+		lm = minLeftPanel
+	}
+	if r > 0 {
+		rm = minRightPanel
+	}
+	room := math.Max(lm+rm, w-minDrawingViewport)
+	if l+r > room {
+		extra := l + r - lm - rm
+		if extra > 0 {
+			factor := (room - lm - rm) / extra
+			l, r = lm+(l-lm)*factor, rm+(r-rm)*factor
+		}
+	}
+	return l, r
 }
+func (s *Session) leftW() float64  { l, _ := s.panelWidths(); return l }
+func (s *Session) rightW() float64 { _, r := s.panelWidths(); return r }
 func (s *Session) canvasRect() Rect {
 	if s.NativeUI {
 		return Rect{0, 0, math.Max(1, s.LayoutW), math.Max(1, s.LayoutH)}
@@ -160,7 +197,8 @@ func (s *Session) buttons(w, h float64) []Button {
 	// a click; dragging from a glyph drops a shape into the graph.
 	lw := s.leftW()
 	if lw > 0 {
-		cw := (lw - 20) / 3
+		cols := s.shapeColumns()
+		cw := (lw - 20) / float64(cols)
 		catalog := s.catalog()
 		query := s.ShapeSearch
 		if query == "" {
@@ -172,14 +210,14 @@ func (s *Session) buttons(w, h float64) []Button {
 		b("shapeSearch", query, 8, 73, lw-42, 26, s.ShapeSearch != "", false)
 		b("shapeClear", "×", lw-30, 73, 24, 26, false, s.ShapeSearch == "")
 		rows := s.shapeRows()
-		first := min(s.ShapeScroll, max(0, (len(catalog)+2)/3-rows)) * 3
-		for i := first; i < min(len(catalog), first+3*rows); i++ {
+		first := min(s.ShapeScroll, max(0, (len(catalog)+cols-1)/cols-rows)) * cols
+		for i := first; i < min(len(catalog), first+cols*rows); i++ {
 			id := catalog[i]
 			j := i - first
-			y := 110. + float64(j/3)*64
-			b("shape:"+id, s.shapeLabel(id), 8+float64(j%3)*cw, y, cw-3, 60, s.Tool == id, insertLocked)
+			y := 110. + float64(j/cols)*64
+			b("shape:"+id, s.shapeLabel(id), 8+float64(j%cols)*cw, y, cw-3, 60, s.Tool == id, insertLocked)
 		}
-		maxRow := max(0, (len(catalog)+2)/3-rows)
+		maxRow := max(0, (len(catalog)+cols-1)/cols-rows)
 		if maxRow > 0 {
 			y := h - footerH - 32
 			b("shapeUp", "▲", 8, y, (lw-20)/2, 26, false, s.ShapeScroll == 0)
@@ -723,19 +761,9 @@ func drawShapeGlyph(p Painter, r Rect, id string, col, fill color.NRGBA) {
 }
 func drawChrome(p Painter, s *Session, w, h float64) {
 	r := s.canvasRect()
-	// Local chrome palette: diagram paper, graph colors and exported artwork
-	// never inherit the editor UI palette.
-	uiBG, uiLine, uiDark, activeBG, uiAccent := uiBG, uiLine, uiDark, activeBG, uiAccent
-	surface, mutedChrome := white, muted
-	if s.DarkChrome {
-		uiBG = color.NRGBA{38, 40, 44, 255}
-		uiLine = color.NRGBA{70, 74, 80, 255}
-		uiDark = color.NRGBA{222, 225, 230, 255}
-		activeBG = color.NRGBA{46, 65, 85, 255}
-		uiAccent = color.NRGBA{132, 188, 248, 255}
-		surface = color.NRGBA{31, 33, 37, 255}
-		mutedChrome = color.NRGBA{165, 172, 183, 255}
-	}
+	palette := workspacePalette(s.WorkspaceTheme)
+	uiBG, uiLine, uiDark, activeBG, uiAccent := palette.background, palette.line, palette.text, palette.active, palette.accent
+	surface, mutedChrome := palette.surface, palette.muted
 	p.rect(Rect{0, 0, w, toolbarH}, uiBG)
 	p.rect(Rect{0, 0, w, 31}, surface)
 	// Original distinctive monogram, deliberately unrelated to any vendor mark.
@@ -745,7 +773,7 @@ func drawChrome(p Painter, s *Session, w, h float64) {
 	p.line(Pt{25, 22}, Pt{25, 11}, 2, white)
 	p.text(39, 21, 15, "Native Diagrams", uiDark)
 	if s.Dirty() {
-		p.text(171, 20, 12, s.tr("Unsaved • Ctrl+S", "未保存 · Ctrl+S"), color.NRGBA{173, 64, 52, 255})
+		p.text(171, 20, 12, s.tr("Unsaved • Ctrl+S", "未保存 · Ctrl+S"), palette.danger)
 	} else {
 		p.text(171, 20, 12, s.tr("Ctrl+S  Save", "Ctrl+S 保存"), mutedChrome)
 	}
@@ -849,12 +877,12 @@ func drawChrome(p Painter, s *Session, w, h float64) {
 			for len([]rune(label)) > 2 && measure(label, 10) > b.R.W-2 {
 				label = string([]rune(label)[:len([]rune(label))-1])
 			}
-			p.centered(Rect{b.R.X, b.R.Y + b.R.H - 17, b.R.W, 17}, 10, label, uiDark)
+			p.centered(Rect{b.R.X, b.R.Y + b.R.H - 17, b.R.W, 17}, 10, label, fg)
 		} else if strings.HasPrefix(b.ID, "set:") {
 			a := strings.Split(b.ID, ":")
 			v := a[2]
 			p.rect(b.R, parseColor(v, white))
-			p.stroke(rectPts(b.R), .8, muted, true, false)
+			p.stroke(rectPts(b.R), .8, mutedChrome, true, false)
 			if v == "none" {
 				p.line(Pt{b.R.X + 2, b.R.Y + b.R.H - 2}, Pt{b.R.X + b.R.W - 2, b.R.Y + 2}, 1.5, color.NRGBA{197, 61, 52, 255})
 			}
@@ -869,7 +897,7 @@ func drawChrome(p Painter, s *Session, w, h float64) {
 			fg := uiDark
 			if b.Active {
 				bg = activeBG
-				fg = uiAccent
+				fg = palette.activeText()
 			} else if strings.HasPrefix(b.ID, "geometry:") {
 				bg = surface
 			}
@@ -877,13 +905,35 @@ func drawChrome(p Painter, s *Session, w, h float64) {
 				bg = activeBG
 			}
 			if b.Disabled {
-				fg = color.NRGBA{164, 171, 179, 255}
+				fg = palette.disabled
 			}
 			p.rect(b.R, bg)
 			if b.Active || strings.HasPrefix(b.ID, "geometry:") || strings.HasPrefix(b.ID, "tab:") {
 				p.stroke(rectPts(b.R), .7, uiLine, true, false)
 			}
 			p.centered(b.R, 12, b.Label, fg)
+		}
+	}
+	// A visible splitter is also the hit zone; Winc 0.4 cannot expose
+	// custom OS cursor shapes for a canvas. Highlight the selected edge.
+	for _, side := range []struct {
+		id      string
+		x       float64
+		visible bool
+	}{
+		{"sidebar-left", r.X, r.X > 0}, {"sidebar-right", r.X + r.W, s.rightW() > 0},
+	} {
+		if !side.visible {
+			continue
+		}
+		c := uiLine
+		if s.Hover == side.id || s.DragMode == side.id {
+			c = uiAccent
+		}
+		p.rect(Rect{side.x - 1, toolbarH, 2, h - toolbarH - footerH}, c)
+		y := toolbarH + (h-toolbarH-footerH)/2
+		for i := -1; i <= 1; i++ {
+			p.rect(Rect{side.x - 2, y + float64(i)*6, 4, 3}, c)
 		}
 	}
 	// Status/hints are discreet in canvas, without covering the diagram.

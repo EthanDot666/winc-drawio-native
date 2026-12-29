@@ -27,16 +27,16 @@ type Message struct {
 }
 type Fields map[string]any
 type Server struct {
-	Chinese    bool
-	Writer     *bufio.Writer
-	Tabs       map[int64]*Session
-	Frame      *image.NRGBA
-	Requests   map[int64]PendingRequest
-	Quality    string
-	ViewScale  float64
-	CompactUI  bool
-	DarkChrome bool
-	Next       int64
+	Chinese        bool
+	Writer         *bufio.Writer
+	Tabs           map[int64]*Session
+	Frame          *image.NRGBA
+	Requests       map[int64]PendingRequest
+	Quality        string
+	ViewScale      float64
+	CompactUI      bool
+	WorkspaceTheme string
+	Next           int64
 }
 
 func readMessage(r *bufio.Reader) (Message, error) {
@@ -492,7 +492,7 @@ func (s *Server) handle(m Message) bool {
 		t.Chinese = s.Chinese
 		t.Quality = s.Quality
 		t.NativeUI = s.CompactUI
-		t.DarkChrome = s.DarkChrome
+		t.WorkspaceTheme = s.WorkspaceTheme
 		if t.NativeUI {
 			t.HideShapes = true
 			t.HideFormat = true
@@ -760,13 +760,13 @@ func (s *Server) settings(f Fields) {
 	s.Quality = quality
 	s.ViewScale = scale
 	s.CompactUI = compact
-	s.DarkChrome = str(f, "workspaceTheme") == "dark"
+	s.WorkspaceTheme = str(f, "workspaceTheme")
 	for _, t := range s.Tabs {
 		if t.Preview {
 			continue
 		}
 		t.Quality = quality
-		t.DarkChrome = s.DarkChrome
+		t.WorkspaceTheme = s.WorkspaceTheme
 		if t.NativeUI != compact {
 			if t.DragMode != "" {
 				t.input([]Event{{Type: "cancel"}})

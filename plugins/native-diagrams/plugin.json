@@ -4,7 +4,7 @@
   "type": "code",
   "id": "dot.drawio-native",
   "name": "Native Diagrams",
-  "version": "0.27.2",
+  "version": "0.27.3",
   "winc": ">=0.4.0,<0.5.0",
   "license": "LicenseRef-MITNC-1.0",
   "description": "Independent native diagram editor for Winc with native UI controls, draw.io file compatibility, and no WebView",
@@ -77,24 +77,24 @@
     ],
     "binaries": {
       "linux-x64": {
-        "url": "https://github.com/EthanDot666/winc-native-diagrams/releases/download/v0.27.2/winc-native-diagrams-0.27.2-linux-x64.zip",
-        "size": 2449602,
-        "sha256": "73e246a6434f0670a3d49be99c22faab0a4a9c0d2b902738a4a226c7d7a57754"
+        "url": "https://github.com/EthanDot666/winc-native-diagrams/releases/download/v0.27.3/winc-native-diagrams-0.27.3-linux-x64.zip",
+        "size": 2457464,
+        "sha256": "ae3c1fe13d631df6ee1c3abe79f70655b98ce5f538573bbe127cb553f2fee657"
       },
       "windows-x64": {
-        "url": "https://github.com/EthanDot666/winc-native-diagrams/releases/download/v0.27.2/winc-native-diagrams-0.27.2-windows-x64.zip",
-        "size": 2520524,
-        "sha256": "c94c56cc74ec455308c69efa49a4060b4d390aa72f91e59596fb7200f81c5aca"
+        "url": "https://github.com/EthanDot666/winc-native-diagrams/releases/download/v0.27.3/winc-native-diagrams-0.27.3-windows-x64.zip",
+        "size": 2527175,
+        "sha256": "00db1c5b8738a03647df2f45d79fc69c48743690f1275bb9ce6f5f1641ca3b05"
       },
       "linux-arm64": {
-        "url": "https://github.com/EthanDot666/winc-native-diagrams/releases/download/v0.27.2/winc-native-diagrams-0.27.2-linux-arm64.zip",
-        "size": 2232220,
-        "sha256": "4f2f990d5a4b6c6c882e5e8e9f9351f0a5c81ed88e7ca5bdb12aa0c574d078c3"
+        "url": "https://github.com/EthanDot666/winc-native-diagrams/releases/download/v0.27.3/winc-native-diagrams-0.27.3-linux-arm64.zip",
+        "size": 2241305,
+        "sha256": "d93cdcafe5380a5f0fc8b8fb5380a9012671202de7abf234f30f7dd3c65e23c9"
       },
       "windows-arm64": {
-        "url": "https://github.com/EthanDot666/winc-native-diagrams/releases/download/v0.27.2/winc-native-diagrams-0.27.2-windows-arm64.zip",
-        "size": 2280242,
-        "sha256": "6c61474a0d2f92261bd99403875efde44e278b3eb79e3a6794f6c78aba1be933"
+        "url": "https://github.com/EthanDot666/winc-native-diagrams/releases/download/v0.27.3/winc-native-diagrams-0.27.3-windows-arm64.zip",
+        "size": 2287012,
+        "sha256": "248ab28ba9838c85ae36571928af5f3e9ad7ee042805c817137b7c1964ee5795"
       }
     }
   },
@@ -140,16 +140,48 @@
       {
         "key": "workspaceTheme",
         "title": "Workspace colors",
-        "description": "Choose light or dark workspace chrome to match Winc. Winc 0.4 does not send its theme to a full-pane canvas; document colors remain unchanged.",
+        "description": "Select the same palette as Winc manually. Stable 0.4 does not send the current theme to full-pane canvas plugins. White paper and explicit document colors remain unchanged.",
         "type": "choice",
         "default": "light",
         "options": [
           "light",
-          "dark"
+          "dark",
+          "winc-day",
+          "winc-paper",
+          "sky",
+          "paper",
+          "vermilion",
+          "mist",
+          "veil-snow",
+          "veil-linen",
+          "winc-night",
+          "winc-slate",
+          "ink",
+          "ember",
+          "midnight",
+          "dusk",
+          "veil-night",
+          "veil-umber"
         ],
         "optionLabels": [
-          "Light",
-          "Dark"
+          "Light (legacy)",
+          "Dark (legacy)",
+          "Winc Daylight / Winc 晴昼",
+          "Winc Rice Paper / Winc 宣纸",
+          "Clear Sky / 晴空",
+          "Plain Paper / 素纸",
+          "Vermilion / 朱砂",
+          "Morning Mist / 晨雾",
+          "Snow Veil / 雪幕",
+          "Linen Veil / 纱幕",
+          "Winc Night Flight / Winc 夜航",
+          "Winc Distant Hills / Winc 远山",
+          "Ink Blue / 墨蓝",
+          "Ember / 炭火",
+          "Midnight / 深夜",
+          "Dusk / 暮紫",
+          "Night Veil / 夜幕",
+          "Umber Veil / 檀幕"
         ]
       },
       {

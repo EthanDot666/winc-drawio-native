@@ -30,72 +30,74 @@ type Snapshot struct {
 	Page  int
 }
 type Session struct {
-	InlinePreview, PreviewRequested     bool
-	DarkChrome                          bool
-	NativeUI, NativeDescriptors         bool
-	NativeArmed                         string
-	PageW, PageH                        float64
-	NativeSections                      map[string][]byte
-	NativeActions                       map[string]string
-	NativeStamp, NativeLayoutKey        string
-	NativeReady                         bool
-	Preview                             bool
-	Quality                             string
-	EqualSpacing                        bool
-	ExportPaper, ExportTransparent      bool
-	ExportSelection                     bool
-	ExportBorder                        int
-	ShapeSearch                         string
-	ShapeScroll                         int
-	Tab                                 int64
-	Path                                string
-	Remote                              any
-	Doc                                 *Diagram
-	Page                                int
-	Version                             int
-	Saved                               []byte
-	Message                             string
-	Selected                            map[string]bool
-	Undo, Redo                          []Snapshot
-	HistoryBytes                        int
-	SavedHash                           [32]byte
-	CurrentHash                         [32]byte
-	ReadOnly                            bool
-	Chinese                             bool
-	Zoom, PanX, PanY, LayoutW, LayoutH  float64
-	Grid                                bool
-	Tool                                string
-	DragMode                            string
-	Start, End, Last                    Pt
-	Before                              []byte
-	BeforePage                          int
-	StartRects                          map[string]Rect
-	LinkFrom                            string
-	Ask                                 *Ask
-	Pending                             map[int64][]byte
-	Clipboard                           []*Node
-	ClipboardPasteCount                 int
-	ClipboardWasCut                     bool
-	ClipboardSerial                     uint64
-	StartEdgePoints                     map[string][]Pt
-	InitialView                         bool
-	HideShapes, HideFormat              bool
-	PropertyTab, Hover, PaletteDrag     string
-	Layer                               string
-	LayerScroll                         int
-	FrameGraph                          *graphIndex
-	Pointer                             Pt
-	HoverCell, ResizeSide, WaypointEdge string
-	WaypointIndex                       int
-	EndpointEnd                         string
-	SegmentIndex                        int
-	SegmentPath                         []Pt
-	LinkPort                            Pt
-	PaletteStart                        Pt
-	AdjustID, AdjustHandle              string
-	AdjustStart                         Pt
-	ListRowID, ListResizeKey            string
-	ListStartRect                       Rect
+	InlinePreview, PreviewRequested                   bool
+	LeftWidth, RightWidth                             float64
+	SidebarStartX, SidebarStartWidth, SidebarOriginal float64
+	WorkspaceTheme                                    string
+	NativeUI, NativeDescriptors                       bool
+	NativeArmed                                       string
+	PageW, PageH                                      float64
+	NativeSections                                    map[string][]byte
+	NativeActions                                     map[string]string
+	NativeStamp, NativeLayoutKey                      string
+	NativeReady                                       bool
+	Preview                                           bool
+	Quality                                           string
+	EqualSpacing                                      bool
+	ExportPaper, ExportTransparent                    bool
+	ExportSelection                                   bool
+	ExportBorder                                      int
+	ShapeSearch                                       string
+	ShapeScroll                                       int
+	Tab                                               int64
+	Path                                              string
+	Remote                                            any
+	Doc                                               *Diagram
+	Page                                              int
+	Version                                           int
+	Saved                                             []byte
+	Message                                           string
+	Selected                                          map[string]bool
+	Undo, Redo                                        []Snapshot
+	HistoryBytes                                      int
+	SavedHash                                         [32]byte
+	CurrentHash                                       [32]byte
+	ReadOnly                                          bool
+	Chinese                                           bool
+	Zoom, PanX, PanY, LayoutW, LayoutH                float64
+	Grid                                              bool
+	Tool                                              string
+	DragMode                                          string
+	Start, End, Last                                  Pt
+	Before                                            []byte
+	BeforePage                                        int
+	StartRects                                        map[string]Rect
+	LinkFrom                                          string
+	Ask                                               *Ask
+	Pending                                           map[int64][]byte
+	Clipboard                                         []*Node
+	ClipboardPasteCount                               int
+	ClipboardWasCut                                   bool
+	ClipboardSerial                                   uint64
+	StartEdgePoints                                   map[string][]Pt
+	InitialView                                       bool
+	HideShapes, HideFormat                            bool
+	PropertyTab, Hover, PaletteDrag                   string
+	Layer                                             string
+	LayerScroll                                       int
+	FrameGraph                                        *graphIndex
+	Pointer                                           Pt
+	HoverCell, ResizeSide, WaypointEdge               string
+	WaypointIndex                                     int
+	EndpointEnd                                       string
+	SegmentIndex                                      int
+	SegmentPath                                       []Pt
+	LinkPort                                          Pt
+	PaletteStart                                      Pt
+	AdjustID, AdjustHandle                            string
+	AdjustStart                                       Pt
+	ListRowID, ListResizeKey                          string
+	ListStartRect                                     Rect
 }
 
 func newSession(tab int64, path string, remote any) *Session {
@@ -496,6 +498,9 @@ func (s *Session) input(events []Event) {
 			s.sanitizeSelection()
 		}
 		q := Pt{e.X, e.Y}
+		if s.sidebarEvent(e, q) {
+			continue
+		}
 		world := s.world(q)
 		switch e.Type {
 		case "pinch":

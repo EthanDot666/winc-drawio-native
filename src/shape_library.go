@@ -58,9 +58,16 @@ func (s *Session) catalog() []string {
 	}
 	return out
 }
+func (s *Session) shapeColumns() int {
+	if s.NativeDescriptors {
+		return 3
+	}
+	return max(3, int((s.leftW()-20)/66))
+}
 func (s *Session) shapeRows() int { return max(1, int((s.LayoutH-footerH-110-36)/64)) }
 func (s *Session) scrollShapes(d int) {
-	maxRow := max(0, (len(s.catalog())+2)/3-s.shapeRows())
+	cols := s.shapeColumns()
+	maxRow := max(0, (len(s.catalog())+cols-1)/cols-s.shapeRows())
 	s.ShapeScroll = max(0, min(maxRow, s.ShapeScroll+d))
 }
 func shapeStyle(id string) string {

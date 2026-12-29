@@ -116,7 +116,7 @@ func drawPageBackdrop(p Painter, s *Session, r Rect) {
 		drawPageGrid(p, s, r)
 		return
 	}
-	p.rect(r, panel)
+	p.rect(r, workspacePalette(s.WorkspaceTheme).backdrop)
 	area := s.screenRect(paperWorld(s.page()))
 	clip := intersection(area, r)
 	if clip.W > 0 && clip.H > 0 {
@@ -127,7 +127,7 @@ func drawPageBackdrop(p Painter, s *Session, r Rect) {
 	for _, q := range []Rect{{area.X, area.Y, area.W, 1}, {area.X, area.Y + area.H, area.W, 1}, {area.X, area.Y, 1, area.H}, {area.X + area.W, area.Y, 1, area.H}} {
 		v := intersection(q, r)
 		if v.W > 0 && v.H > 0 {
-			p.rect(v, border)
+			p.rect(v, workspacePalette(s.WorkspaceTheme).line)
 		}
 	}
 }
