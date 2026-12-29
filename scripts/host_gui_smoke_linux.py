@@ -63,7 +63,13 @@ with tempfile.TemporaryDirectory(prefix="winc-gui-synthetic-") as tmp:
         z.extractall(plug)
     (plug/"bin/drawio-native").chmod(0o755)
     (config/"config.json").write_text(json.dumps({"plugins":{"enabled":True,"active":{m["id"]:True}}}))
-    (state/"state.json").write_text(json.dumps({"approvedPlugins":{m["id"]:{"version":m["version"],"permissions":m["permissions"]}}}))
+    # Winc 0.4.0 plugin parser adds an implicit CodeActivation grant
+    # (commands, document triggers and sorted file-page opens) to declared
+    # permissions. Match its exact signature in this test-only profile.
+    activation={"commands":m["main"]["command"],"documents":[], "pages":{p["id"]:{"opens":sorted(set(p["opens"]))} for p in m["contributes"]["pages"] if p.get("opens")}}
+    signature=json.dumps(activation,sort_keys=True,separators=(",",":"),ensure_ascii=False)
+    permissions=m["permissions"]+[{"kind":"codeActivation","signature":signature}]
+    (state/"state.json").write_text(json.dumps({"approvedPlugins":{m["id"]:{"version":m["version"],"permissions":permissions}}}))
     # Distinct solid color marks actual Go canvas pixels in X11 screenshot.
     model='<mxGraphModel page="0" grid="0" background="#FAC123"><root><mxCell id="0"/><mxCell id="1" parent="0"/><mxCell id="v" vertex="1" parent="1" value="Synthetic"><mxGeometry x="40" y="40" width="100" height="55" as="geometry"/></mxCell></root></mxGraphModel>'
     source=work/"diagram.drawio.svg"
