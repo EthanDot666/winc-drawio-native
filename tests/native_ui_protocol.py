@@ -57,7 +57,7 @@ def mouse(kind,x,y,button="",**kw):
 with tempfile.TemporaryDirectory() as td:
     d=pathlib.Path(td);origin=d/"diagram.drawio";origin.write_text("")
     frame=d/"frame";frame.touch();stage=d/"stage";stage.touch()
-    note("winc/initialize",dict(protocol=1,version="0.4.0",locale="zh-CN",settings=dict(interfaceLayout="native",rasterQuality="native",canvasViewScale="100")))
+    note("winc/initialize",dict(protocol=1,version="0.4.0",locale="zh-CN",settings=dict(interfaceLayout="compact",rasterQuality="native",canvasViewScale="100")))
     def load(tab=42,path=origin):
         note("winc/pageOpened",dict(tab=tab,page="diagram",path=str(path),remote=None,width=1000,height=700))
         r=get("winc/readFile");send(dict(id=r["id"],result=dict(content=dict(path=str(path),token=1,bytes=path.stat().st_size))))
@@ -133,7 +133,7 @@ with tempfile.TemporaryDirectory() as td:
     # Explicit compatibility setting switches layout without losing edits.
     note("winc/settingsChanged",dict(settings=dict(interfaceLayout="classic",rasterQuality="native",canvasViewScale="100")))
     r=get("winc/render");assert len(r["params"]["nodes"])==1 and r["params"]["nodes"][0]["type"]=="canvas" and "height" not in r["params"]["nodes"][0]
-    note("winc/settingsChanged",dict(settings=dict(interfaceLayout="native",rasterQuality="native",canvasViewScale="100")))
+    note("winc/settingsChanged",dict(settings=dict(interfaceLayout="compact",rasterQuality="native",canvasViewScale="100")))
     r=get("winc/render");assert r["params"]["width"]=="wide";assert len(node("nd-page-select")["options"])==2
     assert len(tree["nd-main"]["children"])==1 and node("canvas")["height"]==588
     render([],1000,1088,2,True);barrier()

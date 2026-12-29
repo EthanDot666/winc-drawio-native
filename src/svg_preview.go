@@ -217,24 +217,3 @@ func nameOf(s []string) string {
 	}
 	return s[len(s)-1]
 }
-
-// The stable host accepts only default or text view for openFile. Never
-// claim that a main action can explicitly select a named file provider.
-func (s *Server) openSVGText(p Fields) {
-	c := obj(p, "context")
-	if str(c, "source") != "menu" {
-		return
-	}
-	path := str(c, "path")
-	if path == "" || !strings.HasSuffix(strings.ToLower(path), ".svg") {
-		return
-	}
-	for _, t := range s.Tabs {
-		if !t.Preview && strings.EqualFold(t.Path, path) && t.Dirty() {
-			t.Message = t.tr("Save diagram edits before opening its source text", "请先保存绘图修改，再打开原始文本")
-			s.redraw(t)
-			return
-		}
-	}
-	s.notify("winc/openFile", Fields{"path": path, "view": "text"})
-}

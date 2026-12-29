@@ -4,7 +4,7 @@
   "type": "code",
   "id": "dot.drawio-native",
   "name": "Native Diagrams",
-  "version": "0.27.1",
+  "version": "0.27.2",
   "winc": ">=0.4.0,<0.5.0",
   "license": "LicenseRef-MITNC-1.0",
   "description": "Independent native diagram editor for Winc with native UI controls, draw.io file compatibility, and no WebView",
@@ -77,24 +77,24 @@
     ],
     "binaries": {
       "linux-x64": {
-        "url": "https://github.com/EthanDot666/winc-native-diagrams/releases/download/v0.27.1/winc-native-diagrams-0.27.1-linux-x64.zip",
-        "size": 2449237,
-        "sha256": "a65dc8d080513a4d995a95cdb4ba9cbfe307bd83a27d2670891f6662982993d3"
+        "url": "https://github.com/EthanDot666/winc-native-diagrams/releases/download/v0.27.2/winc-native-diagrams-0.27.2-linux-x64.zip",
+        "size": 2449602,
+        "sha256": "73e246a6434f0670a3d49be99c22faab0a4a9c0d2b902738a4a226c7d7a57754"
       },
       "windows-x64": {
-        "url": "https://github.com/EthanDot666/winc-native-diagrams/releases/download/v0.27.1/winc-native-diagrams-0.27.1-windows-x64.zip",
-        "size": 2520500,
-        "sha256": "b017d267c3dbc671219628eb168b6ea74ba50c2bb642407db1facc78872e5594"
+        "url": "https://github.com/EthanDot666/winc-native-diagrams/releases/download/v0.27.2/winc-native-diagrams-0.27.2-windows-x64.zip",
+        "size": 2520524,
+        "sha256": "c94c56cc74ec455308c69efa49a4060b4d390aa72f91e59596fb7200f81c5aca"
       },
       "linux-arm64": {
-        "url": "https://github.com/EthanDot666/winc-native-diagrams/releases/download/v0.27.1/winc-native-diagrams-0.27.1-linux-arm64.zip",
-        "size": 2231507,
-        "sha256": "285f81c58ec7b8fb1a94a932eeb06549d9a3df0ec76d6e73a3caa1eb0548b4af"
+        "url": "https://github.com/EthanDot666/winc-native-diagrams/releases/download/v0.27.2/winc-native-diagrams-0.27.2-linux-arm64.zip",
+        "size": 2232220,
+        "sha256": "4f2f990d5a4b6c6c882e5e8e9f9351f0a5c81ed88e7ca5bdb12aa0c574d078c3"
       },
       "windows-arm64": {
-        "url": "https://github.com/EthanDot666/winc-native-diagrams/releases/download/v0.27.1/winc-native-diagrams-0.27.1-windows-arm64.zip",
-        "size": 2279983,
-        "sha256": "07d9034bc17764368a275fcb6a458565b5614230be524ffe9e670689c519d1c3"
+        "url": "https://github.com/EthanDot666/winc-native-diagrams/releases/download/v0.27.2/winc-native-diagrams-0.27.2-windows-arm64.zip",
+        "size": 2280242,
+        "sha256": "6c61474a0d2f92261bd99403875efde44e278b3eb79e3a6794f6c78aba1be933"
       }
     }
   },
@@ -123,16 +123,33 @@
       {
         "key": "interfaceLayout",
         "title": "Interface layout",
-        "description": "Native: compact horizontal controls and a full-width canvas within Winc’s wide page limit. Classic: original full-tab canvas and direct drag.",
+        "description": "Workspace uses the full editor pane with left library, center canvas and right properties. Compact inherits Winc fonts and themes but has the stable host’s 1200 logical pixel limit. Classic is a compatibility alias.",
         "type": "choice",
         "default": "native",
         "options": [
           "native",
+          "compact",
           "classic"
         ],
         "optionLabels": [
-          "Native (Winc controls)",
-          "Classic (direct palette drag)"
+          "Workspace (full editor, sidebars)",
+          "Compact (Winc controls, limited width)",
+          "Classic (alias of Workspace)"
+        ]
+      },
+      {
+        "key": "workspaceTheme",
+        "title": "Workspace colors",
+        "description": "Choose light or dark workspace chrome to match Winc. Winc 0.4 does not send its theme to a full-pane canvas; document colors remain unchanged.",
+        "type": "choice",
+        "default": "light",
+        "options": [
+          "light",
+          "dark"
+        ],
+        "optionLabels": [
+          "Light",
+          "Dark"
         ]
       },
       {
@@ -150,7 +167,7 @@
       {
         "key": "canvasViewScale",
         "title": "Canvas interface size",
-        "description": "Adjust diagram canvas view scale. Native Winc controls always use Winc UI fonts and sizing; document model is unchanged.",
+        "description": "Adjust workspace interface and canvas view scale; document model is unchanged. Compact Winc controls use host UI fonts.",
         "type": "choice",
         "default": "100",
         "options": [
@@ -315,22 +332,6 @@
           },
           "languages": [
             "text"
-          ]
-        }
-      }
-    ],
-    "menus": [
-      {
-        "where": [
-          "file",
-          "tab"
-        ],
-        "title": "Open SVG source (text)",
-        "command": "main:dot.drawio-native.open-svg-text",
-        "position": "start",
-        "when": {
-          "extensions": [
-            "svg"
           ]
         }
       }

@@ -165,7 +165,7 @@ func TestNativeLayoutUpdatesOnlyWhenStateChanges(t *testing.T) {
 	if s.NativeUI || !bytes.Equal(old, s.data()) || len(s.Undo) == 0 {
 		t.Fatal("classic switch lost history")
 	}
-	srv.settings(Fields{"interfaceLayout": "native"})
+	srv.settings(Fields{"interfaceLayout": "compact"})
 	if !s.NativeUI || !bytes.Equal(old, s.data()) || len(s.Undo) == 0 {
 		t.Fatal("native switch lost history")
 	}

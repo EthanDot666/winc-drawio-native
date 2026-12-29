@@ -27,15 +27,16 @@ type Message struct {
 }
 type Fields map[string]any
 type Server struct {
-	Chinese   bool
-	Writer    *bufio.Writer
-	Tabs      map[int64]*Session
-	Frame     *image.NRGBA
-	Requests  map[int64]PendingRequest
-	Quality   string
-	ViewScale float64
-	ClassicUI bool
-	Next      int64
+	Chinese    bool
+	Writer     *bufio.Writer
+	Tabs       map[int64]*Session
+	Frame      *image.NRGBA
+	Requests   map[int64]PendingRequest
+	Quality    string
+	ViewScale  float64
+	CompactUI  bool
+	DarkChrome bool
+	Next       int64
 }
 
 func readMessage(r *bufio.Reader) (Message, error) {
@@ -483,16 +484,15 @@ func (s *Server) handle(m Message) bool {
 	case "winc/settingsChanged":
 		s.settings(obj(p, "settings"))
 	case "winc/action":
-		if str(p, "action") == "open-svg-text" {
-			s.openSVGText(p)
-		} else {
-			s.editAction(p)
-		}
+		// Legacy v0.27.1 menu action intentionally has no handler.
+		// Use the host's built-in Open With → Text Editor instead.
+		s.editAction(p)
 	case "winc/pageOpened":
 		t = newSession(tab, str(p, "path"), p["remote"])
 		t.Chinese = s.Chinese
 		t.Quality = s.Quality
-		t.NativeUI = !s.ClassicUI
+		t.NativeUI = s.CompactUI
+		t.DarkChrome = s.DarkChrome
 		if t.NativeUI {
 			t.HideShapes = true
 			t.HideFormat = true
@@ -629,6 +629,13 @@ func (s *Server) handle(m Message) bool {
 			}
 		}
 		s.ask(t)
+		if t.PreviewRequested {
+			t.PreviewRequested = false
+			if !t.Dirty() && t.singleSVG() && t.DragMode == "" {
+				t.InlinePreview = true
+				s.openSVG(t)
+			}
+		}
 	case "winc/save":
 		if t == nil || t.Doc == nil {
 			s.fail(m.ID, "Diagram not loaded")
@@ -747,29 +754,31 @@ func (s *Server) settings(f Fields) {
 	case "150":
 		scale = 1.5
 	}
-	classic := str(f, "interfaceLayout") == "classic"
+	compact := str(f, "interfaceLayout") == "compact"
 	prevScale := s.ViewScale
-	modeChanged := s.ClassicUI != classic
+	modeChanged := s.CompactUI != compact
 	s.Quality = quality
 	s.ViewScale = scale
-	s.ClassicUI = classic
+	s.CompactUI = compact
+	s.DarkChrome = str(f, "workspaceTheme") == "dark"
 	for _, t := range s.Tabs {
 		if t.Preview {
 			continue
 		}
 		t.Quality = quality
-		if t.NativeUI == classic {
+		t.DarkChrome = s.DarkChrome
+		if t.NativeUI != compact {
 			if t.DragMode != "" {
 				t.input([]Event{{Type: "cancel"}})
 			}
-			t.NativeUI = !classic
+			t.NativeUI = compact
 			t.NativeReady = false
 			t.NativeSections = nil
 			t.NativeActions = nil
 			t.NativeStamp = ""
 			t.NativeArmed = ""
-			t.HideShapes = !classic
-			t.HideFormat = !classic
+			t.HideShapes = compact
+			t.HideFormat = compact
 			t.InitialView = false
 			s.render(t)
 		} else if prevScale != scale {

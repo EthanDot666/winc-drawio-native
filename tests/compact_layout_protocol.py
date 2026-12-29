@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Default compact node tree, two independent tabs, inline SVG preview and source menu."""
+"""Optional compact node tree, two independent tabs, inline SVG preview and retired source menu."""
 import json,pathlib,subprocess,tempfile,xml.etree.ElementTree as ET
 from native_common import native_path
 root=pathlib.Path(__file__).resolve().parents[1]
@@ -14,6 +14,7 @@ def rec():
         if line.lower().startswith(b"content-length:"):n=int(line.split(b":")[1])
         if line==b"\r\n":break
     m=json.loads(p.stdout.read(n))
+    assert m.get("method")!="winc/openFile",m
     if m.get("method")=="winc/render":
         f=m["params"];trees[f["tab"]]=f["nodes"]
     elif m.get("method")=="winc/update":
@@ -45,7 +46,7 @@ def click(tab,id):note("winc/click",dict(tab=tab,page="diagram",id=id));get("win
 with tempfile.TemporaryDirectory() as td:
     d=pathlib.Path(td);f=d/"fixture.drawio.svg";f.write_bytes((root/"tests/fixtures/official-container-selection.drawio.svg").read_bytes());original=f.read_bytes()
     plain=d/"other.drawio";plain.write_text("")
-    note("winc/initialize",dict(protocol=1,version="0.4.0",settings=dict(interfaceLayout="native")))
+    note("winc/initialize",dict(protocol=1,version="0.4.0",settings=dict(interfaceLayout="compact")))
     def load(tab,src,w=1698,h=1050):
         note("winc/pageOpened",dict(tab=tab,page="diagram",path=str(src),width=w,height=h))
         r=get("winc/readFile");send(dict(id=r["id"],result=dict(content=dict(path=str(src),bytes=src.stat().st_size,token=tab))))
@@ -66,10 +67,10 @@ with tempfile.TemporaryDirectory() as td:
     note("winc/click",dict(tab=41,page="diagram",id="return-diagram"));get("winc/render");get("winc/redrawCanvas")
     assert node(41,"canvas")["type"]=="canvas" and f.read_bytes()==original
     note("winc/action",dict(action="open-svg-text",context=dict(source="menu",target="file",path=str(f))))
-    r=get("winc/openFile");assert r["params"]=={"path":str(f),"view":"text"}
+    barrier() # legacy action is intentionally ignored
     # Raw text action must never mutate either open diagram.
     note("winc/action",dict(action="delete",version=99,context=dict(source="key",target="editor",path=str(plain))))
     barrier()
     assert f.read_bytes()==original and plain.read_bytes()==b""
     note("winc/pageClosed",dict(page="diagram",tab=42));note("winc/pageClosed",dict(page="diagram",tab=41));note("winc/exit",{});p.wait(timeout=5);assert p.returncode==0
-print("PASS: full effective canvas default, compact vertical shelf, independent tabs, saved SVG fallback/return and true text-open notification")
+print("PASS: full effective canvas default, compact vertical shelf, independent tabs, saved SVG fallback/return and removed unsafe menu action")

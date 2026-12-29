@@ -91,10 +91,13 @@ with tempfile.TemporaryDirectory(prefix="winc-gui-synthetic-") as tmp:
         raise AssertionError("Actual Winc window could not be located")
     def activate_plugin(w):
         subprocess.run(["xdotool","windowfocus","--sync",w],check=True)
-        subprocess.run(["xdotool","mousemove","450","100","click","1"],check=True)
-        subprocess.run(["xdotool","key","--clearmodifiers","ctrl+comma"],check=True)
+        # Actual previous isolated screenshot has the Settings gear in
+        # bottom-right status bar. Use its GUI click rather than assumed keys.
+        subprocess.run(["xdotool","mousemove","2021","1138","click","1"],check=True)
         time.sleep(1)
         lines=ocr("settings-initial")
+        settings=find(lines,lambda t,l:t.strip()=="settings")
+        if settings:move(settings,1);time.sleep(1);lines=ocr("settings-open")
         item=find(lines,lambda t,l:t.strip()=="plugins" and l[1]<500)
         if not item:
             _,item=wait_ocr("settings-plugins",lambda t,l:t.strip()=="plugins")
@@ -123,7 +126,7 @@ with tempfile.TemporaryDirectory(prefix="winc-gui-synthetic-") as tmp:
             # then explicitly select the provider as the user would.
             time.sleep(3)
             if expect_drawio:activate_plugin(w)
-            _,tab=wait_ocr(path.stem+"-tab",lambda t,l:path.name.lower() in t.replace(" ","") and 42<l[2]<180 and l[1]<320)
+            _,tab=wait_ocr(path.stem+"-tab",lambda t,l:path.name.lower() in t.replace(" ","") and 75<l[2]<180 and l[1]<300)
             move(tab,3);time.sleep(.6)
             _,entry=wait_ocr(path.stem+"-menu",lambda t,l:"open with" in t and "default" not in t)
             move(entry);time.sleep(.7)
@@ -141,13 +144,13 @@ with tempfile.TemporaryDirectory(prefix="winc-gui-synthetic-") as tmp:
             move(choose,1)
             time.sleep(1)
             if expect_drawio:
-                wait_ocr("diagram-initial",lambda t,l:"shapes" in t or "properties" in t)
+                wait_ocr("diagram-initial",lambda t,l:"native diagrams" in t or "paper size" in t)
                 f=screenshot("diagram-wide");span=longest_color_span(Image.open(f),(250,193,35))
                 print("Actual Winc canvas color span at 2048x1152:",span)
-                assert 1100<=span<=1200,(span,"wide canvas must occupy nearly all stable 1200 effective width")
+                assert span>=1050,(span,"center drawing should fill editor width minus two sidebars")
                 subprocess.run(["xdotool","windowsize",w,"1280","800"],check=True);time.sleep(2)
                 f=screenshot("diagram-narrow");span2=longest_color_span(Image.open(f),(250,193,35));print("Actual Winc canvas span at 1280x800:",span2)
-                assert span2>=800,(span2,"narrow canvas unexpectedly cramped")
+                assert span2>=400,(span2,"narrow center drawing unexpectedly cramped")
             else:
                 wait_ocr("plain-preview",lambda t,l:"read-only preview" in t or "refresh" in t)
         finally:
@@ -159,4 +162,4 @@ with tempfile.TemporaryDirectory(prefix="winc-gui-synthetic-") as tmp:
             for src in (config/"config.json",state/"state.json"):
                 if src.exists():shutil.copyfile(src,art/(path.name+"-"+src.name))
     menu(source,True);menu(plain,False)
-print("PASS: actual isolated Winc 0.4.0 installed plugin GUI, compact geometry and both real provider menus")
+print("PASS: actual isolated Winc 0.4.0 installed plugin GUI, workspace geometry and both real provider menus")

@@ -10,6 +10,8 @@ files={
 "crates/winc-config/src/state/file_pages.rs":"dd6095e73ed5f15a374a9489cd079871ffd1c7f5f7fcf705af39df722c9f5049",
 "crates/winc-app/src/app/plugins/file_pages/menu.rs":"b21df370e8592700619053d452067db0890836f79669dac78539a3e9118fec4e",
 "crates/winc-app/src/app/plugins/contributions.rs":"a74e536d03fa994495d7709c4fc94d4ec5a5329c763dd2b3f9a469054ae534a9",
+"crates/winc-app/src/view/plugin_page.rs":"4c6a0296635d00f6bba0890f78685691c43b946d1179d5bb7c1e7f4b79325c5d",
+"crates/winc-app/src/view/plugin_page/canvas.rs":"b2fc35d2eaf5a4fb65a53daee2a2fe81e6d19c96c2e0c8f7761527fa04eadec5",
 "crates/winc-syntax/src/lang/generated/part4.rs":"aeb3f5ef5ee903ca4f070ffa93431ad584896774e87e5cbc18aed06f5f3e31df"}
 def read(name):
     if len(sys.argv)>1:b=(pathlib.Path(sys.argv[1])/name).read_bytes()
@@ -22,11 +24,17 @@ def extract(text,marker):
     while depth:
         depth+= (text[j]=="{")-(text[j]=="}");j+=1
     return text[a:j]
-layout,glob,states,menu,contrib,lang=[read(f) for f in files]
+layout,glob,states,menu,contrib,view,canvas,lang=[read(f) for f in files]
 assert "state.file_page_on(&plugin.id, &page.id)" in contrib and "code::resolve" in contrib
 assert 'MenuTarget::Tree' in menu and 'MenuTarget::Tab' in menu and 'workspace.multi_selected()' in menu and 'shown != Shown::Text' in menu
 assert 'extensions: &["svg"]' in lang and 'id: "svg"' in lang and 'id: "xml"' in lang
 manifest=json.loads((ROOT/"plugin.json").read_text())
+assert 'let area = app.layout.editor;' in view and 'draw_ready(app, frame, doc, area)' in view
+assert re.search(r'let mut paint = RowPaint \{[^}]*\barea,',view,re.S)
+assert 'let full = spec.height.is_none();' in canvas and 'let area = if full { paint.area } else { row };' in canvas
+assert 'app.paint_canvas(paint.doc, id, spec, (area, clip, scale)' in canvas
+assert not any(m.get("command","").endswith(".open-svg-text") for m in manifest["contributes"].get("menus",[]))
+print("Pinned stable host: unbounded root canvas uses editor area rather than centered page_column; embedded canvas uses row.")
 patterns=[p["opens"] for p in manifest["contributes"]["pages"]]
 assert len(patterns)==2
 with tempfile.TemporaryDirectory() as tmp:

@@ -4,7 +4,7 @@
   "type": "code",
   "id": "dot.drawio-native",
   "name": "Native Diagrams",
-  "version": "0.27.1",
+  "version": "0.27.2",
   "winc": ">=0.4.0,<0.5.0",
   "license": "LicenseRef-MITNC-1.0",
   "description": "Independent native diagram editor for Winc with native UI controls, draw.io file compatibility, and no WebView",
@@ -101,16 +101,33 @@
       {
         "key": "interfaceLayout",
         "title": "Interface layout",
-        "description": "Native: compact horizontal controls and a full-width canvas within Winc’s wide page limit. Classic: original full-tab canvas and direct drag.",
+        "description": "Workspace uses the full editor pane with left library, center canvas and right properties. Compact inherits Winc fonts and themes but has the stable host’s 1200 logical pixel limit. Classic is a compatibility alias.",
         "type": "choice",
         "default": "native",
         "options": [
           "native",
+          "compact",
           "classic"
         ],
         "optionLabels": [
-          "Native (Winc controls)",
-          "Classic (direct palette drag)"
+          "Workspace (full editor, sidebars)",
+          "Compact (Winc controls, limited width)",
+          "Classic (alias of Workspace)"
+        ]
+      },
+      {
+        "key": "workspaceTheme",
+        "title": "Workspace colors",
+        "description": "Choose light or dark workspace chrome to match Winc. Winc 0.4 does not send its theme to a full-pane canvas; document colors remain unchanged.",
+        "type": "choice",
+        "default": "light",
+        "options": [
+          "light",
+          "dark"
+        ],
+        "optionLabels": [
+          "Light",
+          "Dark"
         ]
       },
       {
@@ -128,7 +145,7 @@
       {
         "key": "canvasViewScale",
         "title": "Canvas interface size",
-        "description": "Adjust diagram canvas view scale. Native Winc controls always use Winc UI fonts and sizing; document model is unchanged.",
+        "description": "Adjust workspace interface and canvas view scale; document model is unchanged. Compact Winc controls use host UI fonts.",
         "type": "choice",
         "default": "100",
         "options": [
@@ -293,22 +310,6 @@
           },
           "languages": [
             "text"
-          ]
-        }
-      }
-    ],
-    "menus": [
-      {
-        "where": [
-          "file",
-          "tab"
-        ],
-        "title": "Open SVG source (text)",
-        "command": "main:dot.drawio-native.open-svg-text",
-        "position": "start",
-        "when": {
-          "extensions": [
-            "svg"
           ]
         }
       }

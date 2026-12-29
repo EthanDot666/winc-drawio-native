@@ -143,6 +143,9 @@ func (s *Session) buttons(w, h float64) []Button {
 			x += a.width + 3
 		}
 	}
+	if !s.NativeDescriptors && w >= 1000 && s.singleSVG() {
+		b("previewSavedSVG", s.tr("Preview SVG", "预览 SVG"), w-532, 3, 104, 25, false, s.Dirty())
+	}
 	if w >= 790 {
 		b("paperOptions", s.tr("Paper size", "画布尺寸"), w-421, 3, 90, 25, false, false)
 	}
@@ -465,6 +468,9 @@ func (s *Session) buttons(w, h float64) []Button {
 }
 func (s *Session) uiAction(id string) bool {
 	switch id {
+	case "previewSavedSVG":
+		s.PreviewRequested = !s.Dirty() && s.singleSVG()
+		return true
 	case "paperOptions":
 		s.Selected = map[string]bool{}
 		s.PropertyTab = "style"
@@ -669,11 +675,11 @@ func (s *Session) uiAction(id string) bool {
 	}
 	return false
 }
-func drawShapeGlyph(p Painter, r Rect, id string, col color.NRGBA) {
+func drawShapeGlyph(p Painter, r Rect, id string, col, fill color.NRGBA) {
 	a := Rect{r.X + r.W*.22, r.Y + r.H*.18, r.W * .56, r.H * .52}
 	switch id {
 	case "container", "verticalContainer", "horizontalContainer", "list":
-		p.rect(a, white)
+		p.rect(a, fill)
 		p.stroke(rectPts(a), 1, col, true, false)
 		st := styleMap(laneDefaultStyle(id))
 		if id == "list" {
@@ -690,14 +696,14 @@ func drawShapeGlyph(p Painter, r Rect, id string, col color.NRGBA) {
 	case "actor":
 		a = Rect{a.X + a.W*.25, a.Y, a.W * .5, a.H}
 		head := actorHead(a)
-		p.poly(head, white)
+		p.poly(head, fill)
 		p.stroke(head, 1, col, true, false)
 		for _, d := range actorDetails(a) {
 			p.stroke(d, 1, col, false, false)
 		}
 	case "flexArrow", "flexArrowBoth":
 		pts := flexOutline(flexRectPath(a), styleMap(flexStyle(id)), .4)
-		p.poly(pts, white)
+		p.poly(pts, fill)
 		p.stroke(pts, 1, col, true, false)
 	case "connect":
 		start, end := Pt{a.X, a.Y + a.H*.8}, Pt{a.X + a.W, a.Y + a.H*.2}
@@ -708,7 +714,7 @@ func drawShapeGlyph(p Painter, r Rect, id string, col color.NRGBA) {
 			a.H *= .67
 		}
 		pts := shapePts(a, id)
-		p.poly(pts, white)
+		p.poly(pts, fill)
 		p.stroke(pts, 1.3, col, true, false)
 		for _, detail := range shapeDetails(a, id) {
 			p.stroke(detail, 1, col, false, false)
@@ -717,8 +723,21 @@ func drawShapeGlyph(p Painter, r Rect, id string, col color.NRGBA) {
 }
 func drawChrome(p Painter, s *Session, w, h float64) {
 	r := s.canvasRect()
+	// Local chrome palette: diagram paper, graph colors and exported artwork
+	// never inherit the editor UI palette.
+	uiBG, uiLine, uiDark, activeBG, uiAccent := uiBG, uiLine, uiDark, activeBG, uiAccent
+	surface, mutedChrome := white, muted
+	if s.DarkChrome {
+		uiBG = color.NRGBA{38, 40, 44, 255}
+		uiLine = color.NRGBA{70, 74, 80, 255}
+		uiDark = color.NRGBA{222, 225, 230, 255}
+		activeBG = color.NRGBA{46, 65, 85, 255}
+		uiAccent = color.NRGBA{132, 188, 248, 255}
+		surface = color.NRGBA{31, 33, 37, 255}
+		mutedChrome = color.NRGBA{165, 172, 183, 255}
+	}
 	p.rect(Rect{0, 0, w, toolbarH}, uiBG)
-	p.rect(Rect{0, 0, w, 31}, white)
+	p.rect(Rect{0, 0, w, 31}, surface)
 	// Original distinctive monogram, deliberately unrelated to any vendor mark.
 	p.poly(shapePts(Rect{8, 5, 23, 23}, "round"), color.NRGBA{34, 91, 111, 255})
 	p.line(Pt{14, 22}, Pt{14, 11}, 2, white)
@@ -728,7 +747,7 @@ func drawChrome(p Painter, s *Session, w, h float64) {
 	if s.Dirty() {
 		p.text(171, 20, 12, s.tr("Unsaved • Ctrl+S", "未保存 · Ctrl+S"), color.NRGBA{173, 64, 52, 255})
 	} else {
-		p.text(171, 20, 12, s.tr("Ctrl+S  Save", "Ctrl+S 保存"), muted)
+		p.text(171, 20, 12, s.tr("Ctrl+S  Save", "Ctrl+S 保存"), mutedChrome)
 	}
 	p.line(Pt{0, 32}, Pt{w, 32}, 1, uiLine)
 	p.line(Pt{0, toolbarH}, Pt{w, toolbarH}, 1, uiLine)
@@ -737,7 +756,7 @@ func drawChrome(p Painter, s *Session, w, h float64) {
 		p.line(Pt{r.X, toolbarH}, Pt{r.X, h - footerH}, 1, uiLine)
 		p.line(Pt{8, 102}, Pt{r.X - 8, 102}, 1, uiLine)
 		if len(s.catalog()) == 0 {
-			p.text(12, 130, 12, s.tr("No matching shape", "无匹配图形"), muted)
+			p.text(12, 130, 12, s.tr("No matching shape", "无匹配图形"), mutedChrome)
 		}
 	}
 	if s.rightW() > 0 {
@@ -763,10 +782,10 @@ func drawChrome(p Painter, s *Session, w, h float64) {
 			if r, e := s.exportRect(); e == nil {
 				p.centered(Rect{x + 12, 335, rw - 24, 28}, 12, fmt.Sprintf("%.0f × %.0f px", r.W, r.H), uiDark)
 			} else {
-				p.centered(Rect{x + 12, 335, rw - 24, 46}, 12, s.tr("Select artwork / check crop", "请选择图形 / 检查范围"), muted)
+				p.centered(Rect{x + 12, 335, rw - 24, 46}, 12, s.tr("Select artwork / check crop", "请选择图形 / 检查范围"), mutedChrome)
 			}
-			p.centered(Rect{x + 12, 380, rw - 24, 58}, 12, s.tr("Save as .drawio.svg or .drawio.png", "另存为 .drawio.svg 或 .drawio.png"), muted)
-			p.centered(Rect{x + 12, 446, rw - 24, 50}, 12, s.tr("All pages and hidden data stay embedded; not redacted", "完整多页及隐藏内容仍嵌入，非脱敏图"), muted)
+			p.centered(Rect{x + 12, 380, rw - 24, 58}, 12, s.tr("Save as .drawio.svg or .drawio.png", "另存为 .drawio.svg 或 .drawio.png"), mutedChrome)
+			p.centered(Rect{x + 12, 446, rw - 24, 50}, 12, s.tr("All pages and hidden data stay embedded; not redacted", "完整多页及隐藏内容仍嵌入，非脱敏图"), mutedChrome)
 		} else if len(s.Selected) == 0 {
 			line(122, s.tr("View", "视图"))
 			line(263, s.tr("Paper width × height", "纸张宽度 × 高度"))
@@ -798,7 +817,7 @@ func drawChrome(p Painter, s *Session, w, h float64) {
 							p.text(x+12, 145+float64(i)*38, 12, v, uiDark)
 						}
 					} else {
-						p.text(x+12, 151, 12, s.tr("Select one shape", "请选择一个图形"), muted)
+						p.text(x+12, 151, 12, s.tr("Select one shape", "请选择一个图形"), mutedChrome)
 					}
 				}
 			default:
@@ -823,9 +842,9 @@ func drawChrome(p Painter, s *Session, w, h float64) {
 			}
 			fg := uiDark
 			if b.Disabled {
-				fg = muted
+				fg = mutedChrome
 			}
-			drawShapeGlyph(p, b.R, strings.TrimPrefix(b.ID, "shape:"), fg)
+			drawShapeGlyph(p, b.R, strings.TrimPrefix(b.ID, "shape:"), fg, surface)
 			label := b.Label
 			for len([]rune(label)) > 2 && measure(label, 10) > b.R.W-2 {
 				label = string([]rune(label)[:len([]rune(label))-1])
@@ -852,7 +871,7 @@ func drawChrome(p Painter, s *Session, w, h float64) {
 				bg = activeBG
 				fg = uiAccent
 			} else if strings.HasPrefix(b.ID, "geometry:") {
-				bg = white
+				bg = surface
 			}
 			if s.Hover == b.ID && !b.Disabled {
 				bg = activeBG
@@ -876,6 +895,6 @@ func drawChrome(p Painter, s *Session, w, h float64) {
 		width := math.Min(r.W-20, measure(t, 11)+20)
 		hint := Rect{r.X + 10, r.Y + r.H - 26, width, 20}
 		p.rect(hint, uiBG)
-		p.centered(hint, 11, t, muted)
+		p.centered(hint, 11, t, mutedChrome)
 	}
 }
