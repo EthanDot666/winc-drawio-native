@@ -37,7 +37,7 @@ def label(data):
     return ET.fromstring(data).find(".//mxCell[@vertex='1']")
 with tempfile.TemporaryDirectory() as temp:
     d=pathlib.Path(temp)
-    note("winc/initialize",{"protocol":1,"version":"0.4.0","locale":"zh-CN","capabilities":{"canvas":{"version":1}}})
+    note("winc/initialize",{"settings":{"interfaceLayout":"classic"},"protocol":1,"version":"0.4.0","locale":"zh-CN","capabilities":{"canvas":{"version":1}}})
     orig=d/"official.drawio"
     # Real official single-page uncompressed XML is edited through the bounded
     # stable native source dialog. Staging source never changes on helper save.

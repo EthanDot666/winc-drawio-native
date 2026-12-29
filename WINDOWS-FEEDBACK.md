@@ -33,3 +33,12 @@ New and existing single-page .drawio.svg cannot add or duplicate pages; a multi-
 For a local .drawio, use Export → SVG / PNG (visual-only, no embedded model), Editable SVG (current page, refuses cross-page dependencies), Editable PNG (entire model, current visual range). Export never overwrites the source or another file. The stable host lacks a save-file chooser; the native text prompt confirms a new filename in the source directory, no paths. The helper stages complete bytes using an exclusive temporary file in a rooted directory and publishes by atomic no-clobber hard link; unsupported filesystem or remote sources are refused. This is separate from Save As. Editable images are not redacted; even the isolated SVG page embeds its entire page including hidden elements.
 
 普通 drawio 的 Export 面板新增四个格式。可编辑 SVG 只嵌入当前页，若有跨页依赖则拒绝，不影响原文件；普通 SVG/PNG 不含可编辑模型。可编辑 PNG 保留全模型，不是脱敏。稳定 Winc 无另存文件选择器，因此输入同目录的新文件名确认，不覆盖旧文件；远程文件及不支持原子无覆盖链接的文件系统暂拒绝。
+
+
+## v0.27.0 Native interface retest
+
+- Settings → Native Diagrams → Interface layout: Native (default), Classic (old full-tab UI and direct drag). Change Winc UI font size/theme and verify that actual native button/text/font/scrollbar nodes follow the editor; internal drawing labels must not change. This test has not been run in the Windows desktop GUI.
+- Open synthetic .drawio; use Shapes to choose/arm Rectangle. Click canvas to place or drag an ordinary shape's bounds; test List placement, center insertion, connector, properties/geometry/label and page dropdown. Toggle Shapes/Properties, resize wide and narrow, scroll native drawer; ensure canvas hit-testing and zoom/pan stay correct. Row widths are host-defined; wide content max 1200 logical px, one drawer at a time; Classic preserves full-tab and both panels.
+- Save/reopen, switch Native↔Classic with unsaved changes, confirm undo/redo and file/model intact. Also retest SVG Open With, saved-image refresh and independent export from previous candidate.
+- Stable 0.4.0 has no native button drag-start events or OS cursor override. Old direct library drag is available in Classic. Native mode click-to-arm uses the canvas's own events; no OS hooks. No GUI screenshots are manufactured.
+- Native control trees are sent once per tab/mode, then stable-ID section/drawer updates only on relevant state changes; passive hover and idle don't rebuild the tree. The host generates actual UI font metrics/theme, and native icon masks are original, bounded SVG geometry. No external resources or new dependencies.

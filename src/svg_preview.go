@@ -186,7 +186,7 @@ func (s *Server) openSVG(t *Session) {
 		}
 		f := tabFields(t)
 		msg := t.tr("Read-only preview of last saved SVG. Save draw.io edits, then reopen or Refresh. Only the saved image range is shown.", "只读预览上次保存的 SVG。编辑后保存，再重新打开或刷新；只显示已保存的图片范围。")
-		nodes := []any{Fields{"type": "button", "id": "refresh", "label": t.tr("Refresh", "刷新")}, Fields{"type": "text", "text": msg}}
+		nodes := []any{Fields{"type": "button", "id": "refresh", "text": t.tr("Refresh", "刷新")}, Fields{"type": "text", "text": msg}}
 		if e == nil {
 			var stripped bool
 			b, stripped, e = safeSVG(b)

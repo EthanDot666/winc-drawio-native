@@ -37,7 +37,7 @@ def artwork(path):
     return [e.text for e in ET.parse(path).getroot().iter("{http://www.w3.org/2000/svg}text")]
 with tempfile.TemporaryDirectory() as temp:
     d=pathlib.Path(temp)
-    note("winc/initialize",{"protocol":1,"version":"0.4.0","locale":"zh-CN","capabilities":{"canvas":{"version":1}}})
+    note("winc/initialize",{"settings":{"interfaceLayout":"classic"},"protocol":1,"version":"0.4.0","locale":"zh-CN","capabilities":{"canvas":{"version":1}}})
     serial=100
     def load(source,tab):
         note("winc/pageOpened",{"page":"diagram","tab":tab,"path":str(source),"remote":None,"width":1000,"height":700})

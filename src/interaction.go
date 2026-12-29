@@ -299,3 +299,25 @@ func drawInteraction(p Painter, s *Session) {
 		}
 	}
 }
+
+// Native shape buttons arm an ordinary drawing gesture. Drag dimensions
+// remain world coordinates and the same safe parent/drop rules still apply.
+func (s *Session) placeNativeRect(shape string, r Rect) {
+	s.change(func() {
+		parent, local, ok := s.dropLane(r)
+		if !ok {
+			s.Message = s.tr("Unsupported or locked container drop", "不支持的容器或容器已锁定")
+			return
+		}
+		id := s.addVertex(shape, "", local)
+		if id != "" {
+			if parent != "" {
+				if c := s.graph().cells[id]; c != nil {
+					c.Node.set("parent", parent)
+				}
+			}
+			s.Selected = map[string]bool{id: true}
+		}
+	})
+	s.Tool = "select"
+}

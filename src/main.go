@@ -34,6 +34,7 @@ type Server struct {
 	Requests  map[int64]PendingRequest
 	Quality   string
 	ViewScale float64
+	ClassicUI bool
 	Next      int64
 }
 
@@ -112,11 +113,21 @@ func integer(f Fields, k string) int64 { v, _ := f[k].(float64); return int64(v)
 func obj(f Fields, k string) Fields    { v, _ := f[k].(map[string]any); return v }
 func tabFields(t *Session) Fields      { return Fields{"page": t.pageID(), "tab": t.Tab} }
 func (s *Server) redraw(t *Session) {
+	if t.NativeUI {
+		s.refreshNative(t)
+		if t.Doc == nil {
+			return
+		}
+	}
 	f := tabFields(t)
 	f["id"] = "canvas"
 	s.notify("winc/redrawCanvas", f)
 }
 func (s *Server) render(t *Session) {
+	if t.NativeUI {
+		s.renderNative(t)
+		return
+	}
 	f := tabFields(t)
 	f["nodes"] = []any{Fields{"type": "canvas", "id": "canvas", "version": 1, "hover": true, "formats": []string{"rgbaFile", "rgbaBase64"}, "label": "Native diagram editing canvas"}}
 	s.notify("winc/render", f)
@@ -470,6 +481,12 @@ func (s *Server) handle(m Message) bool {
 		t = newSession(tab, str(p, "path"), p["remote"])
 		t.Chinese = s.Chinese
 		t.Quality = s.Quality
+		t.NativeUI = !s.ClassicUI
+		if t.NativeUI {
+			t.HideFormat = true
+		}
+		t.PageW, _ = p["width"].(float64)
+		t.PageH, _ = p["height"].(float64)
 		t.Preview = str(p, "page") == "svg-preview"
 		s.Tabs[tab] = t
 		if t.Preview {
@@ -480,11 +497,30 @@ func (s *Server) handle(m Message) bool {
 	case "winc/click":
 		if t != nil && t.Preview && str(p, "id") == "refresh" {
 			s.openSVG(t)
+		} else if t != nil && t.NativeUI && str(p, "page") == "diagram" {
+			s.nativeClick(t, str(p, "id"))
+		}
+	case "winc/change":
+		if t != nil && t.NativeUI && !t.Preview && t.Doc != nil && str(p, "id") == "nd-page-select" && str(p, "page") == "diagram" && t.DragMode == "" {
+			if i, ok := p["value"].(float64); ok && i == math.Trunc(i) && i >= 0 && i < float64(len(t.Doc.Pages)) {
+				t.NativeArmed = ""
+				t.selectPage(int(i))
+				s.redraw(t)
+			}
+		}
+	case "winc/pageResized":
+		if t != nil && t.NativeUI && !t.Preview {
+			t.PageW, _ = p["width"].(float64)
+			t.PageH, _ = p["height"].(float64)
+			s.refreshNative(t)
 		}
 	case "winc/pageMoved":
 		if t != nil {
 			t.Path = str(p, "path")
 			t.Remote = p["remote"]
+			if t.NativeUI && !t.Preview {
+				s.refreshNative(t)
+			}
 		}
 	case "winc/pageClosed":
 		s.closeTab(tab)
@@ -523,8 +559,12 @@ func (s *Server) handle(m Message) bool {
 			e.Dx /= vscale
 			e.Dy /= vscale
 		}
-		t.LayoutW = float64(q.Width) / q.Scale
-		t.LayoutH = float64(q.Height) / q.Scale
+		newW, newH := float64(q.Width)/q.Scale, float64(q.Height)/q.Scale
+		if t.NativeUI && t.InitialView && t.LayoutW > 0 && t.LayoutH > 0 && t.DragMode == "" {
+			t.PanX += (newW - t.LayoutW) / 2
+			t.PanY += (newH - t.LayoutH) / 2
+		}
+		t.LayoutW, t.LayoutH = newW, newH
 		ver := t.Version
 		if t.Doc != nil {
 			t.initView()
@@ -559,6 +599,17 @@ func (s *Server) handle(m Message) bool {
 		}
 		if t.Version != ver {
 			s.dirty(t)
+		}
+		if t.NativeUI {
+			if q.Initial {
+				s.refreshNative(t)
+			}
+			for _, e := range q.Events {
+				if e.Type != "move" {
+					s.refreshNative(t)
+					break
+				}
+			}
 		}
 		s.ask(t)
 	case "winc/save":
@@ -679,19 +730,43 @@ func (s *Server) settings(f Fields) {
 	case "150":
 		scale = 1.5
 	}
+	classic := str(f, "interfaceLayout") == "classic"
+	prevScale := s.ViewScale
+	modeChanged := s.ClassicUI != classic
+	s.Quality = quality
+	s.ViewScale = scale
+	s.ClassicUI = classic
 	for _, t := range s.Tabs {
 		if t.Preview {
 			continue
 		}
 		t.Quality = quality
-		if s.ViewScale != scale {
+		if t.NativeUI == classic {
+			if t.DragMode != "" {
+				t.input([]Event{{Type: "cancel"}})
+			}
+			t.NativeUI = !classic
+			t.NativeReady = false
+			t.NativeSections = nil
+			t.NativeActions = nil
+			t.NativeStamp = ""
+			t.NativeArmed = ""
+			t.HideShapes = false
+			t.HideFormat = !classic
+			t.InitialView = false
+			s.render(t)
+		} else if prevScale != scale {
 			t.InitialView = false
 		}
 		s.redraw(t)
 	}
-	s.Quality = quality
-	s.ViewScale = scale
+	if modeChanged {
+		s.Frame = nil
+		clearFontCaches()
+		debug.FreeOSMemory()
+	}
 }
+
 func (s *Server) editAction(p Fields) {
 	c := obj(p, "context")
 	if str(c, "plugin") != "dot.drawio-native" || str(c, "page") != "diagram" {

@@ -4,10 +4,10 @@
   "type": "code",
   "id": "dot.drawio-native",
   "name": "Native Diagrams",
-  "version": "0.26.1",
+  "version": "0.27.0",
   "winc": ">=0.4.0,<0.5.0",
   "license": "LicenseRef-MITNC-1.0",
-  "description": "Independent native diagram editor for Winc, supports basic .drawio files (no WebView)",
+  "description": "Independent native diagram editor for Winc with native UI controls, draw.io file compatibility, and no WebView",
   "categories": [
     "viewers",
     "tools"
@@ -40,7 +40,40 @@
       "licenses/x-image-PATENTS.txt",
       "licenses/x-image.txt",
       "licenses/x-text-PATENTS.txt",
-      "licenses/x-text.txt"
+      "licenses/x-text.txt",
+      "icons/shape/actor.svg",
+      "icons/shape/callout.svg",
+      "icons/shape/card.svg",
+      "icons/shape/cloud.svg",
+      "icons/shape/connect.svg",
+      "icons/shape/container.svg",
+      "icons/shape/cube.svg",
+      "icons/shape/cylinder.svg",
+      "icons/shape/dataStorage.svg",
+      "icons/shape/diamond.svg",
+      "icons/shape/document.svg",
+      "icons/shape/ellipse.svg",
+      "icons/shape/flexArrow.svg",
+      "icons/shape/flexArrowBoth.svg",
+      "icons/shape/gateAnd.svg",
+      "icons/shape/gateOr.svg",
+      "icons/shape/hexagon.svg",
+      "icons/shape/horizontalContainer.svg",
+      "icons/shape/list.svg",
+      "icons/shape/listItem.svg",
+      "icons/shape/note.svg",
+      "icons/shape/parallelogram.svg",
+      "icons/shape/process.svg",
+      "icons/shape/rect.svg",
+      "icons/shape/round.svg",
+      "icons/shape/step.svg",
+      "icons/shape/storage.svg",
+      "icons/shape/tape.svg",
+      "icons/shape/text.svg",
+      "icons/shape/trapezoid.svg",
+      "icons/shape/triangle.svg",
+      "icons/shape/verticalContainer.svg",
+      "icons/shape/wedge.svg"
     ]
   },
   "contributes": {
@@ -66,6 +99,21 @@
     ],
     "settings": [
       {
+        "key": "interfaceLayout",
+        "title": "Interface layout",
+        "description": "Native uses Winc fonts, theme and native controls, with one tool drawer at a time. Classic preserves the v0.26.1 raster UI and direct palette drag.",
+        "type": "choice",
+        "default": "native",
+        "options": [
+          "native",
+          "classic"
+        ],
+        "optionLabels": [
+          "Native (Winc controls)",
+          "Classic (direct palette drag)"
+        ]
+      },
+      {
         "key": "rasterQuality",
         "title": "Canvas raster quality",
         "description": "Native: max 4M pixels; Sharp: max 8M pixels; Economy: old 2.4M cap. High-resolution active frames require more memory.",
@@ -80,7 +128,7 @@
       {
         "key": "canvasViewScale",
         "title": "Canvas interface size",
-        "description": "Scale canvas controls and workspace view without changing document paper size.",
+        "description": "Adjust diagram canvas view scale. Native Winc controls always use Winc UI fonts and sizing; document model is unchanged.",
         "type": "choice",
         "default": "100",
         "options": [

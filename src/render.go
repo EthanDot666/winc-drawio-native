@@ -585,7 +585,9 @@ func renderFrameInto(s *Session, w, h int, scale float64, reuse *image.NRGBA) *i
 	p := newPainter(im, float64(w)/logicalW)
 	p.rect(Rect{0, 0, logicalW, logicalH}, white)
 	if s.Doc == nil {
-		p.text(20, 45, 14, s.Message, ink)
+		if !s.NativeUI {
+			p.text(20, 45, 14, s.Message, ink)
+		}
 		return im
 	}
 	s.FrameGraph = indexGraph(s.page())
@@ -596,6 +598,9 @@ func renderFrameInto(s *Session, w, h int, scale float64, reuse *image.NRGBA) *i
 	r := s.canvasRect()
 	drawPageBackdrop(p, s, r)
 	drawGraph(p, s, r.X+r.W, r.Y+r.H, r.X, r.Y)
+	if s.DragMode == "native-draw" {
+		p.stroke(shapePts(s.screenRect(s.dragRect()), s.NativeArmed), 1.3, uiAccent, true, true)
+	}
 	if s.DragMode == "draw" || s.DragMode == "marquee" {
 		p.stroke(rectPts(s.screenRect(s.dragRect())), 1.3, uiAccent, true, true)
 	}
@@ -609,7 +614,9 @@ func renderFrameInto(s *Session, w, h int, scale float64, reuse *image.NRGBA) *i
 		}
 	}
 	drawInteraction(p, s)
-	drawChrome(p, s, logicalW, logicalH)
+	if !s.NativeUI {
+		drawChrome(p, s, logicalW, logicalH)
+	}
 
 	return im
 }

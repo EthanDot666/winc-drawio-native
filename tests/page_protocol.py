@@ -33,7 +33,7 @@ with tempfile.TemporaryDirectory() as dir:
     tree=ET.parse(orig);second=ET.fromstring('<diagram id="second" name="Second"><mxGraphModel grid="1" gridSize="15" page="0" pageWidth="400" pageHeight="300" background="#fff2cc" unknownPage="preserved"><root><mxCell id="0"/><mxCell id="1" parent="0"/></root></mxGraphModel></diagram>')
     tree.getroot().append(second);tree.write(orig,encoding="utf-8")
     snapshot=d/'snapshot';snapshot.write_bytes(orig.read_bytes())
-    note("winc/initialize",{"protocol":1,"version":"0.4.0","locale":"zh-CN","capabilities":{"canvas":{"version":1}}})
+    note("winc/initialize",{"settings":{"interfaceLayout":"classic"},"protocol":1,"version":"0.4.0","locale":"zh-CN","capabilities":{"canvas":{"version":1}}})
     note("winc/pageOpened",{"page":"diagram","tab":42,"path":str(orig),"remote":None,"width":1000,"height":700})
     r=get(method="winc/readFile"); assert r["params"]["staged"] is True and r["params"]["path"]==str(orig)
     send(dict(id=r["id"],result=dict(content=dict(path=str(snapshot),token=1,bytes=orig.stat().st_size))))

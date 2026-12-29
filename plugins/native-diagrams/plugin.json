@@ -4,10 +4,10 @@
   "type": "code",
   "id": "dot.drawio-native",
   "name": "Native Diagrams",
-  "version": "0.26.1",
+  "version": "0.27.0",
   "winc": ">=0.4.0,<0.5.0",
   "license": "LicenseRef-MITNC-1.0",
-  "description": "Independent native diagram editor for Winc, supports basic .drawio files (no WebView)",
+  "description": "Independent native diagram editor for Winc with native UI controls, draw.io file compatibility, and no WebView",
   "categories": [
     "viewers",
     "tools"
@@ -40,28 +40,61 @@
       "licenses/x-image-PATENTS.txt",
       "licenses/x-image.txt",
       "licenses/x-text-PATENTS.txt",
-      "licenses/x-text.txt"
+      "licenses/x-text.txt",
+      "icons/shape/actor.svg",
+      "icons/shape/callout.svg",
+      "icons/shape/card.svg",
+      "icons/shape/cloud.svg",
+      "icons/shape/connect.svg",
+      "icons/shape/container.svg",
+      "icons/shape/cube.svg",
+      "icons/shape/cylinder.svg",
+      "icons/shape/dataStorage.svg",
+      "icons/shape/diamond.svg",
+      "icons/shape/document.svg",
+      "icons/shape/ellipse.svg",
+      "icons/shape/flexArrow.svg",
+      "icons/shape/flexArrowBoth.svg",
+      "icons/shape/gateAnd.svg",
+      "icons/shape/gateOr.svg",
+      "icons/shape/hexagon.svg",
+      "icons/shape/horizontalContainer.svg",
+      "icons/shape/list.svg",
+      "icons/shape/listItem.svg",
+      "icons/shape/note.svg",
+      "icons/shape/parallelogram.svg",
+      "icons/shape/process.svg",
+      "icons/shape/rect.svg",
+      "icons/shape/round.svg",
+      "icons/shape/step.svg",
+      "icons/shape/storage.svg",
+      "icons/shape/tape.svg",
+      "icons/shape/text.svg",
+      "icons/shape/trapezoid.svg",
+      "icons/shape/triangle.svg",
+      "icons/shape/verticalContainer.svg",
+      "icons/shape/wedge.svg"
     ],
     "binaries": {
       "linux-x64": {
-        "url": "https://github.com/EthanDot666/winc-native-diagrams/releases/download/v0.26.1/winc-native-diagrams-0.26.1-linux-x64.zip",
-        "size": 2403025,
-        "sha256": "6781c34b39294052a4002da4b66c599be67ce8f2b6ee4b5db6625e2f1e6239b3"
+        "url": "https://github.com/EthanDot666/winc-native-diagrams/releases/download/v0.27.0/winc-native-diagrams-0.27.0-linux-x64.zip",
+        "size": 2447845,
+        "sha256": "1b98fdd9831f3749d64af6e4a80b4f6ebdba3dce42b668a55d19415880ee6085"
       },
       "windows-x64": {
-        "url": "https://github.com/EthanDot666/winc-native-diagrams/releases/download/v0.26.1/winc-native-diagrams-0.26.1-windows-x64.zip",
-        "size": 2471668,
-        "sha256": "790ac21bb6927202084ce3e752267d366639bd2b6fe7b9f36dcdac119832100d"
+        "url": "https://github.com/EthanDot666/winc-native-diagrams/releases/download/v0.27.0/winc-native-diagrams-0.27.0-windows-x64.zip",
+        "size": 2518568,
+        "sha256": "253b4367eb894c7d95a06916a7b679f743962a7ce5107597eb5f1a51290480ac"
       },
       "linux-arm64": {
-        "url": "https://github.com/EthanDot666/winc-native-diagrams/releases/download/v0.26.1/winc-native-diagrams-0.26.1-linux-arm64.zip",
-        "size": 2189489,
-        "sha256": "4b6814c1aaf978802028e981641defcea8ca0efd45ea8ad45ffa2661c379bfbf"
+        "url": "https://github.com/EthanDot666/winc-native-diagrams/releases/download/v0.27.0/winc-native-diagrams-0.27.0-linux-arm64.zip",
+        "size": 2228869,
+        "sha256": "0de49f79af9707e31514bd23478bd5dcb3cd9cdcabdbe95500a2f13ce2655324"
       },
       "windows-arm64": {
-        "url": "https://github.com/EthanDot666/winc-native-diagrams/releases/download/v0.26.1/winc-native-diagrams-0.26.1-windows-arm64.zip",
-        "size": 2238315,
-        "sha256": "849a87be9e527236c0b64e361f030f04506bfaca9af1d3addc59222c7df858cb"
+        "url": "https://github.com/EthanDot666/winc-native-diagrams/releases/download/v0.27.0/winc-native-diagrams-0.27.0-windows-arm64.zip",
+        "size": 2278303,
+        "sha256": "56bf9cc9346a056743e5038dc68b82f47c86cea6686f9438a2f85cb3f31efb77"
       }
     }
   },
@@ -88,6 +121,21 @@
     ],
     "settings": [
       {
+        "key": "interfaceLayout",
+        "title": "Interface layout",
+        "description": "Native uses Winc fonts, theme and native controls, with one tool drawer at a time. Classic preserves the v0.26.1 raster UI and direct palette drag.",
+        "type": "choice",
+        "default": "native",
+        "options": [
+          "native",
+          "classic"
+        ],
+        "optionLabels": [
+          "Native (Winc controls)",
+          "Classic (direct palette drag)"
+        ]
+      },
+      {
         "key": "rasterQuality",
         "title": "Canvas raster quality",
         "description": "Native: max 4M pixels; Sharp: max 8M pixels; Economy: old 2.4M cap. High-resolution active frames require more memory.",
@@ -102,7 +150,7 @@
       {
         "key": "canvasViewScale",
         "title": "Canvas interface size",
-        "description": "Scale canvas controls and workspace view without changing document paper size.",
+        "description": "Adjust diagram canvas view scale. Native Winc controls always use Winc UI fonts and sizing; document model is unchanged.",
         "type": "choice",
         "default": "100",
         "options": [

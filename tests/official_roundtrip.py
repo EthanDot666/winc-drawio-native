@@ -32,7 +32,7 @@ def drag(a,b):
 with tempfile.TemporaryDirectory() as t:
     d=pathlib.Path(t);original=d/'original.drawio';data=(root/'tests/fixtures/official-editor-connector.drawio').read_bytes();original.write_bytes(data)
     snapshot=d/'snapshot';snapshot.write_bytes(data);frame=d/'frame';frame.touch();staged=d/'staged';staged.touch()
-    note("winc/initialize",dict(protocol=1,version="0.4.0",locale="en-US",capabilities={"canvas":{"version":1}}))
+    note("winc/initialize",dict(settings={"interfaceLayout":"classic"},protocol=1,version="0.4.0",locale="en-US",capabilities={"canvas":{"version":1}}))
     note("winc/pageOpened",dict(page="diagram",tab=42,path=str(original),remote=None,width=1280,height=800))
     r=get(method="winc/readFile");assert r["params"]["staged"]
     send(dict(id=r["id"],result={"content":{"path":str(snapshot),"token":1,"bytes":len(data)}}))

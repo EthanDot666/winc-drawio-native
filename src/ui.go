@@ -74,18 +74,21 @@ func shapeSize(id string) Rect {
 	return Rect{0, 0, 120, 60}
 }
 func (s *Session) leftW() float64 {
-	if s.HideShapes || s.LayoutW < 510 {
+	if s.NativeUI || s.HideShapes || s.LayoutW < 510 {
 		return 0
 	}
 	return math.Min(220, math.Max(145, s.LayoutW*.18))
 }
 func (s *Session) rightW() float64 {
-	if s.HideFormat || s.LayoutW < 670 {
+	if s.NativeUI || s.HideFormat || s.LayoutW < 670 {
 		return 0
 	}
 	return math.Min(250, math.Max(188, s.LayoutW*.225))
 }
 func (s *Session) canvasRect() Rect {
+	if s.NativeUI {
+		return Rect{0, 0, math.Max(1, s.LayoutW), math.Max(1, s.LayoutH)}
+	}
 	return Rect{s.leftW(), toolbarH, math.Max(1, s.LayoutW-s.leftW()-s.rightW()), math.Max(1, s.LayoutH-toolbarH-footerH)}
 }
 func (s *Session) single() *Cell { return s.graph().cells[s.only()] }
@@ -160,7 +163,7 @@ func (s *Session) buttons(w, h float64) []Button {
 		if query == "" {
 			query = s.tr("Search shapes…", "搜索图形…")
 		}
-		for len([]rune(query)) > 2 && measure(query, 12) > lw-48 {
+		for !s.NativeDescriptors && len([]rune(query)) > 2 && measure(query, 12) > lw-48 {
 			query = string([]rune(query)[:len([]rune(query))-1])
 		}
 		b("shapeSearch", query, 8, 73, lw-42, 26, s.ShapeSearch != "", false)
@@ -213,7 +216,7 @@ func (s *Session) buttons(w, h float64) []Button {
 					break
 				}
 				label := fmt.Sprintf("%d. %s", i+1, s.Doc.Pages[i].label(i))
-				for len([]rune(label)) > 3 && measure(label, 12) > rw-30 {
+				for !s.NativeDescriptors && len([]rune(label)) > 3 && measure(label, 12) > rw-30 {
 					label = string([]rune(label)[:len([]rune(label))-1])
 				}
 				b(fmt.Sprintf("page:%d", i), label, left+12, y, rw-24, 29, i == s.Page, false)
@@ -242,7 +245,7 @@ func (s *Session) buttons(w, h float64) []Button {
 				}
 				label := layerName(c)
 				runes := []rune(label)
-				for len(runes) > 2 && measure(string(runes), 12) > rw-132 {
+				for !s.NativeDescriptors && len(runes) > 2 && measure(string(runes), 12) > rw-132 {
 					runes = runes[:len(runes)-1]
 				}
 				if len(runes) < len([]rune(label)) {
@@ -439,7 +442,10 @@ func (s *Session) buttons(w, h float64) []Button {
 		if len([]rune(label)) > 15 {
 			label = string([]rune(label)[:14]) + "…"
 		}
-		width := math.Max(76, math.Min(150, measure(label, 12)+24))
+		width := 130.0
+		if !s.NativeDescriptors {
+			width = math.Max(76, math.Min(150, measure(label, 12)+24))
+		}
 		if x+width > w-160 {
 			break
 		}

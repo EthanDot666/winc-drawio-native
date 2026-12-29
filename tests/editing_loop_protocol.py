@@ -42,7 +42,7 @@ def semantic(n):
 
 with tempfile.TemporaryDirectory() as dir:
     d=pathlib.Path(dir);orig=d/"document.drawio";orig.write_bytes((root/"tests/fixtures/editing-loop-12.drawio").read_bytes());initial=orig.read_bytes()
-    note("winc/initialize",{"protocol":1,"version":"0.4.0","locale":"zh-CN","capabilities":{"canvas":{"version":1}}})
+    note("winc/initialize",{"settings":{"interfaceLayout":"classic"},"protocol":1,"version":"0.4.0","locale":"zh-CN","capabilities":{"canvas":{"version":1}}})
     def load(path,tab):
         note("winc/pageOpened",{"page":"diagram","tab":tab,"path":str(path),"remote":None,"width":1200,"height":800})
         r=get(method="winc/readFile");send(dict(id=r["id"],result=dict(content=dict(path=str(path),token=1,bytes=path.stat().st_size))))

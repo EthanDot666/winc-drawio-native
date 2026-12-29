@@ -27,7 +27,7 @@ def drag(x,y,X,Y):return [dict(type="down",button="left",clicks=1,x=x,y=y,button
 with tempfile.TemporaryDirectory() as td:
     d=pathlib.Path(td);origin=d/"test.drawio.svg";origin.write_bytes((root/"tests/fixtures/official-general-editable.drawio.svg").read_bytes())
     frame=d/"frame";frame.touch();stage=d/"stage";stage.touch()
-    note("winc/initialize",dict(protocol=1,version="0.4.0",locale="en",settings=dict(canvasViewScale="100",rasterQuality="native",diagramShortcuts=True)))
+    note("winc/initialize",dict(protocol=1,version="0.4.0",locale="en",settings=dict(interfaceLayout="classic",canvasViewScale="100",rasterQuality="native",diagramShortcuts=True)))
     def openpage(tab,page,filename):
         note("winc/pageOpened",dict(tab=tab,page=page,path=str(filename),remote=None,width=1000,height=700))
         r=get("winc/readFile");assert r["params"]["tab"]==tab
@@ -62,7 +62,7 @@ with tempfile.TemporaryDirectory() as td:
     # Use a new, simple diagram for export compatibility (official fixture may
     # include unsupported visual styles; do not weaken conservative gate).
     note("winc/pageClosed",dict(page="diagram",tab=2))
-    req(77,"winc/initialize",dict(protocol=1,version="0.4.0",settings=dict(canvasViewScale="100",rasterQuality="native")));assert "result" in get(id=77)
+    req(77,"winc/initialize",dict(protocol=1,version="0.4.0",settings=dict(interfaceLayout="classic",canvasViewScale="100",rasterQuality="native")));assert "result" in get(id=77)
     print("idle after last diagram close:",rss(p.pid))
     simple=d/"simple.drawio";simple.write_text("")
     openpage(2,"diagram",simple);render()

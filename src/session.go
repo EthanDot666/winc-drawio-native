@@ -30,6 +30,13 @@ type Snapshot struct {
 	Page  int
 }
 type Session struct {
+	NativeUI, NativeDescriptors         bool
+	NativeArmed                         string
+	PageW, PageH                        float64
+	NativeSections                      map[string][]byte
+	NativeActions                       map[string]string
+	NativeStamp, NativeLayoutKey        string
+	NativeReady                         bool
 	Preview                             bool
 	Quality                             string
 	EqualSpacing                        bool
@@ -110,6 +117,7 @@ func (s *Session) installDoc(d *Diagram) error {
 		return e
 	}
 	s.Doc = d
+	s.NativeArmed = ""
 	s.Page = 0
 	s.Layer = ""
 	s.LayerScroll = 0
@@ -264,6 +272,7 @@ func (s *Session) history(redo bool) {
 	*dst = append(*dst, Snapshot{current, s.Page})
 	s.HistoryBytes += len(current) - len(last.Bytes)
 	s.Doc = d
+	s.NativeArmed = ""
 	oldPage := s.Page
 	s.Page = min(last.Page, len(d.Pages)-1)
 	s.syncPageGrid()
@@ -511,10 +520,11 @@ func (s *Session) input(events []Event) {
 			s.Before = nil
 			s.DragMode = ""
 			s.PaletteDrag = ""
+			s.NativeArmed = ""
 			s.SegmentPath = nil
 			s.LinkFrom = ""
 		case "down":
-			if e.Button == "left" {
+			if e.Button == "left" && !s.NativeUI {
 				found := false
 				for _, b := range s.buttons(s.LayoutW, s.LayoutH) {
 					if b.R.contains(e.X, e.Y) {
@@ -544,6 +554,24 @@ func (s *Session) input(events []Event) {
 				continue
 			}
 			if e.Button != "left" {
+				continue
+			}
+			if s.NativeUI && s.NativeArmed != "" {
+				if s.canInsert() {
+					s.PaletteDrag = s.NativeArmed
+					s.Pointer = q
+					s.PaletteStart = q
+					// Containers/list rows and wide arrows keep their tested placement
+					// geometry. Ordinary shapes can be drawn to a custom rectangle.
+					if containerID(s.NativeArmed) || s.NativeArmed == "listItem" || flexID(s.NativeArmed) {
+						s.DragMode = "palette"
+					} else {
+						s.DragMode = "native-draw"
+						s.Start = world
+						s.End = world
+						s.Before = nil
+					}
+				}
 				continue
 			}
 			s.Start = world
@@ -654,10 +682,12 @@ func (s *Session) input(events []Event) {
 		case "move":
 			s.Pointer = q
 			s.Hover = ""
-			for _, b := range s.buttons(s.LayoutW, s.LayoutH) {
-				if b.R.contains(q.X, q.Y) {
-					s.Hover = b.ID
-					break
+			if !s.NativeUI {
+				for _, b := range s.buttons(s.LayoutW, s.LayoutH) {
+					if b.R.contains(q.X, q.Y) {
+						s.Hover = b.ID
+						break
+					}
 				}
 			}
 			if s.DragMode == "" && s.Tool == "select" {
@@ -693,6 +723,22 @@ func (s *Session) input(events []Event) {
 				s.applyShapeAdjust(world)
 			}
 		case "up":
+			if s.DragMode == "native-draw" {
+				shape := s.NativeArmed
+				if shape != "" && s.canvasRect().contains(q.X, q.Y) && s.canInsert() {
+					s.End = world
+					r := s.dragRect()
+					if near(q, s.PaletteStart, 5) || r.W < 8 || r.H < 8 {
+						s.placePalette(shape, world, false)
+					} else {
+						s.placeNativeRect(shape, r)
+					}
+				}
+				s.NativeArmed = ""
+				s.PaletteDrag = ""
+				s.DragMode = ""
+				continue
+			}
 			if s.DragMode == "list-reorder" || s.DragMode == "list-resize" {
 				s.finishListDrag(world)
 				continue
@@ -748,6 +794,7 @@ func (s *Session) input(events []Event) {
 					}
 				}
 				s.PaletteDrag = ""
+				s.NativeArmed = ""
 				s.DragMode = ""
 				continue
 			}
@@ -802,6 +849,7 @@ func (s *Session) input(events []Event) {
 			s.DragMode = ""
 			s.Before = nil
 		case "key":
+			s.NativeArmed = ""
 			if mods(e, "ctrl") || mods(e, "control") || mods(e, "meta") {
 				switch strings.ToLower(e.Key) {
 				case "c":

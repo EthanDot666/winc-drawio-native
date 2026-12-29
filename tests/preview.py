@@ -28,7 +28,7 @@ def click(x,y):
 with tempfile.TemporaryDirectory() as t:
     tmp=pathlib.Path(t);f=tmp/'demo.drawio';f.write_bytes((root/'tests/fixtures/demo.drawio').read_bytes())
     frame=tmp/'frame';frame.touch();out=root/'docs/screenshots';out.mkdir(exist_ok=True,parents=True)
-    note("winc/initialize",dict(protocol=1,version="0.4.0",locale="en-US",capabilities={"canvas":{"version":1}}))
+    note("winc/initialize",dict(settings={"interfaceLayout":"classic"},protocol=1,version="0.4.0",locale="en-US",capabilities={"canvas":{"version":1}}))
     note("winc/pageOpened",dict(page="diagram",tab=42,path=str(f),remote=None,width=1280,height=800))
     r=get(method="winc/readFile")
     send(dict(id=r["id"],result={"content":{"path":str(f),"token":1,"bytes":f.stat().st_size}}))

@@ -41,7 +41,7 @@ def semantic(n):
     return (n.tag,n.attrib,(n.text or "").strip(),[semantic(c) for c in n])
 with tempfile.TemporaryDirectory() as dir:
     d=pathlib.Path(dir)
-    note("winc/initialize",{"protocol":1,"version":"0.4.0","locale":"zh-CN","capabilities":{"canvas":{"version":1}}})
+    note("winc/initialize",{"settings":{"interfaceLayout":"classic"},"protocol":1,"version":"0.4.0","locale":"zh-CN","capabilities":{"canvas":{"version":1}}})
     serial=10
     def load(source,tab):
         note("winc/pageOpened",{"page":"diagram","tab":tab,"path":str(source),"remote":None,"width":1000,"height":700})
