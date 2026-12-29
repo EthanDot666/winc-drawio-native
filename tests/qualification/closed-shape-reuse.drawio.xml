@@ -1,0 +1,78 @@
+<mxfile>
+  <diagram id="p1" name="Page-A">
+    <mxGraphModel page="0" grid="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="body" parent="1" vertex="1" value="Alpha" style="text;html=1;whiteSpace=wrap;strokeColor=#000000;fillColor=#dae8fc;fontFamily=Arial;strokeWidth=2;">
+          <mxGeometry x="50" y="70" width="112" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="dupe" parent="1" vertex="1" value="Beta" style="text;html=1;whiteSpace=wrap;strokeColor=#000000;fillColor=#dae8fc;fontFamily=Arial;strokeWidth=2;">
+          <mxGeometry x="265" y="70" width="112" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="slim" parent="1" vertex="1" value="Tall" style="text;html=1;whiteSpace=wrap;strokeColor=#000000;fillColor=#dae8fc;fontFamily=Arial;strokeWidth=2;">
+          <mxGeometry x="205" y="36" width="13" height="175" as="geometry" />
+        </mxCell>
+        <mxCell id="default" parent="1" vertex="1" value="Gamma" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#d5e8d4;points=[[0,0.5,0],[1,0.5,0]];">
+          <mxGeometry x="430" y="70" width="115" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="label" parent="1" vertex="1" value="Delta" style="shape=label;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#000000;">
+          <mxGeometry x="50" y="255" width="113" height="55" as="geometry" />
+        </mxCell>
+        <mxCell id="picker" parent="1" vertex="1" value="Zeta" style="shape=stencil(jZDBDsIgEES/hnuFxHBv639gu5WNCASw1b8Xso2CiYm3mZ0Hk10m+qiVB8a7mIK7woZz0kwMjHO0GgKmrHK60Ux2ZHVrVfQwJZqtKqA6GyiJGJnoFxfgEtzdzuS9Kg1F3dxamh/0cP/rWbsTgQZtBcqWPMi/0SP/jbakbPon4yK8XRafHRY0hk5X59875xHdWYwv);fillColor=#f8cecc;strokeColor=#000000;html=0;">
+          <mxGeometry x="260" y="230" width="55" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="ellipse" parent="1" vertex="1" value="" style="ellipse;fillColor=#000000;">
+          <mxGeometry x="420" y="230" width="7" height="7" as="geometry" />
+        </mxCell>
+        <mxCell id="text" parent="1" vertex="1" value="Detached label" style="text;html=1;strokeColor=none;fillColor=none;">
+          <mxGeometry x="440" y="270" width="115" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="nonconn" parent="1" vertex="1" value="Connection disabled" style="rounded=1;fillColor=#ffe6cc;" connectable="0">
+          <mxGeometry x="50" y="405" width="110" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="nonconn-style" parent="1" vertex="1" value="Disabled via style" style="rounded=1;fillColor=#e1d5e7;connectable=0;">
+          <mxGeometry x="260" y="405" width="110" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="open" parent="1" vertex="1" value="" style="shape=stencil(fVDNDsIgDH6a3hHiwfM23wNdJ40IBHDTtxfSRXEx3r6/tl8KqktGBwQpUo7+iguN2YDqQUpyBiPlgoq7sLYTgrnZcJ0CnjOLs46kTxarowZQ3eQjXqK/u5F50PVGRTc/19sPHlx3PVt25KAl1wT338nDn+i74a+tBXy6TGQtP6H1t92LxB9Twws=);fillColor=none;strokeColor=#000000;">
+          <mxGeometry x="430" y="405" width="92" height="64" as="geometry" />
+        </mxCell>
+        <mxCell id="labeled" parent="1" vertex="1" value="" style="rounded=1;fillColor=#dae8fc;strokeColor=#000000;">
+          <mxGeometry x="50" y="535" width="130" height="68" as="geometry" />
+        </mxCell>
+        <mxCell id="child" parent="labeled" vertex="1" value="Child label" style="text;html=0;strokeColor=none;fillColor=none;" connectable="0">
+          <mxGeometry x="7" y="7" width="116" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="complex" parent="1" vertex="1" value="Complex body" style="shape=rectangle;fillColor=#f8cecc;image=https://example.invalid/test;">
+          <mxGeometry x="265" y="535" width="110" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="unknown" parent="1" vertex="1" value="Unknown" style="shape=unknownShape;fillColor=#f8cecc;">
+          <mxGeometry x="430" y="535" width="110" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="hidden" parent="1" vertex="1" value="Hidden" style="rhombus;fillColor=#f8cecc;" visible="0">
+          <mxGeometry x="650" y="50" width="100" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-a" parent="1" edge="1" source="body" target="dupe" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-b" parent="1" edge="1" source="dupe" target="picker" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-c" parent="1" edge="1" source="text" target="label" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="p2" name="Page-B">
+    <mxGraphModel page="0" grid="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="second" parent="1" vertex="1" value="Second page" style="rhombus;fillColor=#d5e8d4;">
+          <mxGeometry x="100" y="100" width="120" height="80" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

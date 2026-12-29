@@ -2,6 +2,7 @@ package main
 
 import (
 	"crypto/sha256"
+	"encoding/json"
 	"fmt"
 	"math"
 	"sort"
@@ -63,18 +64,15 @@ const maxStyleLength = 4096
 var reuseStyleKeys = map[string]bool{}
 
 func init() {
-	for _, k := range strings.Fields("rounded whiteSpace html fillColor strokeColor fontColor fontSize fontStyle align verticalAlign shape text ellipse rhombus triangle hexagon note strokeWidth dashed startArrow endArrow startSize endSize startFill endFill edgeStyle shadow opacity fillOpacity strokeOpacity opacityGroup dashPattern direction rotation flipH flipV aspect arcSize size fixedSize shapeInside perimeter boundedLbl backgroundOutline darkOpacity darkOpacity2 verticalLabelPosition verticalAlign labelPerimeter outlineConnect legacyAnchorPoints labelPosition horizontal textRotation line double dx dy notch fontFamily spacing spacingTop spacingBottom spacingLeft spacingRight labelBackgroundColor labelBorderColor pointerEvents connectable portConstraint absoluteArcSize perimeterSpacing sourcePerimeterSpacing targetPerimeterSpacing jettySize orthogonalLoop orthogonal curved glass overflow autosize labelWidth labelHeight defaultLabelBackgroundColor labelPadding base position baseSize wedgeWidth wedgeSize arrowWidth arrowSize startWidth endWidth headWidth headSize tailWidth tailSize") {
+	for _, k := range strings.Fields("rounded whiteSpace html fillColor strokeColor fontColor fontSize fontStyle align verticalAlign shape text label ellipse rhombus triangle hexagon note strokeWidth dashed startArrow endArrow startSize endSize startFill endFill edgeStyle shadow opacity fillOpacity strokeOpacity opacityGroup dashPattern direction rotation flipH flipV aspect arcSize size fixedSize shapeInside perimeter boundedLbl backgroundOutline darkOpacity darkOpacity2 verticalLabelPosition verticalAlign labelPerimeter outlineConnect legacyAnchorPoints labelPosition horizontal textRotation line double dx dy notch points fontFamily spacing spacingTop spacingBottom spacingLeft spacingRight labelBackgroundColor labelBorderColor pointerEvents connectable portConstraint absoluteArcSize perimeterSpacing sourcePerimeterSpacing targetPerimeterSpacing jettySize orthogonalLoop orthogonal curved glass overflow autosize labelWidth labelHeight defaultLabelBackgroundColor labelPadding base position baseSize wedgeWidth wedgeSize arrowWidth arrowSize startWidth endWidth headWidth headSize tailWidth tailSize noLabel resizable movable editable deletable rotatable autosize fontWeight fontVariant") {
 		reuseStyleKeys[k] = true
 	}
 }
 func reusableStyle(c *Cell) (string, bool) {
-	if c == nil || len(c.Style) > maxStyleLength || strings.ContainsAny(c.Style, "\r\n\x00") {
+	if c == nil || !c.Vertex || c.Edge || len(c.Style) > maxStyleLength || strings.ContainsAny(c.Style, "\r\n\x00") {
 		return "", false
 	}
 	st := styleMap(c.Style)
-	if c.Edge && (st["shape"] != "" && st["shape"] != "connector" && st["shape"] != "flexArrow" || st["edgeStyle"] != "" && st["edgeStyle"] != "orthogonalEdgeStyle" || !supportedMarker(st["startArrow"]) || !supportedMarker(st["endArrow"])) {
-		return "", false
-	}
 	seen := map[string]bool{}
 	for _, part := range strings.Split(c.Style, ";") {
 		if part == "" {
@@ -92,9 +90,21 @@ func reusableStyle(c *Cell) (string, bool) {
 			}
 			continue
 		}
-		if !reuseStyleKeys[key] || !eq && !strings.Contains(" text ellipse rhombus triangle hexagon note ", " "+key+" ") || len(value) > 512 || strings.ContainsAny(value, "<>&\r\n\x00\\/:") || strings.Contains(strings.ToLower(value), "url(") {
+		if key == "shape" && strings.HasPrefix(value, "stencil(") {
+			if !closedPolygonStyle(st) {
+				return "", false
+			}
+			continue
+		}
+		if key == "points" && !safeReusePorts(value) {
 			return "", false
 		}
+		if !reuseStyleKeys[key] || !eq && !strings.Contains(" text label ellipse rhombus triangle hexagon note ", " "+key+" ") || len(value) > 512 || strings.ContainsAny(value, "<>&\r\n\x00\\/:") || strings.Contains(strings.ToLower(value), "url(") {
+			return "", false
+		}
+	}
+	if st["text"] != "" && st["text"] != "0" && st["text"] != "1" {
+		return "", false
 	}
 	if st["html"] != "" && st["html"] != "0" && st["html"] != "1" {
 		return "", false
@@ -119,11 +129,103 @@ func reusableStyle(c *Cell) (string, bool) {
 type usedStyle struct {
 	Shape, Style string
 	W, H         float64
-	Edge         bool
 }
 
+// Ports encoded as inert mxGraph numeric arrays are safe to preserve.
+func safeReusePorts(value string) bool {
+	if len(value) > 4096 {
+		return false
+	}
+	var points [][]float64
+	if json.Unmarshal([]byte(value), &points) != nil || len(points) > 64 {
+		return false
+	}
+	for _, p := range points {
+		if len(p) < 2 || len(p) > 4 {
+			return false
+		}
+		for i, v := range p {
+			if math.IsNaN(v) || math.IsInf(v, 0) || i < 2 && (v < 0 || v > 1) || i >= 2 && math.Abs(v) > 10000 {
+				return false
+			}
+		}
+	}
+	return true
+}
+func explicitlyConnectable(c *Cell) bool {
+	return c != nil && c.Node.get("connectable") != "0" && c.Node.get("connectable") != "false" && styleValue(c.Style, "connectable") != "0" && styleValue(c.Style, "connectable") != "false"
+}
+func connectableVertex(c *Cell) bool {
+	return explicitlyConnectable(c) && c.Vertex && !c.Edge && !c.Relative && !group(c)
+}
+
+// Only actual visible closed geometry qualifies. Text cells are rendered as
+// rectangles when explicitly painted, and must use the same rendering defaults
+// in the template preview. Pure label text is not a shape just because its
+// bounding box exists or a malformed imported edge references it.
+func closedReuseShape(c *Cell, st map[string]string) (string, bool) {
+	sh, ok := shapeFromStyle(st)
+	if !ok || sh == "freehand" || sh == "actor" {
+		return "", false
+	}
+	if !libraryShapeID(sh) && sh != "closedPolygon" {
+		return "", false
+	}
+	fill, stroke := vertexPaintColors(sh, st)
+	a, fo, so := shapeOpacity(st)
+	if alphaColor(fill, a*fo).A == 0 && alphaColor(stroke, a*so).A == 0 {
+		return "", false
+	}
+	if sh == "text" {
+		if st["shape"] != "" && st["shape"] != "text" && st["shape"] != "rectangle" && st["shape"] != "label" {
+			return "", false
+		}
+		sh = "rect" // the actual text renderer paints a rectangular outline
+	}
+	return sh, true
+}
+
+// A leaf in a simple, untranslated-style group is a reusable outline, not the
+// group itself. Child-label-only parents may reuse their body; metadata,
+// descendants and attached source/target identities are never copied.
+func reuseParent(g *graphIndex, c *Cell) bool {
+	n := g.cells[c.Parent]
+	for depth := 0; n != nil && depth < 128; depth, n = depth+1, g.cells[n.Parent] {
+		if layerCell(n) {
+			return g.layerEditable(n.ID)
+		}
+		if !exportGroup(n) || !g.editable(n.ID) {
+			return false
+		}
+	}
+	return false
+}
+func labelOnlyChildren(g *graphIndex, c *Cell) bool {
+	for _, child := range g.children[c.ID] {
+		if child == nil || !child.Vertex || child.Edge || len(g.children[child.ID]) != 0 {
+			return false
+		}
+		st := styleMap(child.Style)
+		sh, ok := shapeFromStyle(st)
+		if !ok || sh != "text" {
+			return false
+		}
+		f, l := vertexPaintColors(sh, st)
+		a, fo, so := shapeOpacity(st)
+		if alphaColor(f, a*fo).A != 0 || alphaColor(l, a*so).A != 0 {
+			return false
+		}
+	}
+	return true
+}
+func styleTemplateAspect(w, h float64) string {
+	// Distinguish genuinely narrow/tall bars and differently proportioned
+	// modules sharing a style, while collapsing near-identical aspect ratios.
+	return strconv.Itoa(int(math.Round(math.Log2(w/h) * 4)))
+}
 func (s *Session) usedStyles() []usedStyle {
 	if s.Doc == nil || s.ReadOnly {
+		s.UsedStylesSkipped = 0
 		return nil
 	}
 	if s.UsedStylesValid && s.UsedStylesPage == s.Page && s.UsedStylesVersion == s.Version {
@@ -133,54 +235,57 @@ func (s *Session) usedStyles() []usedStyle {
 	s.UsedStylesPage = s.Page
 	s.UsedStylesVersion = s.Version
 	s.UsedStyles = nil
+	s.UsedStylesSkipped = 0
 	g := s.graph()
 	seen := map[string]bool{}
 	for _, c := range g.order {
-		if len(s.UsedStyles) >= maxUsedStyles {
-			break
+		if !connectableVertex(c) || !g.editable(c.ID) || c.G == nil || tablePart(c) {
+			continue
 		}
-		if !plainClipboardCell(g, c) {
+		st := styleMap(c.Style)
+		sh, ok := closedReuseShape(c, st)
+		if !ok {
+			continue
+		}
+		w, h := c.Rect.W, c.Rect.H
+		if w < 1 || h < 1 || w > 10000 || h > 10000 || math.IsNaN(w) || math.IsNaN(h) {
+			s.UsedStylesSkipped++
+			continue
+		}
+		if !reuseParent(g, c) || !labelOnlyChildren(g, c) || lane(c) || !exportGeometry(c) || !verifiedLibraryStyle(c, sh, st) {
+			s.UsedStylesSkipped++
 			continue
 		}
 		sty, ok := reusableStyle(c)
 		if !ok {
+			s.UsedStylesSkipped++
 			continue
 		}
-		sh := "connect"
-		if c.Vertex {
-			sh, ok = drawShape(c)
-			if !ok || !libraryShapeID(sh) || sh == "freehand" {
-				continue
-			}
-		} else if flexCell(c) {
-			sh = "flexArrow"
-			if styleValue(c.Style, "startArrow") == "classic" {
-				sh = "flexArrowBoth"
-			}
+		if sh == "closedPolygon" && !closedPolygonStyle(st) {
+			s.UsedStylesSkipped++
+			continue
 		}
-		st := styleMap(sty)
+		st = styleMap(sty)
 		keys := make([]string, 0, len(st))
 		for k := range st {
 			keys = append(keys, k)
 		}
 		sort.Strings(keys)
 		var key strings.Builder
-		key.WriteString(sh)
+		key.WriteString(sh + "|" + styleTemplateAspect(w, h))
 		for _, k := range keys {
 			key.WriteString("|" + k + "=" + st[k])
 		}
-		if seen[key.String()] {
+		k := key.String()
+		if seen[k] {
 			continue
 		}
-		w, h := c.Rect.W, c.Rect.H
-		if c.Edge {
-			w, h = 100, 40
-		}
-		if w < 1 || h < 1 || w > 10000 || h > 10000 || math.IsNaN(w) || math.IsNaN(h) {
+		if len(s.UsedStyles) >= maxUsedStyles {
+			s.UsedStylesSkipped++
 			continue
 		}
-		seen[key.String()] = true
-		s.UsedStyles = append(s.UsedStyles, usedStyle{Shape: sh, Style: sty, W: w, H: h, Edge: c.Edge})
+		seen[k] = true
+		s.UsedStyles = append(s.UsedStyles, usedStyle{Shape: sh, Style: sty, W: w, H: h})
 	}
 	return s.UsedStyles
 }
@@ -197,21 +302,14 @@ func (s *Session) insertUsedStyle(i int, center Pt) {
 		if !g.layerEditable(layer) {
 			return
 		}
-		var id string
-		if u.Edge {
-			id = s.page().id()
-			n := elem("mxCell", map[string]string{"id": id, "parent": layer, "edge": "1", "style": u.Style, "value": ""})
-			geo := elem("mxGeometry", map[string]string{"as": "geometry", "relative": "1"})
-			geo.Kids = []*Node{elem("mxPoint", map[string]string{"as": "sourcePoint", "x": fmtNum(r.X), "y": fmtNum(r.Y + r.H)}), elem("mxPoint", map[string]string{"as": "targetPoint", "x": fmtNum(r.X + r.W), "y": fmtNum(r.Y)})}
-			n.Kids = []*Node{geo}
-			root := s.page().Model.child("root")
-			root.Kids = append(root.Kids, n)
-		} else {
-			id = s.addVertex(u.Shape, "", r)
-			if c := cellMap(s.page())[id]; c != nil {
-				c.Node.set("style", u.Style)
-				c.Node.set("value", "")
-			}
+		shape := u.Shape
+		if shape == "closedPolygon" {
+			shape = "rect"
+		}
+		id := s.addVertex(shape, "", r)
+		if c := cellMap(s.page())[id]; c != nil {
+			c.Node.set("style", u.Style)
+			c.Node.set("value", "")
 		}
 		if id != "" {
 			s.Selected = map[string]bool{id: true}
@@ -287,6 +385,9 @@ func (s *Session) libraryItemLabel(id string) string {
 		i, _ := strconv.Atoi(strings.TrimPrefix(id, "used:"))
 		a := s.usedStyles()
 		if i >= 0 && i < len(a) {
+			if a[i].Shape == "closedPolygon" {
+				return s.tr("Polygon", "多边形")
+			}
 			return s.shapeLabel(a[i].Shape)
 		}
 	}
@@ -460,6 +561,9 @@ func (s *Session) libraryRows() []libraryRow {
 				rows = append(rows, libraryRow{H: 30, Items: []Button{makeBtn("usedEmpty", s.tr("No reusable styles", "无可复用样式"), 8, lw-16, 27, false, true)}})
 			} else {
 				addGrid(ids, true)
+			}
+			if s.UsedStylesSkipped > 0 {
+				rows = append(rows, libraryRow{H: 30, Items: []Button{makeBtn("usedSkipped", fmt.Sprintf(s.tr("%d closed, not reusable", "%d 个封闭图形无法安全复用"), s.UsedStylesSkipped), 8, lw-16, 27, false, true)}})
 			}
 		default:
 			addGrid(categoryShapes(cat), false)

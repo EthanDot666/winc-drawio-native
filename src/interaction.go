@@ -70,10 +70,10 @@ func (s *Session) portOwner(m map[string]*Cell) *Cell {
 		return nil
 	}
 	g := s.graph()
-	if c := m[s.HoverCell]; c != nil && c.Vertex && !c.Relative && g.editable(c.ID) && !group(c) && !tablePart(c) {
+	if c := m[s.HoverCell]; c != nil && connectableVertex(c) && g.editable(c.ID) && !tablePart(c) {
 		return c
 	}
-	if c := m[s.only()]; c != nil && c.Vertex && !c.Relative && g.editable(c.ID) && !group(c) && !tablePart(c) {
+	if c := m[s.only()]; c != nil && connectableVertex(c) && g.editable(c.ID) && !tablePart(c) {
 		return c
 	}
 	return nil

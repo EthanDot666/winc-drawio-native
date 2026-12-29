@@ -94,3 +94,8 @@ Use a new disposable synthetic .drawio. In Workspace, Table → 3×3, double-cli
 ## 0.30.1 three-item real Windows feedback retest
 
 In a new synthetic diagram with a rectangle, text, rounded rectangle, orthogonal arrow and ellipse, clear selection, click Arrange and verify it stays selected and prompts to select shapes; select a rectangle and check the existing geometry controls. Open Scratchpad and In this diagram: disclosure/pencil and zoom dropdown should display even in a font without symbol glyphs. The current-page palette shows representative supported styles; click one, confirm a blank-label copy with new ID, change page, check refreshed palette, and undo. Unsupported custom/locked/hidden/resource-backed items are intentionally not reusable. The independent synthetic fixture and packed helper test verify these paths; real Windows Winc desktop remains the user's retest.
+
+
+## 0.30.2 closed-shape recognition retest
+
+A new independent synthetic XML fixture tests two framed text-style rectangles with identical style, a narrow bar with the same style but distinct aspect ratio, a standalone connectable rectangle, a plain label shape, an actual closed polygon picker, a small ellipse and a parent with pure child label. Seven reusable outline types are shown; open edge/stroke, pure text (even if already referenced), explicit nonconnectable/hidden and unsafe resource items are not copied. Click each reusable type, verify preserved size/style and new blank identity, switch pages and Undo. The packed helper screenshot demonstrates this path, not the real Windows Winc GUI. Retest using a disposable copy.

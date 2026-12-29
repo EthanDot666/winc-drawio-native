@@ -66,11 +66,11 @@ func TestCommonRealStyleReuseAndPageRefresh(t *testing.T) {
 	s.LayoutW = 1698
 	s.LayoutH = 1050
 	got := s.usedStyles()
-	if len(got) != 6 {
-		t.Fatalf("expected six safe distinct templates: %#v", got)
+	if len(got) != 4 {
+		t.Fatalf("expected four safe distinct closed templates: %#v", got)
 	}
 	shapes := map[string]int{}
-	var rect, edge int
+	var rect int
 	for i, u := range got {
 		shapes[u.Shape]++
 		if strings.Contains(u.Style, "Synthetic") || strings.Contains(u.Style, "https://") || strings.Contains(u.Style, "exitX") || strings.Contains(u.Style, "entryX") {
@@ -79,11 +79,9 @@ func TestCommonRealStyleReuseAndPageRefresh(t *testing.T) {
 		if strings.Contains(u.Style, "fontFamily=Helvetica") {
 			rect = i
 		}
-		if u.Edge {
-			edge = i
-		}
+
 	}
-	if shapes["rect"] != 2 || shapes["round"] != 1 || shapes["text"] != 1 || shapes["connect"] != 1 || shapes["ellipse"] != 1 {
+	if shapes["rect"] != 2 || shapes["round"] != 1 || shapes["text"] != 0 || shapes["connect"] != 0 || shapes["ellipse"] != 1 {
 		t.Fatal(shapes)
 	}
 	s.insertUsedStyle(rect, Pt{300, 400})
@@ -95,12 +93,6 @@ func TestCommonRealStyleReuseAndPageRefresh(t *testing.T) {
 	if !bytes.Equal(before, s.data()) {
 		t.Fatal("reuse undo changed source")
 	}
-	s.insertUsedStyle(edge, Pt{350, 400})
-	c = s.single()
-	if c == nil || !c.Edge || c.Source != "" || c.Target != "" || c.Value != "" || !strings.Contains(c.Style, "jettySize=auto") {
-		t.Fatal("edge reuse failed", c)
-	}
-	s.history(false)
 	s.uiAction("page:1")
 	got = s.usedStyles()
 	if len(got) != 1 || got[0].Shape != "diamond" {
@@ -115,7 +107,7 @@ func TestCommonRealStyleReuseAndPageRefresh(t *testing.T) {
 		t.Fatal("did not refresh after undo")
 	}
 	s.uiAction("page:0")
-	if len(s.usedStyles()) != 6 {
+	if len(s.usedStyles()) != 4 {
 		t.Fatal("did not refresh when returning")
 	}
 	if !bytes.Equal(before, s.data()) {

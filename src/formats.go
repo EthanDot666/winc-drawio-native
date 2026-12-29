@@ -339,6 +339,9 @@ func canExportGraph(p *Page, g *graphIndex) error {
 		}
 		st := styleMap(c.Style)
 		if c.Vertex {
+			if sh == "closedPolygon" && !closedPolygonExportOK(st) {
+				return errors.New("unsupported closed stencil styles; save as .drawio")
+			}
 			if sh == "freehand" && !freehandExportOK(c, absRect(c, m), st) {
 				return fmt.Errorf("unsupported Freehand ink on %s; save as .drawio", c.ID)
 			}
@@ -374,7 +377,7 @@ func canExportGraph(p *Page, g *graphIndex) error {
 			if !allowed[k] && !generalExportStyle(c, sh, k, v) && !libraryExportStyle(c, sh, k, v) && !exportContextStyle(g, c, sh, k, v) {
 				return fmt.Errorf("style %s is not supported in image export; save as .drawio", k)
 			}
-			if (k == "fillColor" || k == "strokeColor" || k == "fontColor") && v != "" && v != "none" && !(sh == "freehand" && k == "strokeColor" && v == "default") && (len(v) != 7 || parseColor(v, transparent).A == 0) {
+			if (k == "fillColor" || k == "strokeColor" || k == "fontColor") && v != "" && v != "none" && !((sh == "freehand" || sh == "closedPolygon") && k == "strokeColor" && v == "default") && (len(v) != 7 || parseColor(v, transparent).A == 0) {
 				return fmt.Errorf("unsupported color %s", v)
 			}
 			if k == "strokeWidth" && (num(v, -1) < 1 || num(v, -1) > 12) || k == "fontSize" && (num(v, -1) < 7 || num(v, -1) > 65) {
@@ -581,11 +584,7 @@ func exportSVG(g *graphIndex, data []byte, r Rect, bg color.NRGBA) ([]byte, erro
 			sh = "rect"
 			tablePaintStyle(g, c, st)
 		}
-		fill, stroke := parseColor(st["fillColor"], white), parseColor(st["strokeColor"], ink)
-		if sh == "text" {
-			fill = parseColor(st["fillColor"], transparent)
-			stroke = parseColor(st["strokeColor"], transparent)
-		}
+		fill, stroke := vertexPaintColors(sh, st)
 		if st["shadow"] == "1" && plainShadowShape(c, st) {
 			var paths [65]strings.Builder
 			shadowTiles(r, st, 1, func(q Rect, a uint8) {

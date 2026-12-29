@@ -39,6 +39,7 @@ type Session struct {
 	ExportScroll, ExportScale         float64
 	UsedStyles                        []usedStyle
 	UsedStylesValid                   bool
+	UsedStylesSkipped                 int
 	UsedStylesPage, UsedStylesVersion int
 
 	FontStatus                                                      string

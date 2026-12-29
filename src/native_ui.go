@@ -310,9 +310,12 @@ func (s *Session) nativeParts() nativeParts {
 						}
 					}
 				case "In this diagram":
-					for i, u := range s.usedStyles() {
+					for i := range s.usedStyles() {
 						id := "used:" + fmt.Sprint(i)
-						nodes = append(nodes, s.nativeNewButton("shapes", id, s.shapeLabel(u.Shape), !s.canInsert(), s.NativeArmed == id, a))
+						nodes = append(nodes, s.nativeNewButton("shapes", id, s.libraryItemLabel(id), !s.canInsert(), s.NativeArmed == id, a))
+					}
+					if s.UsedStylesSkipped > 0 {
+						nodes = append(nodes, nativeMuted(fmt.Sprintf(s.tr("%d closed, not reusable", "%d 个封闭图形无法安全复用"), s.UsedStylesSkipped)))
 					}
 				default: // duplicate IDs across sections: native host requires globally unique node IDs. Preserve first visible action.
 					addShapes(categoryShapes(cat), cat)

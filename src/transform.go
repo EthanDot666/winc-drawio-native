@@ -1,6 +1,9 @@
 package main
 
-import "math"
+import (
+	"math"
+	"strings"
+)
 
 func directionAngle(st map[string]string) float64 {
 	switch st["direction"] {
@@ -49,7 +52,7 @@ func transformedShape(r Rect, sh string, st map[string]string) ([]Pt, [][]Pt) {
 }
 func transformedShapeScaled(r Rect, sh string, st map[string]string, scale float64) ([]Pt, [][]Pt) {
 	orig := directionRect(r, directionAngle(st))
-	if sh == "freehand" {
+	if sh == "freehand" || sh == "closedPolygon" {
 		pts := freehandGeometry(orig, st)
 		transformShapePts(pts, r, st)
 		return pts, nil
@@ -121,7 +124,7 @@ func shapeHit(c *Cell, r Rect, q Pt) bool {
 	if !ok || group(c) || sh == "text" {
 		return r.contains(q.X, q.Y)
 	}
-	if !shapeTransformed(st) && !isNewGeneral(sh) && !isLibraryShape(sh) {
+	if !shapeTransformed(st) && !isNewGeneral(sh) && !isLibraryShape(sh) && sh != "closedPolygon" {
 		return r.contains(q.X, q.Y)
 	}
 	pts, _ := transformedShape(r, sh, st)
@@ -158,7 +161,7 @@ func shapeRayIntersection(c *Cell, r Rect, t Pt) Pt {
 }
 func isNewGeneralShapeStyle(style string) bool {
 	sh := styleValue(style, "shape")
-	return isLibraryStencil(sh) || isNewGeneral(sh) || sh == "umlActor" || sh == "wedgeCallout" || sh == "xor" || sh == "or"
+	return isLibraryStencil(sh) || isNewGeneral(sh) || sh == "umlActor" || sh == "wedgeCallout" || sh == "xor" || sh == "or" || strings.HasPrefix(sh, "stencil(") && closedPath(freehandPath(sh))
 }
 func fixedAnchor(c *Cell, r Rect, fx, fy, dx, dy float64) Pt {
 	q := fixedAnchorRaw(c, r, fx, fy, dx, dy)

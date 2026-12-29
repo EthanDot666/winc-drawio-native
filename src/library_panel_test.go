@@ -104,8 +104,8 @@ func TestInDiagramStylesAreDeduplicatedLocalAndNoLabels(t *testing.T) {
 	updateStyle(cellMap(p)[d], "image", "https://example.invalid/private")
 	p.addEdge(a, b)
 	g := s.usedStyles()
-	if len(g) != 2 {
-		t.Fatalf("want unique rectangle and connector only: %#v", g)
+	if len(g) != 1 {
+		t.Fatalf("want unique closed rectangle only: %#v", g)
 	}
 	for _, u := range g {
 		if strings.Contains(u.Style, "secret") || strings.Contains(u.Style, "private") || strings.Contains(u.Style, "https:") {
@@ -125,10 +125,10 @@ func TestInDiagramStylesAreDeduplicatedLocalAndNoLabels(t *testing.T) {
 		t.Fatal("undo changed original")
 	}
 	s.insertUsedStyle(1, Pt{420, 80})
-	ed := s.single()
-	if ed == nil || !ed.Edge || ed.Value != "" || ed.Source != "" || ed.Target != "" || len(edgePath(ed, cellMap(p))) < 2 {
-		t.Fatalf("connector template invalid %v", ed)
+	if !bytes.Equal(before, s.data()) {
+		t.Fatal("open edge entered the palette")
 	}
+
 }
 func TestScratchpadDragCaptureIsNotDocumentEdit(t *testing.T) {
 	s := librarySession(t)

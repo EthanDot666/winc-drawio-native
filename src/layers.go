@@ -206,7 +206,7 @@ func (s *Session) addVertex(shape, label string, r Rect) string {
 func (s *Session) addEdge(a, b string) string {
 	g := s.graph()
 	layer := s.activeLayer(g)
-	if s.ReadOnly || !g.layerEditable(layer) || !g.editable(a) || !g.editable(b) || tablePart(g.cells[a]) || tablePart(g.cells[b]) {
+	if s.ReadOnly || !g.layerEditable(layer) || !g.editable(a) || !g.editable(b) || !explicitlyConnectable(g.cells[a]) || !explicitlyConnectable(g.cells[b]) || tablePart(g.cells[a]) || tablePart(g.cells[b]) {
 		return ""
 	}
 	id := s.page().addEdge(a, b)

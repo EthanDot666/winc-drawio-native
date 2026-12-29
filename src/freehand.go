@@ -18,8 +18,8 @@ import (
 )
 
 // This is deliberately not a stencil renderer. It accepts only the exact
-// single open stroke emitted by the official Freehand tool (no brushes,
-// fill, transforms, macros, resources, arbitrary XML or external code).
+// single move/line path emitted by the official Freehand tool or a simple
+// explicitly closed polygon (no brushes, macros, resources or arbitrary XML).
 const maxFreehandPoints = 512
 const maxFreehandEncoded = 22000
 const maxFreehandXML = 32000
@@ -122,17 +122,58 @@ func parseFreehandXML(raw string) []Pt {
 		return ok && name(x.Name, local)
 	}
 	t := next()
-	if !start(t, "shape", 1) {
+	root, ok := t.(xml.StartElement)
+	if !ok || !name(root.Name, "shape") || len(root.Attr) < 1 || len(root.Attr) > 4 {
 		return nil
 	}
-	a := t.(xml.StartElement).Attr[0]
-	if !name(a.Name, "strokewidth") || a.Value != "inherit" ||
-		!start(next(), "foreground", 0) || !start(next(), "path", 0) {
+	w, h := 100., 100.
+	inherit := false
+	attrs := map[string]bool{}
+	for _, a := range root.Attr {
+		if a.Name.Space != "" || attrs[a.Name.Local] {
+			return nil
+		}
+		attrs[a.Name.Local] = true
+		switch a.Name.Local {
+		case "strokewidth":
+			if a.Value != "inherit" {
+				return nil
+			}
+			inherit = true
+		case "aspect":
+			if a.Value != "variable" {
+				return nil
+			}
+		case "w", "h":
+			v, e := strconv.ParseFloat(a.Value, 64)
+			if e != nil || math.IsNaN(v) || math.IsInf(v, 0) || v <= 0 || v > 10000 {
+				return nil
+			}
+			if a.Name.Local == "w" {
+				w = v
+			} else {
+				h = v
+			}
+		default:
+			return nil
+		}
+	}
+	if !inherit || !start(next(), "foreground", 0) || !start(next(), "path", 0) {
 		return nil
 	}
 	var p []Pt
 	for {
 		t = next()
+		if start(t, "close", 0) {
+			if len(p) < 3 || len(p) >= maxFreehandPoints || !end(next(), "close") || !end(next(), "path") {
+				return nil
+			}
+			p = append(p, p[0])
+			if !closedPath(p) {
+				return nil
+			}
+			break
+		}
 		if end(t, "path") {
 			break
 		}
@@ -149,14 +190,20 @@ func parseFreehandXML(raw string) []Pt {
 				return nil
 			}
 			n, err := strconv.ParseFloat(attr.Value, 64)
-			if err != nil || math.IsNaN(n) || math.IsInf(n, 0) || n < 0 || n > 100 {
+			if err != nil || math.IsNaN(n) || math.IsInf(n, 0) || n < 0 || n > 10000 {
 				return nil
 			}
 			switch {
 			case name(attr.Name, "x") && math.IsNaN(q.X):
-				q.X = n
+				if n > w {
+					return nil
+				}
+				q.X = n * 100 / w
 			case name(attr.Name, "y") && math.IsNaN(q.Y):
-				q.Y = n
+				if n > h {
+					return nil
+				}
+				q.Y = n * 100 / h
 			default:
 				return nil
 			}
@@ -186,8 +233,24 @@ func parseFreehandXML(raw string) []Pt {
 	return p
 }
 
+// Closed means an explicit close or the exact repeated first point, with
+// nonzero area; a two-point stroke or collinear loop is never a polygon.
+func closedPath(p []Pt) bool {
+	if len(p) < 4 || p[0] != p[len(p)-1] {
+		return false
+	}
+	area := 0.
+	for i := 1; i < len(p); i++ {
+		area += p[i-1].X*p[i].Y - p[i].X*p[i-1].Y
+	}
+	return math.Abs(area) > .0001
+}
+func closedPolygonStyle(st map[string]string) bool {
+	return st["lineShape"] == "" && closedPath(freehandPath(st["shape"]))
+}
 func freehandStyle(st map[string]string) bool {
-	return st["fillColor"] == "none" && st["lineShape"] == "" && freehandPath(st["shape"]) != nil
+	p := freehandPath(st["shape"])
+	return st["fillColor"] == "none" && st["lineShape"] == "" && p != nil && !closedPath(p)
 }
 func freehandCell(c *Cell) bool {
 	return c != nil && c.Vertex && strings.HasPrefix(styleValue(c.Style, "shape"), "stencil(") && freehandStyle(styleMap(c.Style))
@@ -429,6 +492,30 @@ func freehandExportOK(c *Cell, r Rect, st map[string]string) bool {
 		b := polyBounds(q)
 		pad := 2*math.Max(1, num(st["strokeWidth"], 1)) + 10
 		if (math.Ceil(b.W+pad)+3)*(math.Ceil(b.H+pad)+3) > 512*1024 {
+			return false
+		}
+	}
+	return true
+}
+
+// Only the verified simple polygon style subset is eligible for exact export.
+// The renderer never executes the stencil as instructions; it uses bound points.
+func closedPolygonExportOK(st map[string]string) bool {
+	if !closedPolygonStyle(st) {
+		return false
+	}
+	for k, v := range st {
+		switch k {
+		case "shape", "fillColor", "strokeColor", "strokeWidth", "opacity", "strokeOpacity", "fillOpacity", "opacityGroup", "rotation", "direction", "flipH", "flipV", "fontColor", "fontSize", "fontStyle", "align", "verticalAlign", "whiteSpace", "html":
+		case "rounded", "shadow":
+			if v != "0" {
+				return false
+			}
+		case "dashed":
+			if v != "0" && v != "1" {
+				return false
+			}
+		default:
 			return false
 		}
 	}

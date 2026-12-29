@@ -181,6 +181,16 @@ func shapePts(r Rect, shape string) []Pt {
 	}
 	return rectPts(r)
 }
+func vertexPaintColors(sh string, st map[string]string) (color.NRGBA, color.NRGBA) {
+	fill, stroke := parseColor(st["fillColor"], white), parseColor(st["strokeColor"], ink)
+	if sh == "text" {
+		fill, stroke = parseColor(st["fillColor"], transparent), parseColor(st["strokeColor"], transparent)
+	}
+	if sh == "freehand" || sh == "closedPolygon" && st["strokeColor"] == "default" {
+		stroke = freehandStrokeColor(st)
+	}
+	return fill, stroke
+}
 func parseColor(s string, def color.NRGBA) color.NRGBA {
 	if s == "none" {
 		return transparent
@@ -346,6 +356,9 @@ func (p Painter) centered(r Rect, size float64, t string, c color.NRGBA) {
 func drawShape(c *Cell) (string, bool) { return shapeFromStyle(styleMap(c.Style)) }
 func shapeFromStyle(s map[string]string) (string, bool) {
 	if strings.HasPrefix(s["shape"], "stencil(") {
+		if closedPolygonStyle(s) {
+			return "closedPolygon", true
+		}
 		if freehandStyle(s) {
 			return "freehand", true
 		}
@@ -388,8 +401,11 @@ func shapeFromStyle(s map[string]string) (string, bool) {
 	if s["shape"] == "note" {
 		return "note", true
 	}
-	if s["text"] != "" || s["shape"] == "text" {
+	if s["text"] == "1" || s["shape"] == "text" {
 		return "text", true
+	}
+	if s["shape"] == "label" && s["image"] == "" && s["indicatorShape"] == "" && s["indicatorImage"] == "" {
+		return "rect", true
 	}
 	if s["shape"] != "" && s["shape"] != "rectangle" {
 		return "unknown", false
@@ -753,7 +769,7 @@ func drawGraph(p Painter, s *Session, logicalW, logicalH, minX, minY float64) {
 		box := r
 		var pts []Pt
 		var details [][]Pt
-		if shapeTransformed(st) || isNewGeneral(sh) || isLibraryShape(sh) || sh == "freehand" {
+		if shapeTransformed(st) || isNewGeneral(sh) || isLibraryShape(sh) || sh == "freehand" || sh == "closedPolygon" {
 			pts, details = transformedShapeScaled(r, sh, st, s.Zoom)
 			box = polyBounds(pts)
 		}
@@ -784,15 +800,7 @@ func drawGraph(p Painter, s *Session, logicalW, logicalH, minX, minY float64) {
 				details = append(details, d)
 			}
 		}
-		fill := parseColor(st["fillColor"], white)
-		stroke := parseColor(st["strokeColor"], ink)
-		if sh == "freehand" {
-			stroke = freehandStrokeColor(st)
-		}
-		if sh == "text" {
-			fill = parseColor(st["fillColor"], transparent)
-			stroke = parseColor(st["strokeColor"], transparent)
-		}
+		fill, stroke := vertexPaintColors(sh, st)
 		if group(c) {
 			fill, stroke = transparent, transparent
 			ok = true

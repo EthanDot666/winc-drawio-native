@@ -61,30 +61,13 @@ func libraryActionIcon(p Painter, b Button, c color.NRGBA) bool {
 // transformed silhouette and stroke/fill/markers, no original label or IDs.
 func drawUsedGlyph(p Painter, r Rect, u usedStyle) {
 	st := styleMap(u.Style)
-	col, fill := parseColor(st["strokeColor"], ink), parseColor(st["fillColor"], white)
+	original, _ := shapeFromStyle(st)
+	fill, col := vertexPaintColors(original, st)
 	if u.Shape == "text" {
 		drawShapeGlyph(p, r, "text", parseColor(st["fontColor"], ink), fill)
 		return
 	}
 	a := Rect{r.X + r.W*.14, r.Y + r.H*.12, r.W * .72, r.H * .58}
-	if u.Edge {
-		path := []Pt{{a.X, a.Y + a.H*.7}, {a.X + a.W, a.Y + a.H*.3}}
-		if u.Shape == "flexArrow" || u.Shape == "flexArrowBoth" {
-			pts := flexOutline(path, st, .35)
-			if len(pts) > 0 {
-				p.poly(pts, fill)
-				p.stroke(pts, 1, col, true, false)
-			}
-			return
-		}
-		if st["edgeStyle"] == "orthogonalEdgeStyle" {
-			path = []Pt{path[0], {a.X + a.W*.5, path[0].Y}, {a.X + a.W*.5, path[1].Y}, path[1]}
-		}
-		p.stroke(path, 1.3, col, false, st["dashed"] == "1")
-		drawMarker(p, edgeMarker(path, st, true, .5), col, 1)
-		drawMarker(p, edgeMarker(path, st, false, .5), col, 1)
-		return
-	}
 	ratio := u.W / u.H
 	if ratio > a.W/a.H {
 		height := max(2, a.W/ratio)
