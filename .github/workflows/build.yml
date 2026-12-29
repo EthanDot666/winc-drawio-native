@@ -110,7 +110,7 @@ jobs:
       - name: Install isolated GUI validation tools
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends xvfb xauth xdotool imagemagick tesseract-ocr python3-pil
+          sudo apt-get install -y --no-install-recommends xvfb xauth xdotool imagemagick tesseract-ocr python3-pil libxkbcommon-x11-0 libxkbcommon-x11-dev
       - name: Actual Winc stable GUI smoke (synthetic data)
         run: xvfb-run -a -s "-screen 0 2048x1152x24 -dpi 96" /usr/bin/python3 scripts/host_gui_smoke_linux.py dist/ci dist/host-gui
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
