@@ -89,6 +89,30 @@ with tempfile.TemporaryDirectory(prefix="winc-gui-synthetic-") as tmp:
             except subprocess.CalledProcessError:pass
             time.sleep(.5)
         raise AssertionError("Actual Winc window could not be located")
+    def activate_plugin():
+        subprocess.run(["xdotool","key","ctrl+comma"],check=True)
+        time.sleep(1)
+        lines=ocr("settings-initial")
+        item=find(lines,lambda t,l:t.strip()=="plugins" and l[1]<500)
+        if not item:
+            _,item=wait_ocr("settings-plugins",lambda t,l:t.strip()=="plugins")
+        move(item,1);time.sleep(1)
+        lines=ocr("plugins-initial")
+        tab=find(lines,lambda t,l:"installed" in t and "(" in t)
+        if tab:move(tab,1);time.sleep(1)
+        lines,plugin=wait_ocr("plugins-installed",lambda t,l:"native diagrams" in t)
+        move(plugin,1);time.sleep(.7)
+        lines=ocr("plugin-detail")
+        # In this isolated synthetic profile the user has authorized the
+        # plugin. Approve only the actual Native Diagrams permission prompt.
+        off=find(lines,lambda t,l:t.strip()=="off")
+        if off:move(off,1);time.sleep(.6)
+        lines=ocr("plugin-approval")
+        turn=find(lines,lambda t,l:t.strip()=="turn on")
+        if turn and any("native diagrams" in x[0].lower() for x in lines):
+            move(turn,1);time.sleep(1);ocr("plugin-approved")
+        subprocess.run(["xdotool","key","Escape"],check=True)
+        time.sleep(.6)
     def menu(path,expect_drawio):
         p,w=launch(path)
         try:
@@ -96,6 +120,7 @@ with tempfile.TemporaryDirectory(prefix="winc-gui-synthetic-") as tmp:
             # asynchronous plugin catalogue loading. Verify the actual menu,
             # then explicitly select the provider as the user would.
             time.sleep(3)
+            if expect_drawio:activate_plugin()
             _,tab=wait_ocr(path.stem+"-tab",lambda t,l:path.name.lower() in t.replace(" ","") and l[2]<150)
             move(tab,3);time.sleep(.6)
             _,entry=wait_ocr(path.stem+"-menu",lambda t,l:"open with" in t and "default" not in t)
