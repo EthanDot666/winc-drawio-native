@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"compress/flate"
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/xml"
 	"fmt"
@@ -12,6 +13,7 @@ import (
 	"io"
 	"math"
 	"net/url"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -19,8 +21,17 @@ import (
 
 // This is deliberately not a stencil renderer. It accepts only the exact
 // single move/line path emitted by the official Freehand tool or a simple
-// explicitly closed polygon (no brushes, macros, resources or arbitrary XML).
+// explicitly closed polygon with optional bounded interior strokes (no brushes,
+// macros, resources or arbitrary XML).
 const maxFreehandPoints = 512
+const maxStencilDetails = 8
+
+type boundedStencil struct {
+	outline     []Pt
+	details     [][]Pt
+	fingerprint string
+}
+
 const maxFreehandEncoded = 22000
 const maxFreehandXML = 32000
 const maxFreehandEscaped = 96000
@@ -35,11 +46,11 @@ const maxRejectedFreehandPaths = 4096
 // never accept an unvalidated shape. Positive points are at most 512 KiB.
 var freehandCache = struct {
 	sync.Mutex
-	paths    map[string][]Pt
+	paths    map[string]*boundedStencil
 	keyBytes int
 	rejected map[uint64]struct{}
 	seed     maphash.Seed
-}{paths: make(map[string][]Pt), rejected: make(map[uint64]struct{}), seed: maphash.MakeSeed()}
+}{paths: make(map[string]*boundedStencil), rejected: make(map[uint64]struct{}), seed: maphash.MakeSeed()}
 
 func clearFreehandCache() {
 	freehandCache.Lock()
@@ -50,6 +61,13 @@ func clearFreehandCache() {
 }
 
 func freehandPath(stencil string) []Pt {
+	g := boundedStencilPath(stencil)
+	if g != nil {
+		return g.outline
+	}
+	return nil
+}
+func boundedStencilPath(stencil string) *boundedStencil {
 	if len(stencil) > maxFreehandEncoded || !strings.HasPrefix(stencil, "stencil(") || !strings.HasSuffix(stencil, ")") {
 		return nil
 	}
@@ -62,7 +80,7 @@ func freehandPath(stencil string) []Pt {
 	if _, ok := freehandCache.rejected[key]; ok {
 		return nil
 	}
-	path := decodeFreehandPath(stencil)
+	path := decodeBoundedStencil(stencil)
 	if path == nil {
 		if len(freehandCache.rejected) >= maxRejectedFreehandPaths {
 			clear(freehandCache.rejected)
@@ -78,7 +96,7 @@ func freehandPath(stencil string) []Pt {
 	freehandCache.keyBytes += len(stencil)
 	return path
 }
-func decodeFreehandPath(stencil string) []Pt {
+func decodeBoundedStencil(stencil string) *boundedStencil {
 	data, err := base64.StdEncoding.Strict().DecodeString(stencil[8 : len(stencil)-1])
 	if err != nil {
 		return nil
@@ -94,9 +112,16 @@ func decodeFreehandPath(stencil string) []Pt {
 	if err != nil || len(raw) > maxFreehandXML {
 		return nil
 	}
-	return parseFreehandXML(raw)
+	return parseBoundedStencilXML(raw)
 }
 func parseFreehandXML(raw string) []Pt {
+	g := parseBoundedStencilXML(raw)
+	if g != nil {
+		return g.outline
+	}
+	return nil
+}
+func parseBoundedStencilXML(raw string) *boundedStencil {
 	d := xml.NewDecoder(strings.NewReader(raw))
 	// No declarations, comments, entity loaders, namespaces or arbitrary
 	// structural content. All attributes are checked by exact name/value.
@@ -161,60 +186,95 @@ func parseFreehandXML(raw string) []Pt {
 	if !inherit || !start(next(), "foreground", 0) || !start(next(), "path", 0) {
 		return nil
 	}
-	var p []Pt
-	for {
-		t = next()
-		if start(t, "close", 0) {
-			if len(p) < 3 || len(p) >= maxFreehandPoints || !end(next(), "close") || !end(next(), "path") {
-				return nil
-			}
-			p = append(p, p[0])
-			if !closedPath(p) {
-				return nil
-			}
-			break
-		}
-		if end(t, "path") {
-			break
-		}
-		kind := "line"
-		if len(p) == 0 {
-			kind = "move"
-		}
-		if len(p) == maxFreehandPoints || !start(t, kind, 2) {
-			return nil
-		}
-		q := Pt{math.NaN(), math.NaN()}
-		for _, attr := range t.(xml.StartElement).Attr {
-			if len(attr.Value) > 20 {
-				return nil
-			}
-			n, err := strconv.ParseFloat(attr.Value, 64)
-			if err != nil || math.IsNaN(n) || math.IsInf(n, 0) || n < 0 || n > 10000 {
-				return nil
-			}
-			switch {
-			case name(attr.Name, "x") && math.IsNaN(q.X):
-				if n > w {
-					return nil
+	total := 0
+	readPath := func() ([]Pt, bool) {
+		var p []Pt
+		explicit := false
+		for {
+			t = next()
+			if start(t, "close", 0) {
+				if len(p) < 3 || total >= maxFreehandPoints || !end(next(), "close") || !end(next(), "path") {
+					return nil, false
 				}
-				q.X = n * 100 / w
-			case name(attr.Name, "y") && math.IsNaN(q.Y):
-				if n > h {
-					return nil
+				p = append(p, p[0])
+				total++
+				explicit = true
+				if !closedPath(p) {
+					return nil, false
 				}
-				q.Y = n * 100 / h
-			default:
-				return nil
+				break
 			}
+			if end(t, "path") {
+				break
+			}
+			kind := "line"
+			if len(p) == 0 {
+				kind = "move"
+			}
+			if total >= maxFreehandPoints || !start(t, kind, 2) {
+				return nil, false
+			}
+			q := Pt{math.NaN(), math.NaN()}
+			for _, attr := range t.(xml.StartElement).Attr {
+				if len(attr.Value) > 20 {
+					return nil, false
+				}
+				n, err := strconv.ParseFloat(attr.Value, 64)
+				if err != nil || math.IsNaN(n) || math.IsInf(n, 0) || n < 0 || n > 10000 {
+					return nil, false
+				}
+				switch {
+				case name(attr.Name, "x") && math.IsNaN(q.X):
+					if n > w {
+						return nil, false
+					}
+					q.X = n * 100 / w
+				case name(attr.Name, "y") && math.IsNaN(q.Y):
+					if n > h {
+						return nil, false
+					}
+					q.Y = n * 100 / h
+				default:
+					return nil, false
+				}
+			}
+			if math.IsNaN(q.X) || math.IsNaN(q.Y) || !end(next(), kind) {
+				return nil, false
+			}
+			p = append(p, q)
+			total++
 		}
-		if math.IsNaN(q.X) || math.IsNaN(q.Y) || !end(next(), kind) {
-			return nil
+
+		if len(p) < 2 || (polyBounds(p).W == 0 && polyBounds(p).H == 0) {
+			return nil, false
 		}
-		p = append(p, q)
+		return p, explicit
 	}
-	if len(p) < 2 || !start(next(), "fillstroke", 0) || !end(next(), "fillstroke") ||
-		!end(next(), "foreground") || !end(next(), "shape") {
+	p, explicit := readPath()
+	if p == nil || !start(next(), "fillstroke", 0) || !end(next(), "fillstroke") {
+		return nil
+	}
+	g := &boundedStencil{outline: p}
+	t = next()
+	for start(t, "path", 0) {
+		// Stroke-only paths inside a strictly convex outer ring. No stencil
+		// state changes, arbitrary drawing commands or external resources.
+		if !explicit || !strictConvexPolygon(p) || len(g.details) >= maxStencilDetails {
+			return nil
+		}
+		detail, _ := readPath()
+		if detail == nil || !start(next(), "stroke", 0) || !end(next(), "stroke") {
+			return nil
+		}
+		for _, q := range detail {
+			if !insidePoly(q, p) {
+				return nil
+			}
+		}
+		g.details = append(g.details, detail)
+		t = next()
+	}
+	if !end(t, "foreground") || !end(next(), "shape") {
 		return nil
 	}
 	for {
@@ -226,11 +286,133 @@ func parseFreehandXML(raw string) []Pt {
 			return nil
 		}
 	}
-	b := polyBounds(p)
-	if b.W == 0 && b.H == 0 {
-		return nil
+	if closedPath(g.outline) {
+		g.fingerprint = stencilFingerprint(g)
 	}
-	return p
+	return g
+}
+
+// Each edge must put every other vertex strictly on the same side,
+// ruling out self-intersecting rings, repeated vertices and concavity.
+func strictConvexPolygon(p []Pt) bool {
+	if !closedPath(p) || len(p) > 33 {
+		return false
+	}
+	n := len(p) - 1
+	sign := 0.
+	for i := 0; i < n; i++ {
+		a, b := p[i], p[(i+1)%n]
+		for j := 0; j < n; j++ {
+			if j == i || j == (i+1)%n {
+				continue
+			}
+			z := p[j]
+			cross := (b.X-a.X)*(z.Y-a.Y) - (b.Y-a.Y)*(z.X-a.X)
+			if math.Abs(cross) < 1e-8 || (sign != 0 && sign*cross < 0) {
+				return false
+			}
+			sign = cross
+		}
+	}
+	return true
+}
+
+// Geometry-only fingerprint, independent of cell dimensions, paint,
+// label and compressed XML bytes. The closed ring is canonical across
+// starting points and winding and details across order and reversal.
+func stencilFingerprint(g *boundedStencil) string {
+	if len(g.details) == 0 && len(g.outline) == 5 && strictConvexPolygon(g.outline) {
+		corners := map[Pt]bool{{0, 0}: true, {0, 100}: true, {100, 0}: true, {100, 100}: true}
+		for _, q := range g.outline[:4] {
+			delete(corners, q)
+		}
+		if len(corners) == 0 {
+			return "rect"
+		}
+	}
+	key := func(p []Pt) string {
+		closed := len(p) > 2 && p[0] == p[len(p)-1]
+		if closed {
+			p = p[:len(p)-1]
+		}
+		type coord struct{ x, y int64 }
+		ps := make([]coord, len(p))
+		for i, q := range p {
+			ps[i] = coord{int64(math.Round(q.X * 1e8)), int64(math.Round(q.Y * 1e8))}
+		}
+		at := func(start, step, i int) coord { return ps[(start+step*i+len(ps))%len(ps)] }
+		x, d := 0, 1
+		less := func(start, step int) bool {
+			for i := range ps {
+				a, b := at(start, step, i), at(x, d, i)
+				if a.x != b.x {
+					return a.x < b.x
+				}
+				if a.y != b.y {
+					return a.y < b.y
+				}
+			}
+			return false
+		}
+		if closed {
+			for i := range ps {
+				for _, step := range []int{1, -1} {
+					if less(i, step) {
+						x, d = i, step
+					}
+				}
+			}
+		} else if less(len(ps)-1, -1) {
+			x, d = len(ps)-1, -1
+		}
+		var b strings.Builder
+		fmt.Fprintf(&b, "%t:%d:", closed, len(ps))
+		for i := range ps {
+			q := at(x, d, i)
+			fmt.Fprintf(&b, "%d,%d;", q.x, q.y)
+		}
+		return b.String()
+	}
+	h := sha256.New()
+	io.WriteString(h, key(g.outline))
+	details := make([]string, len(g.details))
+	for i, d := range g.details {
+		details[i] = key(d)
+	}
+	sort.Strings(details)
+	for _, d := range details {
+		io.WriteString(h, d)
+	}
+	return fmt.Sprintf("polygon:%x", h.Sum(nil))
+}
+func closedPolygonFingerprint(st map[string]string) (string, bool) {
+	if !closedPolygonStyle(st) {
+		return "", false
+	}
+	g := boundedStencilPath(st["shape"])
+	if g == nil || g.fingerprint == "" {
+		return "", false
+	}
+	return g.fingerprint, true
+}
+
+func closedPolygonGeometry(r Rect, st map[string]string) ([]Pt, [][]Pt) {
+	g := boundedStencilPath(st["shape"])
+	if g == nil {
+		return nil, nil
+	}
+	mapPts := func(ps []Pt) []Pt {
+		out := make([]Pt, len(ps))
+		for i, p := range ps {
+			out[i] = Pt{r.X + p.X*r.W/100, r.Y + p.Y*r.H/100}
+		}
+		return out
+	}
+	var d [][]Pt
+	for _, p := range g.details {
+		d = append(d, mapPts(p))
+	}
+	return mapPts(g.outline), d
 }
 
 // Closed means an explicit close or the exact repeated first point, with
@@ -502,6 +684,9 @@ func freehandExportOK(c *Cell, r Rect, st map[string]string) bool {
 // The renderer never executes the stencil as instructions; it uses bound points.
 func closedPolygonExportOK(st map[string]string) bool {
 	if !closedPolygonStyle(st) {
+		return false
+	}
+	if g := boundedStencilPath(st["shape"]); g != nil && len(g.details) > 0 && st["dashed"] == "1" {
 		return false
 	}
 	for k, v := range st {

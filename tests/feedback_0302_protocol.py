@@ -44,15 +44,12 @@ with tempfile.TemporaryDirectory() as tmp:
         assert new[0].get("source") is None and new[0].get("target") is None
         render([dict(type="key",key="z",modifiers=["ctrl"])]);ver=get("winc/setDirty")["params"]["version"];assert set(cells(save(ver)))==set(cells(before))
     b=cells(before)
-    # First row: framed textual rectangle, identical style but narrow/tall
-    # rectangle, standalone rectangle with explicit local numeric port hints.
+    # v0.30.3 groups ordinary rectangles across dimensions, style and text,
+    # retaining the first representative. The distinct polygon remains native.
     insert_at(40,196,b["body"].get("style"),112,65,"body")
-    insert_at(106,196,b["slim"].get("style"),13,175,"slim")
-    insert_at(173,196,b["default"].get("style"),115,60,"default")
-    # Second row: label shape and actual strict closed-path picker; the open
-    # path and pure text/edge never appear as reusable entries.
-    insert_at(40,260,b["label"].get("style"),113,55,"label")
-    insert_at(106,260,b["picker"].get("style"),55,110,"picker")
+    insert_at(106,196,b["picker"].get("style"),55,110,"picker")
+    insert_at(173,196,b["ellipse"].get("style"),7,7,"ellipse")
+    insert_at(40,260,b["labeled"].get("style"),130,68,"labeled")
     # Page B shows the one new-page diamond only, not the old template list.
     render(click(76,1033));render(click(40,196));ver=get("winc/setDirty")["params"]["version"];other=save(ver)
     new=[c for k,c in cells(other,1).items() if k not in cells(before,1)]
@@ -60,4 +57,4 @@ with tempfile.TemporaryDirectory() as tmp:
     render([dict(type="key",key="z",modifiers=["ctrl"])]);ver=get("winc/setDirty")["params"]["version"];assert set(cells(save(ver),1))==set(cells(before,1))
     assert src.read_bytes()==original
     note("winc/pageClosed",dict(page="diagram",tab=41));note("winc/exit",{});p.wait(timeout=5);assert p.returncode==0
-print("PASS: actual framed-text rectangle, same-style narrow bar, unconnected default rectangle, label and closed picker reuse, distinct page, Undo and source preservation")
+print("PASS: actual framed-text rectangle family, closed picker, ellipse and labeled parent reuse, distinct page, Undo and source preservation")

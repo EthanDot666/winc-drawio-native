@@ -282,6 +282,7 @@ func canExportGraph(p *Page, g *graphIndex) error {
 	for _, c := range g.order {
 		included[c.ID] = true
 	}
+	composites := compositeExportCells(g, included)
 	allowed := map[string]bool{}
 	for _, k := range strings.Fields("rounded whiteSpace html fillColor strokeColor fontColor fontSize fontStyle align verticalAlign shape text ellipse rhombus triangle hexagon note strokeWidth dashed startArrow endArrow startSize endSize startFill endFill edgeStyle shadow entryX entryY entryDx entryDy exitX exitY exitDx exitDy") {
 		allowed[k] = true
@@ -307,16 +308,16 @@ func canExportGraph(p *Page, g *graphIndex) error {
 			return fmt.Errorf("unsupported geometry on %s; save as .drawio", c.ID)
 		}
 		if group(c) {
-			if !exportGroup(c) || !exportLayer(g.cells[c.Parent]) {
+			if !exportGroup(c) || !composites[c.ID] && !exportLayer(g.cells[c.Parent]) {
 				return errors.New("complex group cannot be faithfully exported")
 			}
 			continue
 		}
 		if c.Vertex {
-			if _, ok := drawShape(c); !ok || c.Relative || c.G == nil || c.Rect.W <= 0 || c.Rect.H <= 0 || !exportVertexParent(g, c) || lane(c) && !exportLane(g, c) {
+			if _, ok := drawShape(c); !ok || c.G == nil || c.Rect.W <= 0 || c.Rect.H <= 0 || !composites[c.ID] && (c.Relative || !exportVertexParent(g, c)) || lane(c) && !exportLane(g, c) {
 				return fmt.Errorf("shape %s uses unsupported geometry; save as .drawio instead", c.ID)
 			}
-			if !lane(c) && len(g.children[c.ID]) > 0 {
+			if !lane(c) && !composites[c.ID] && len(g.children[c.ID]) > 0 {
 				return errors.New("unsupported vertex subtree")
 			}
 		}
@@ -328,7 +329,7 @@ func canExportGraph(p *Page, g *graphIndex) error {
 		if c.Edge && styleValue(c.Style, "shape") != "" && !flexCell(c) {
 			return fmt.Errorf("unsupported edge shape %s", c.ID)
 		}
-		if c.Edge && !exportLayer(g.cells[c.Parent]) {
+		if c.Edge && !composites[c.ID] && !exportLayer(g.cells[c.Parent]) {
 			return fmt.Errorf("nested edge %s cannot be faithfully image-exported yet", c.ID)
 		}
 		if flexCell(c) && flexOutline(edgePath(c, m), styleMap(c.Style), 1) == nil {
@@ -374,7 +375,7 @@ func canExportGraph(p *Page, g *graphIndex) error {
 			if k == "shadow" && v != "0" && (v != "1" || !plainShadowShape(c, st) || !exportLayer(g.cells[c.Parent]) || len(g.children[c.ID]) > 0) {
 				return errors.New("Only simple opaque rectangle shadows can be image-exported; save as .drawio")
 			}
-			if !allowed[k] && !generalExportStyle(c, sh, k, v) && !libraryExportStyle(c, sh, k, v) && !exportContextStyle(g, c, sh, k, v) {
+			if !allowed[k] && !generalExportStyle(c, sh, k, v) && !libraryExportStyle(c, sh, k, v) && !exportContextStyle(g, c, sh, k, v) && !(composites[c.ID] && compositeExportStyle(c, k, v)) {
 				return fmt.Errorf("style %s is not supported in image export; save as .drawio", k)
 			}
 			if (k == "fillColor" || k == "strokeColor" || k == "fontColor") && v != "" && v != "none" && !((sh == "freehand" || sh == "closedPolygon") && k == "strokeColor" && v == "default") && (len(v) != 7 || parseColor(v, transparent).A == 0) {

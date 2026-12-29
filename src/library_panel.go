@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
-	"sort"
 	"strconv"
 	"strings"
 )
@@ -129,6 +128,7 @@ func reusableStyle(c *Cell) (string, bool) {
 type usedStyle struct {
 	Shape, Style string
 	W, H         float64
+	Composite    *reuseComposite
 }
 
 // Ports encoded as inert mxGraph numeric arrays are safe to preserve.
@@ -218,10 +218,36 @@ func labelOnlyChildren(g *graphIndex, c *Cell) bool {
 	}
 	return true
 }
-func styleTemplateAspect(w, h float64) string {
-	// Distinguish genuinely narrow/tall bars and differently proportioned
-	// modules sharing a style, while collapsing near-identical aspect ratios.
-	return strconv.Itoa(int(math.Round(math.Log2(w/h) * 4)))
+
+// Identity is the actual geometry family, not its representative dimensions
+// or paint/typography. Verified custom polygons include normalized path and
+// interior structure instead of being mislabeled as ordinary rectangles.
+func typeFingerprint(c *Cell, sh string, st map[string]string) (string, bool) {
+	if sh == "closedPolygon" {
+		return closedPolygonFingerprint(st)
+	}
+	if sh == "" || sh == "unknown" || sh == "text" || sh == "freehand" || !libraryShapeID(sh) {
+		return "", false
+	}
+	return sh, true
+}
+
+// Only a top-level body is a module when ordinary parent geometry contains
+// structural children. Do not duplicate its decorative triangle as an
+// independent shape. A simple grouping-only parent is not a module.
+func insideReuseBody(g *graphIndex, c *Cell) bool {
+	n := g.cells[c.Parent]
+	for depth := 0; n != nil && depth < 128; depth, n = depth+1, g.cells[n.Parent] {
+		if layerCell(n) {
+			return false
+		}
+		if !group(n) && !lane(n) {
+			if _, ok := closedReuseShape(n, styleMap(n.Style)); ok {
+				return true
+			}
+		}
+	}
+	return false
 }
 func (s *Session) usedStyles() []usedStyle {
 	if s.Doc == nil || s.ReadOnly {
@@ -238,6 +264,7 @@ func (s *Session) usedStyles() []usedStyle {
 	s.UsedStylesSkipped = 0
 	g := s.graph()
 	seen := map[string]bool{}
+	compositeBytes := 0
 	for _, c := range g.order {
 		if !connectableVertex(c) || !g.editable(c.ID) || c.G == nil || tablePart(c) {
 			continue
@@ -252,7 +279,10 @@ func (s *Session) usedStyles() []usedStyle {
 			s.UsedStylesSkipped++
 			continue
 		}
-		if !reuseParent(g, c) || !labelOnlyChildren(g, c) || lane(c) || !exportGeometry(c) || !verifiedLibraryStyle(c, sh, st) {
+		if insideReuseBody(g, c) {
+			continue
+		}
+		if !reuseParent(g, c) || lane(c) || !exportGeometry(c) || !verifiedLibraryStyle(c, sh, st) {
 			s.UsedStylesSkipped++
 			continue
 		}
@@ -261,31 +291,33 @@ func (s *Session) usedStyles() []usedStyle {
 			s.UsedStylesSkipped++
 			continue
 		}
-		if sh == "closedPolygon" && !closedPolygonStyle(st) {
+		k, ok := typeFingerprint(c, sh, st)
+		if !ok {
 			s.UsedStylesSkipped++
 			continue
 		}
-		st = styleMap(sty)
-		keys := make([]string, 0, len(st))
-		for k := range st {
-			keys = append(keys, k)
+		u := usedStyle{Shape: sh, Style: sty, W: w, H: h}
+		if !labelOnlyChildren(g, c) {
+			comp, valid := captureReuseComposite(g, c)
+			if !valid {
+				s.UsedStylesSkipped++
+				continue
+			}
+			k = comp.Key
+			u.Composite = &comp
 		}
-		sort.Strings(keys)
-		var key strings.Builder
-		key.WriteString(sh + "|" + styleTemplateAspect(w, h))
-		for _, k := range keys {
-			key.WriteString("|" + k + "=" + st[k])
-		}
-		k := key.String()
 		if seen[k] {
 			continue
 		}
-		if len(s.UsedStyles) >= maxUsedStyles {
+		if len(s.UsedStyles) >= maxUsedStyles || u.Composite != nil && compositeBytes+u.Composite.Bytes > 1<<20 {
 			s.UsedStylesSkipped++
 			continue
 		}
 		seen[k] = true
-		s.UsedStyles = append(s.UsedStyles, usedStyle{Shape: sh, Style: sty, W: w, H: h})
+		if u.Composite != nil {
+			compositeBytes += u.Composite.Bytes
+		}
+		s.UsedStyles = append(s.UsedStyles, u)
 	}
 	return s.UsedStyles
 }
@@ -300,6 +332,13 @@ func (s *Session) insertUsedStyle(i int, center Pt) {
 		g := s.graph()
 		layer := s.activeLayer(g)
 		if !g.layerEditable(layer) {
+			return
+		}
+		if u.Composite != nil {
+			id := insertReuseComposite(s, *u.Composite, center)
+			if id != "" {
+				s.Selected = map[string]bool{id: true}
+			}
 			return
 		}
 		shape := u.Shape
@@ -385,6 +424,9 @@ func (s *Session) libraryItemLabel(id string) string {
 		i, _ := strconv.Atoi(strings.TrimPrefix(id, "used:"))
 		a := s.usedStyles()
 		if i >= 0 && i < len(a) {
+			if a[i].Composite != nil {
+				return s.tr("Composite", "复合图形")
+			}
 			if a[i].Shape == "closedPolygon" {
 				return s.tr("Polygon", "多边形")
 			}

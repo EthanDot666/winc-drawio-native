@@ -66,8 +66,8 @@ func TestCommonRealStyleReuseAndPageRefresh(t *testing.T) {
 	s.LayoutW = 1698
 	s.LayoutH = 1050
 	got := s.usedStyles()
-	if len(got) != 4 {
-		t.Fatalf("expected four safe distinct closed templates: %#v", got)
+	if len(got) != 3 {
+		t.Fatalf("expected three safe distinct closed geometry types: %#v", got)
 	}
 	shapes := map[string]int{}
 	var rect int
@@ -81,7 +81,7 @@ func TestCommonRealStyleReuseAndPageRefresh(t *testing.T) {
 		}
 
 	}
-	if shapes["rect"] != 2 || shapes["round"] != 1 || shapes["text"] != 0 || shapes["connect"] != 0 || shapes["ellipse"] != 1 {
+	if shapes["rect"] != 1 || shapes["round"] != 1 || shapes["text"] != 0 || shapes["connect"] != 0 || shapes["ellipse"] != 1 {
 		t.Fatal(shapes)
 	}
 	s.insertUsedStyle(rect, Pt{300, 400})
@@ -107,7 +107,7 @@ func TestCommonRealStyleReuseAndPageRefresh(t *testing.T) {
 		t.Fatal("did not refresh after undo")
 	}
 	s.uiAction("page:0")
-	if len(s.usedStyles()) != 4 {
+	if len(s.usedStyles()) != 3 {
 		t.Fatal("did not refresh when returning")
 	}
 	if !bytes.Equal(before, s.data()) {

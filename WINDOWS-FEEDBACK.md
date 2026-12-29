@@ -99,3 +99,8 @@ In a new synthetic diagram with a rectangle, text, rounded rectangle, orthogonal
 ## 0.30.2 closed-shape recognition retest
 
 A new independent synthetic XML fixture tests two framed text-style rectangles with identical style, a narrow bar with the same style but distinct aspect ratio, a standalone connectable rectangle, a plain label shape, an actual closed polygon picker, a small ellipse and a parent with pure child label. Seven reusable outline types are shown; open edge/stroke, pure text (even if already referenced), explicit nonconnectable/hidden and unsafe resource items are not copied. Click each reusable type, verify preserved size/style and new blank identity, switch pages and Undo. The packed helper screenshot demonstrates this path, not the real Windows Winc GUI. Retest using a disposable copy.
+
+
+## 0.30.3 same-type and composite retest
+
+Use independent disposable shape models. Differently sized and colored rectangles and trapezoids should each occupy only one slot. A rectangle containing a triangle and a short line is not an ordinary rectangle; scaled but proportional copies coalesce, and shifting the internal triangle creates a distinct type. Reuse both composites and inspect their child structure, relative coordinates, new blank labels and new IDs, then Undo. Also verify a strict closed inline stencil with interior stroke-only paths, where these are the actual format used. Complex unknown stencils/resources are not interpreted. No original user design or private screenshot is used; the exact source representation of the reported register-like item is not confirmed.

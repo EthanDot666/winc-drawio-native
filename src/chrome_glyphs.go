@@ -60,6 +60,10 @@ func libraryActionIcon(p Painter, b Button, c color.NRGBA) bool {
 // Bounded style preview, not a copied instance: representative dimensions,
 // transformed silhouette and stroke/fill/markers, no original label or IDs.
 func drawUsedGlyph(p Painter, r Rect, u usedStyle) {
+	if u.Composite != nil {
+		drawReuseComposite(p, Rect{r.X + r.W*.14, r.Y + r.H*.12, r.W * .72, r.H * .58}, *u.Composite)
+		return
+	}
 	st := styleMap(u.Style)
 	original, _ := shapeFromStyle(st)
 	fill, col := vertexPaintColors(original, st)

@@ -16,6 +16,7 @@ type graphIndex struct {
 	exportParents            map[string]bool // only allocated on the read-only image scope
 	tableVisual              map[string]bool // per-graph cached plain table validation
 	tableDelete              map[string]bool // ephemeral whole-table deletion checks
+	reuseTerminalRefs        map[string]bool // lazy reverse terminal set for reuse safety
 }
 
 func styleValue(style, key string) string {

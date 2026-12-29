@@ -20,12 +20,12 @@ func TestClosedConnectedReuseActualShapesAndLabels(t *testing.T) {
 	s.LayoutW, s.LayoutH = 1698, 1050
 	original := s.data()
 	got := s.usedStyles()
-	// Filled text rectangles (normal + slim), standalone rectangle, simple label
-	// shape, polygon picker, small ellipse, rounded parent with label-only child.
-	if len(got) != 7 || s.UsedStylesSkipped != 1 {
+	// All plain rectangles coalesce; polygon picker, ellipse and rounded
+	// parent with label-only child remain distinct closed geometry types.
+	if len(got) != 4 || s.UsedStylesSkipped != 1 {
 		t.Fatalf("wrong visible closed templates %d skipped %d %#v", len(got), s.UsedStylesSkipped, got)
 	}
-	var polyIdx, slimIdx, bodyIdx int
+	var polyIdx, bodyIdx int
 	for i, u := range got {
 		if u.Shape == "text" || u.Shape == "connect" || u.Shape == "freehand" || strings.Contains(u.Style, "https:") || strings.Contains(u.Style, "connectable=0") {
 			t.Fatal("unsafe/open/label template", u)
@@ -33,17 +33,14 @@ func TestClosedConnectedReuseActualShapesAndLabels(t *testing.T) {
 		if u.Shape == "closedPolygon" {
 			polyIdx = i
 		}
-		if u.W == 13 && u.H == 175 {
-			slimIdx = i
-		}
 		if u.W == 112 && u.H == 65 {
 			bodyIdx = i
 		}
 	}
-	if slimIdx == bodyIdx || got[polyIdx].Shape != "closedPolygon" || got[bodyIdx].Shape != "rect" {
+	if got[polyIdx].Shape != "closedPolygon" || got[bodyIdx].Shape != "rect" {
 		t.Fatal(got)
 	}
-	for _, i := range []int{bodyIdx, slimIdx, polyIdx} {
+	for _, i := range []int{bodyIdx, polyIdx} {
 		s.insertUsedStyle(i, Pt{700, 200})
 		c := s.single()
 		if c == nil || c.Value != "" || c.Style != got[i].Style || c.Rect.W != got[i].W || c.Rect.H != got[i].H || c.Source != "" || c.Target != "" {
@@ -68,7 +65,7 @@ func TestClosedConnectedReuseActualShapesAndLabels(t *testing.T) {
 		t.Fatal(a)
 	}
 	s.uiAction("page:0")
-	if len(s.usedStyles()) != 7 {
+	if len(s.usedStyles()) != 4 {
 		t.Fatal("stale page")
 	}
 }

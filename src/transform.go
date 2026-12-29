@@ -52,7 +52,15 @@ func transformedShape(r Rect, sh string, st map[string]string) ([]Pt, [][]Pt) {
 }
 func transformedShapeScaled(r Rect, sh string, st map[string]string, scale float64) ([]Pt, [][]Pt) {
 	orig := directionRect(r, directionAngle(st))
-	if sh == "freehand" || sh == "closedPolygon" {
+	if sh == "closedPolygon" {
+		pts, details := closedPolygonGeometry(orig, st)
+		transformShapePts(pts, r, st)
+		for _, d := range details {
+			transformShapePts(d, r, st)
+		}
+		return pts, details
+	}
+	if sh == "freehand" {
 		pts := freehandGeometry(orig, st)
 		transformShapePts(pts, r, st)
 		return pts, nil
