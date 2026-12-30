@@ -4,8 +4,8 @@
   "type": "code",
   "id": "dot.drawio-native",
   "name": "Native Diagrams",
-  "version": "1.0.0",
-  "winc": ">=0.4.0,<0.5.0",
+  "version": "1.0.1",
+  "winc": ">=0.4.0",
   "license": "LicenseRef-MITNC-1.0",
   "description": "Independent native diagram editor for Winc with native UI controls, draw.io file compatibility, and no WebView",
   "categories": [
@@ -118,7 +118,7 @@
         "id": "svg-preview",
         "title": "Open SVG (Image Preview)",
         "opens": [
-          "*.svg"
+          "*.drawio.svg"
         ]
       }
     ],

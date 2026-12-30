@@ -1,6 +1,6 @@
 # Native Diagrams
 
-**1.0.0 正式版**：用户已接受 Windows Winc 0.4.0 上的 0.30.3，本次仅更新发行信息和文档，功能冻结。官网原版反向打开使用独立合成样例验证；原 VS Code 扩展未专项验收。
+**1.0.1 维护版**：用户已接受 Windows Winc 0.4.0 上的 0.30.3 作为 1.0.0 基础；本次按审核反馈调整文件关联、XML 输入边界和数据访问披露，功能冻结。官网原版反向打开使用独立合成样例验证；原 VS Code 扩展以及后续 Winc 版本未专项验收。
 
 纯原生 Winc 标签页绘图编辑器，兼容基本 diagrams.net XML 图纸。支持普通/压缩
 .drawio、.dio、.drawio.xml 和带可编辑图纸模型的 .drawio.svg/.drawio.png。
@@ -13,15 +13,16 @@
 原生 Go helper 通过 Winc 的 stdio 画布和暂存文件协议运行。Windows/Linux
 x64 与 ARM64 版本由项目源代码生成。Winc 0.4.0 正式版使用 Release 的 x64
 合并安装 ZIP；官方插件市场中的社区代码插件需要高于 0.4.0 的正式版本。
-本目录目前是市场注册准备，不表示已经注册或通过审核。
+本目录目前是市场注册准备，不表示已经注册或通过审核。普通 `*.svg` 不再与本插件关联，保留 Winc 正常文本/宿主打开方式；本插件仅为可编辑图纸 `.drawio.svg` 提供绘图和【打开方式 → Open SVG (Image Preview)】预览。旧手动默认关联可在 Winc 重置。
 
 ## 数据与权限
-仅启动插件自己的原生可执行文件，读取 Winc 提供的图纸临时快照，写入由 Winc
-提供的 RGBA 画布文件及保存暂存文件；Winc 管理实际提交。读取操作系统已有字体
-用于绘制；打开的图纸、有界撤销历史及帧缓冲保存在内存，不额外持久化文档数据库。
-不使用网络、云同步、外部服务、遥测、浏览器或 shell 命令，不向外部发送图纸数据。
-文件和受限进程权限仅用于该 helper 和 Winc 协议。未支持的属性在 XML 中保留，
-不可信图像导出保守拒绝。
+- **Winc 协议：** 清单声明 `file` 和两个限定程序路径的进程权限，用于启动插件自带 `drawio-native.exe` 或 `drawio-native`。读取 Winc 为打开图纸或主动选择的 `.drawio.svg` 预览提供的暂存快照（显式 Reload 同理），将 RGBA 画布和保存结果写入 Winc 提供的暂存路径，正式提交图纸由 Winc 管理。打开模型、有限撤销历史、帧缓冲存于内存，不另建文档数据库。
+- **只读外观：** 仅按当前工作目录 `<Winc 数据根>/plugins/dot.drawio-native`、其 `bin` 或 `.winc-bin` 内的可执行文件和该安装目录的 `plugin.json`（64 KiB 上限）核实插件 ID 与数据根。跟随开启时读取确切 `<Winc 数据根>/config.json`（1 MiB 上限），仅解析 `theme`、`lightTheme`、`darkTheme`、`ui.font`、`ui.size`、`ui.fontWeight`。若选中自定义主题，只读取对应 `themes/<id>.json`（128 KiB 上限），使用 `base`、`dark`、`colors.frame/card/popup/text/textMuted/accent/accentFill/error`。为解析这些字段会读取有限的整个文件，但不持久化、不记录原配置。不扫描配置目录、不写入主题或配置，拒绝符号链接和重解析点穿越。自动外观使用 `WINC_THEME` 环境变量，Windows 读取 `HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize` 下的 `AppsUseLightTheme` 外观值。
+- **本地字体：** 跟随界面字体只解析配置的家族或明确指定的绝对本地 `.ttf`、`.otf`、`.ttc`、`.otc` 字体文件，候选须为已验证路径下的普通文件（单文件不超过 128 MiB），文件及字体 face 数量均有上限。Windows 枚举 `HKCU` 和 `HKLM` 中 `SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts` 键的已安装字体数值元数据，筛选指定家族，打开注册的绝对文件或 `%WINDIR%/Fonts` 下匹配文件。Linux 如存在 `/usr/bin/fc-match`，可选地直接调用该固定程序通过本地 fontconfig 解析所选家族（一秒超时、不使用 shell、不接受图纸传入的命令字符串）；不可用或不匹配时回退。图纸文字另外尝试固定本机字体 `%WINDIR%/Fonts/msyh.ttc`、`simsun.ttc`、`segoeui.ttf`（Windows）或 `/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc`、`/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc`、`/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf`（Linux），以及内置 Go 字体。若 `WINDIR` 不可用，则使用固定 Windows 回退目录 `C:\Windows`。不下载字体，helper 不任意扫描字体目录。
+- **便笺本（Scratchpad）：** 只有用户主动添加选区才会将允许的条目名及选中图形（可能包含原始标签文字和内部连线）写入同一已验证数据根下的本地明文 JSON `dot.drawio-native-data/scratchpad.json`。在同目录使用 `scratchpad.lock` 及独立临时文件安全更新。最多 32 条目、单项 100 个单元（含连线）/128 KiB、总序列化大小 1 MiB。无法核实数据根则仅保存在会话内存。不自动捕获完整图纸；【在此图表中】图形类型模板不持久化。请只将有意长期本地留存的选区放入便笺本。
+- **主动导出：** 独立于 Winc 的暂存另存为，导出面板要求提供源文件所在本地目录中的新文件名和相应扩展名。在同目录唯一临时文件生成图像，以硬链接方式在目标不存在时发布并清理自己的临时文件；不支持远程路径/任意路径或覆盖，不支持硬链接的文件系统等情况安全拒绝。可编辑图像可能含隐藏/未选中图形，不是脱敏。
+- **不对外传输：** 无联网、云同步、遥测、外部服务器、浏览器或 shell 命令，图纸不向外部服务发送。上述固定本地 `fc-match` 为可选字体解析例外，并非 shell 或不限范围的进程授权。未知样式仍保留在源模型，不可靠图片导出拒绝。
+
 
 作者 Ethan Dot，项目许可证 LicenseRef-MITNC-1.0；第三方原许可证及声明见
 licenses/。draw.io 是 draw.io Ltd 的注册商标；本项目独立开发，与该公司及
@@ -35,7 +36,7 @@ Winc 官方无关联或背书。
 
 同层基础图形/内部连线支持当前标签内复制/剪切/粘贴，新 ID、路径点、撤销重做，保护或复杂选择拒绝。
 
-16 KiB 小型单行源 XML 输入框，干净标签显式校验重载，普通换行及整标签 B/I/U/S、颜色、字号、对齐的 SVG/PNG 导出；复杂内联标记保留源文件，拒绝不可靠图片导出。不做实时 XML 同步，详见完整 README。
+小型单行源 XML 输入框（有效 UTF-8、最多 10,000 个 Unicode 标量值且不超过 16 KiB、无控制字符；初始内容和提交替换均须满足，超限拒绝而非截断）；其他原生单行输入框同样要求有效 UTF-8、最多 10,000 个 Unicode 标量值且无控制字符。干净标签显式校验重载，普通换行及整标签 B/I/U/S、颜色、字号、对齐的 SVG/PNG 导出；复杂内联标记保留源文件，拒绝不可靠图片导出。不做实时 XML 同步，详见完整 README。
 
 最终功能冻结候选 v0.26：选区图像、可见多层、简单直属组/容器及规范列表。所有可编辑图像含完整多页/隐藏/未选中内容，非脱敏；仅 .drawio.svg/.drawio.png。官网实际反向已验，Windows Winc GUI 和原版 VS Code 待验。
 

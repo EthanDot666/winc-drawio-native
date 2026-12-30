@@ -74,7 +74,7 @@ with tempfile.TemporaryDirectory(prefix="winc-gui-synthetic-") as tmp:
     model='<mxGraphModel page="0" grid="0" background="#FAC123"><root><mxCell id="0"/><mxCell id="1" parent="0"/><mxCell id="v" vertex="1" parent="1" value="Synthetic"><mxGeometry x="40" y="40" width="100" height="55" as="geometry"/></mxCell></root></mxGraphModel>'
     source=work/"diagram.drawio.svg"
     source.write_text('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="120" content="'+xml.sax.saxutils.escape(model,{'"':'&quot;'})+'"><rect width="200" height="120" fill="#FAC123"/></svg>')
-    plain=work/"plain.svg";plain.write_text('<svg xmlns="http://www.w3.org/2000/svg" width="180" height="100"><rect width="180" height="100" fill="#FAC123"/></svg>')
+    plain=work/"preview.drawio.svg";plain.write_text('<svg xmlns="http://www.w3.org/2000/svg" width="180" height="100"><rect width="180" height="100" fill="#FAC123"/></svg>')
     env=dict(os.environ,HOME=str(home),XDG_CONFIG_HOME=str(d/"config"),XDG_STATE_HOME=str(d/"state"),XDG_CACHE_HOME=str(d/"cache"),XDG_RUNTIME_DIR=str(runtime),LANG="C.UTF-8",LC_ALL="C.UTF-8",WINIT_UNIX_BACKEND="x11")
     def launch(path):
         log=(art/(path.name+".log")).open("wb")
@@ -138,7 +138,7 @@ with tempfile.TemporaryDirectory(prefix="winc-gui-synthetic-") as tmp:
                 assert "open draw" in words,words
                 choose=find(lines,lambda t,l:"open draw" in t)
             else:
-                assert "open draw" not in words,words
+                assert "open draw" in words,words
                 choose=find(lines,lambda t,l:"open svg" in t and "preview" in t)
             assert choose
             move(choose,1)

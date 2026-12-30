@@ -5,7 +5,6 @@ import (
 	"encoding/xml"
 	"errors"
 	"fmt"
-	"strings"
 )
 
 const sourcePromptCap = 16 << 10
@@ -15,7 +14,7 @@ const sourcePromptCap = 16 << 10
 // those files use the documented ordinary .xml copy + close/reopen workflow.
 func (s *Session) askSourceXML() {
 	b := s.data()
-	if len(b) == 0 || len(b) > sourcePromptCap || bytes.ContainsAny(b, "\r\n") {
+	if len(b) == 0 || !dialogValueSafe("sourceXML", string(b)) {
 		s.Message = s.tr("Formatted/large XML: Save As a copy ending .xml, close diagram, edit as ordinary text, then reopen .drawio.", "格式化或大型 XML：另存普通 .xml 副本，关闭图纸、按普通文本编辑，再以 .drawio 打开。")
 		return
 	}
@@ -128,7 +127,7 @@ func (s *Session) applySourceXML(original, value string) bool {
 		s.Message = "Source XML editing is disabled for diagrams with locked cells; current model unchanged"
 		return false
 	}
-	if string(s.data()) != original || len(value) > sourcePromptCap || strings.ContainsAny(value, "\r\n") {
+	if string(s.data()) != original || !dialogValueSafe("sourceXML", value) {
 		s.Message = "Stale or oversized/formatted XML; current model unchanged"
 		return false
 	}

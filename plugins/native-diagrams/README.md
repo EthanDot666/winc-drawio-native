@@ -1,6 +1,6 @@
 # Native Diagrams
 
-**1.0.0 stable release** for Winc 0.4.0. The user accepted 0.30.3 in Windows; only release metadata and documentation were updated. The original web editor reverse-open was verified on synthetic samples; original VS Code extension has not been independently qualified. Feature scope is frozen.
+**1.0.1 maintenance release** for the tested Winc 0.4.0 baseline. The user accepted 0.30.3 in Windows as the basis for 1.0.0. This maintenance update addresses registry-review findings in association, XML input bounds and disclosure. The original web editor reverse-open was verified on synthetic samples; original VS Code extension and later Winc releases have not been independently qualified. Feature scope is frozen.
 
 A native Winc document-tab editor for basic diagrams.net XML diagrams. It
 supports ordinary and compressed .drawio/.dio/.drawio.xml, as well as
@@ -22,22 +22,16 @@ from repository source. The direct stable Winc 0.4.0 installation uses
 the combined Windows/Linux x64 release ZIP; marketplace installation of
 community code plugins requires a later stable Winc version. This directory
 is prepared for future registry review and does not imply listing or
-approval.
+approval. Ordinary `*.svg` has no association with this plugin and retains Winc’s normal text/host opener. `.drawio.svg` remains a diagram format with both native diagram editing and explicit Open With → Open SVG (Image Preview); reset an old manually chosen association in Winc if needed.
 
 ## Data and permissions
-- Winc starts the plugin's own native executable only.
-- The helper reads the opened diagram through a Winc-provided staged
-  file snapshot, and writes rendered RGBA frames and save output to
-  Winc-supplied staging paths. Winc controls committing the user's file.
-- The helper reads installed fonts for drawing. It holds open diagram
-  state, bounded undo history, and frame buffers in memory; it does not
-  persist its own document database.
-- No network connection, synchronization, telemetry, external server,
-  browser or shell commands are needed; user diagram content is not sent
-  to external services.
-- The file and scoped process permissions are for the helper and Winc
-  protocol. Unsupported styles remain in source XML and unsupported image
-  exports fail conservatively.
+- **Winc protocol:** the manifest requests `file` plus two narrowly named process commands to launch the bundled `drawio-native.exe` or `drawio-native` helper. It reads the file snapshot staged by Winc for the opened diagram or opted-in `.drawio.svg` preview (also for explicit Reload), and writes RGBA frame and save output only to Winc-supplied staging paths. Winc owns the actual document save. Open models, bounded undo history and frame buffers live in memory; no additional document database is created.
+- **Read-only appearance:** to locate the Winc data root, confirm the current working directory is `<Winc data root>/plugins/dot.drawio-native`, its executable is in `bin` or `.winc-bin`, and read that installation's `plugin.json` (64 KiB cap) to verify the plugin ID. With appearance following enabled, read the exact `<Winc data root>/config.json` (at most 1 MiB); the helper consumes only `theme`, `lightTheme`, `darkTheme`, `ui.font`, `ui.size`, and `ui.fontWeight`, not other settings. For a selected custom theme, read only its `themes/<id>.json` (128 KiB cap) and consume `base`, `dark`, and `colors.frame/card/popup/text/textMuted/accent/accentFill/error`. The whole bounded file is read to parse these fields, not persisted or logged. No configuration-directory scan or config/theme writes; symlink/reparse traversal is refused. Automatic appearance respects the `WINC_THEME` environment override and, on Windows, the read-only `AppsUseLightTheme` value under `HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize`.
+- **Local fonts:** the followed UI font is chosen from the configured family or explicitly configured absolute local `.ttf`, `.otf`, `.ttc` or `.otc` file; candidates must be regular files (up to 128 MiB) at verified paths, with bounded face/file counts. On Windows, the helper enumerates installed-font value metadata under the `SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts` key in both `HKCU` and `HKLM`, filters the requested family, and resolves matching filenames under `%WINDIR%/Fonts` or registered absolute paths. On Linux, if present, optional fixed executable `/usr/bin/fc-match` resolves the requested font family via local fontconfig (one-second timeout, no shell, no command string supplied by the document); unavailable/mismatched fonts fall back. Document-font fallback separately attempts the fixed local font files `%WINDIR%/Fonts/msyh.ttc`, `simsun.ttc`, `segoeui.ttf` (Windows), `/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc`, `/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc`, `/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf` (Linux), and the bundled Go font. If `WINDIR` is unavailable the fixed Windows fallback is `C:\Windows`. No font download or arbitrary font-directory scan by the helper.
+- **Scratchpad:** explicitly adding a permitted selection writes its name and selected cells (which can include original label text and internal connectors) as local plaintext JSON under the same verified root, `dot.drawio-native-data/scratchpad.json`. It uses a local lock `scratchpad.lock` and uniquely named temporary files in that directory for safe updates. Limits are 32 entries, 100 cells and 128 KiB per item, 1 MiB serialized store. If the root cannot be verified, the Scratchpad is session-memory-only. No implicit capture of a complete drawing; **In this diagram** type templates are not persisted. Avoid placing confidential selections in a local stash unless you intend to keep them there.
+- **Explicit export:** independently from Winc's staged Save As, Export asks for a new filename with the correct suffix in the local source file's directory. It creates the artwork in a uniquely named temporary sibling, publishes via a hard link only if the destination does not exist, and cleans up its own temp file. No remote/arbitrary-path export or overwrite; unsupported filesystems/unsafe selections fail closed. Editable images can contain hidden/unselected data, so this is not redaction.
+- **No external transmission:** no networking, cloud synchronization, telemetry, external server, web browser or shell commands are required; drawing data is not sent to external services. The optional local `fc-match` process above is the explicit font-lookup exception, not a shell or a general arbitrary-process grant. Unsupported styles remain in the model; unsafe image exports are refused.
+
 
 Author: Ethan Dot. Project LicenseRef-MITNC-1.0; third-party original
 license and notices are in licenses/. The name draw.io is a registered
@@ -51,7 +45,7 @@ Export tab (no selection): drawing/paper crop, transparent background, border. S
 
 Copy/Cut/Paste supported same-layer subgraphs and their internal connectors through the tab-local clipboard; protected or complex selections refuse.
 
-Bounded source XML (16 KiB single-line native dialog), explicit clean Reload with validation, and shared whole-label formatting/wrapping for editable PNG/SVG. Complex markup is preserved as source. No live XML synchronization; see full README for safe external XML editing.
+Bounded source XML (valid UTF-8, at most 10,000 Unicode scalar values and 16 KiB, single-line and control-character-free for both the initial model and replacement; outside those bounds refuse without truncation); all native single-line dialogs share the same 10,000-scalar, valid UTF-8 and control-free constraints. Explicit clean Reload with validation, and shared whole-label formatting/wrapping for editable PNG/SVG. Complex markup is preserved as source. No live XML synchronization; see full README for safe external XML editing.
 
 Final feature-frozen candidate v0.26: selection artwork, visible multiple layers, simple untransformed groups/containers and canonical lists. Every editable image contains all original pages and hidden/unselected content, not redacted; only .drawio.svg/.drawio.png. Actual original web editor reverse-open verified; at that historical candidate stage desktop Winc Windows and VS Code qualification were pending. Windows user later accepted 0.30.3; original VS Code extension is still independently unverified.
 

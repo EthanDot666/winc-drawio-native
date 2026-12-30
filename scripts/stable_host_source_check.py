@@ -17,6 +17,9 @@ files={
 "crates/winc-app/src/app/plugins/code/views/canvas.rs":"1f7f70b806cfe19d6d944be3fabc4344ed162b35a65980564217bd7dbc0abb8f",
 "crates/winc-app/src/app/plugins/code/views/canvas/input.rs":"3a00e214bd1623d780281934ff72f616da9ca9ba50bc0395dc7c97c32d54bc2c",
 "crates/winc-app/src/app/input/mouse/canvas.rs":"73d52d17dffe0204c6edd8a6bc1296d3db02489c57413988f2f8c08a00e35617",
+"crates/winc-app/src/app/plugins/code/messages.rs":"cb98a90661fecd972cf96c56b0ba0f530f56be9fcddfbf8c30d758fde876787e",
+"crates/winc-app/src/app/plugins/code/asks.rs":"5f10fb234a7b1d23e9e55e2df35b7d5fa3dc769a9856748da853e8b511d57f38",
+"crates/winc-app/src/app/plugins/pages.rs":"6bb3b1e2de2d46d5fa60bc9a5b212791737b097fb41c325f6a28811c565537aa",
 "crates/winc-app/src/app/plugins/code/editor_keys.rs":"ea43449394c29d7203c279d566882f3f41ec5acc887064b37892cda4d7790f5a",
 "crates/winc-config/src/files.rs":"3b05108e73a463b97b91c574024c600e10bc7c73b7b0283c4598642a005d4bf0",
 "crates/winc-config/src/config/fields.rs":"49c4d8f77bb4cb638f07f258379d9be24565bcb50863c605b0c95cb46ee4256b",
@@ -34,7 +37,7 @@ def extract(text,marker):
     while depth:
         depth+= (text[j]=="{")-(text[j]=="}");j+=1
     return text[a:j]
-layout,glob,states,menu,contrib,view,canvas,process,lifetime,wire,canvasinput,mousecanvas,editorkeys,filespec,fieldspec,launchspec,customtheme,lang=[read(f) for f in files]
+layout,glob,states,menu,contrib,view,canvas,process,lifetime,wire,canvasinput,mousecanvas,messages,asks,pages,editorkeys,filespec,fieldspec,launchspec,customtheme,lang=[read(f) for f in files]
 assert "state.file_page_on(&plugin.id, &page.id)" in contrib and "code::resolve" in contrib
 assert 'MenuTarget::Tree' in menu and 'MenuTarget::Tab' in menu and 'workspace.multi_selected()' in menu and 'shown != Shown::Text' in menu
 assert 'extensions: &["svg"]' in lang and 'id: "svg"' in lang and 'id: "xml"' in lang
@@ -63,6 +66,11 @@ assert not any(m.get("command","").endswith(".open-svg-text") for m in manifest[
 print("Pinned stable host: unbounded root canvas uses editor area rather than centered page_column; embedded canvas uses row.")
 patterns=[p["opens"] for p in manifest["contributes"]["pages"]]
 assert len(patterns)==2
+assert 'MAX_FIELD_TEXT: usize = 10_000' in pages
+assert 'editable_line(text, MAX_FIELD_TEXT)' in asks
+assert 'clean_text(text, max, false, false, false)' in messages
+assert "c if c.is_control() => kept.push(' ')" in messages
+print("Pinned Winc showInput 10000 Unicode scalar and control replacement contract verified.")
 with tempfile.TemporaryDirectory() as tmp:
     d=pathlib.Path(tmp)
     consts="\n".join(re.search(r"const "+c+r": f32 = [^;]+;",layout).group() for c in ["MAX_WIDTH","SIDE_PAD","SIDE_PAD_NARROW"])
@@ -77,7 +85,7 @@ with tempfile.TemporaryDirectory() as tmp:
         for dpi in [1.,1.25,2.]{{println!("DPR {{dpi}} => {{}} physical pixels",width*dpi);}}
       }}
       let a={json.dumps(patterns[0])}; let b={json.dumps(patterns[1])};
-      for (name,edit,preview) in [("test.drawio.svg",true,true),("TEST.DRAWIO.SVG",true,true),("plain.svg",false,true),("test.drawio",true,false),("plain.txt",false,false)]{{
+      for (name,edit,preview) in [("test.drawio.svg",true,true),("TEST.DRAWIO.SVG",true,true),("plain.svg",false,false),("test.drawio",true,false),("plain.txt",false,false)]{{
         assert_eq!(a.iter().any(|p|glob_matches(p,name,true)), edit); assert_eq!(b.iter().any(|p|glob_matches(p,name,true)),preview);
       }}
       let mut s=State{{file_pages_off:Default::default()}};

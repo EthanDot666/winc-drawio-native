@@ -328,6 +328,13 @@ func (s *Server) ask(t *Session) {
 			title = t.tr("Background (#RRGGBB or none)", "背景色（#RRGGBB 或 none）")
 		}
 	}
+	// Winc 0.4's input overlay overwrites controls and truncates scalar
+	// values. Reject unsafe prefill rather than offering a lossy editor.
+	if !dialogValueSafe(a.Kind, a.Value) {
+		t.Message = t.tr("Input cannot be edited losslessly in Winc's single-line dialog; use a separate XML text copy. Current model unchanged.", "Winc 单行输入框无法无损编辑此内容；请使用单独的 XML 文本副本。当前模型未修改。")
+		s.redraw(t)
+		return
+	}
 	s.request(t.Tab, "winc/showInput", Fields{"title": title, "value": a.Value}, func(v json.RawMessage, e error) {
 		if s.Tabs[t.Tab] != t || t.Version != a.Rev || t.Page != a.Page {
 			return
@@ -337,9 +344,25 @@ func (s *Server) ask(t *Session) {
 			s.redraw(t)
 			return
 		}
+		if !dialogResponseUnicodeSafe(v) {
+			t.Message = t.tr("Invalid Unicode input; current model unchanged", "无效 Unicode 输入；当前模型未修改")
+			s.redraw(t)
+			return
+		}
 		f := decode(v)
 		val, ok := f["value"].(string)
 		if !ok {
+			return
+		}
+		if !dialogValueSafe(a.Kind, val) {
+			t.Message = t.tr("Invalid single-line input (controls or more than 10000 Unicode characters); current model unchanged", "无效单行输入（控制字符或超过 10000 个 Unicode 字符）；当前模型未修改")
+			s.redraw(t)
+			return
+		}
+		// Accepting unchanged prefill must not normalize existing XML or
+		// alter history. Keep actions whose prefill is a proposed new value.
+		if val == a.Value && !dialogActionDefault(a.Kind) {
+			s.redraw(t)
 			return
 		}
 		if a.Kind == "tableSize" {
