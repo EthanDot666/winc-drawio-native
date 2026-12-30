@@ -128,7 +128,9 @@ limited round-trip test, not general file/image parity.
 For Winc stable 0.4.0 on x64 Windows or Linux, download the combined installable ZIP
 (winc-native-diagrams-<version>.zip) from [Releases](https://github.com/EthanDot666/winc-native-diagrams/releases), then in Winc 0.4.0 open Settings → Plugins → Add from ZIP. The old internal plugin ID is retained so updating an existing installation does not intentionally create a second plugin.
 
-Future marketplace source layout is at [plugins/native-diagrams](plugins/native-diagrams/), with separately pinned Windows/Linux x64 and ARM64 runtime archives. These are prepared for registry review, not a marketplace listing. See [build and registry validation](BUILD.md) for reproducibility, scope and validation.
+Native Diagrams v1.0.1 is now listed as a community plugin (not an official Winc-maintained plugin) in the [Winc Registry index](https://github.com/DEEIX-AI/winc-registry/blob/main/index.json), following [merged registration PR #157](https://github.com/DEEIX-AI/winc-registry/pull/157). The [official plugin specification](https://github.com/DEEIX-AI/winc-registry/blob/main/docs/plugins/README.md) says community code plugins appear in Winc versions later than 0.4.0. On such a client, look for Native Diagrams in Settings → Plugins → Browse; this installation path and later Winc versions have not yet been independently tested. Continue using the combined x64 ZIP on Winc 0.4.0. A manual ZIP installation is not verified to switch automatically to the registry update channel.
+
+The registry source layout is at [plugins/native-diagrams](plugins/native-diagrams/), with pinned Windows/Linux x64 and ARM64 runtime archives. See [build and registry validation](BUILD.md) for reproducibility, scope and validation.
 
 See [Chinese documentation](README.zh-CN.md) and [compatibility gate](tests/COMPATIBILITY.md).
 

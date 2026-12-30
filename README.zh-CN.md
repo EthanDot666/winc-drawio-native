@@ -49,7 +49,9 @@ Ctrl+左键按住拖动画布，Shift+滚轮横向平移，普通滚轮按原模
 - **不对外传输：** 无联网、云同步、遥测、外部服务器、浏览器或 shell 命令，图纸不向外部服务发送。上述固定本地 `fc-match` 为可选字体解析例外，并非 shell 或不限范围的进程授权。未知样式仍保留在源模型，不可靠图片导出拒绝。
 
 ## 安装与操作
-1. Winc 设置 → 插件 → 添加插件 → ZIP，选择 winc-native-diagrams-1.0.1.zip。启用插件，并批准清单限定的自带程序启动和 `file` 访问权限（实际本地访问范围见上文，无需任意进程许可）。
+Native Diagrams v1.0.1 已通过 [注册 PR #157](https://github.com/DEEIX-AI/winc-registry/pull/157) 纳入 [Winc Registry 官方插件索引](https://github.com/DEEIX-AI/winc-registry/blob/main/index.json)，属于社区插件，并非 Winc 官方维护插件。[官方插件规范](https://github.com/DEEIX-AI/winc-registry/blob/main/docs/plugins/README.md) 说明，社区代码插件仅在高于 0.4.0 的 Winc 版本中显示于插件市场。届时可在设置 → 插件 → 浏览（Browse）中查找 Native Diagrams；后续版本及市场安装尚未独立实测。现有 ZIP 安装是否自动切换到市场更新渠道也未验证。
+
+1. Winc 正式版 0.4.0 的 Windows/Linux x64 用户仍使用合并安装包：设置 → 插件 → 添加插件 → ZIP，选择 winc-native-diagrams-1.0.1.zip。启用插件，并批准清单限定的自带程序启动和 `file` 访问权限（实际本地访问范围见上文，无需任意进程许可）。
 2. 在打开的项目中新建**实际空文件** `demo.drawio`，双击。若打开的是 XML，右键文件 → 打开方式 → Open draw.io；可设为此扩展名默认打开方式。
 3. 左侧通用图形库有 33 项，包含矩形、圆角、椭圆、菱形、便笺、文字、三角形、六边形、连接线，以及平行四边形、数据库圆柱、文档、梯形、云、立方体、内部存储、子程序、步骤、纸带、卡片、标注、尖角标注、参与者、数据存储、OR/AND 逻辑门、单向/双向粗箭头、普通/纵向/横向容器、列表和列表项。原版 General OR/AND 实际使用历史 XML shape=xor/or，仅复刻对应外观；粗箭头是实际 flexArrow 连线（free source/target），可连接/断开真实图形，支持直线粗箭头填充/边线/透明度与标签。复杂折线路由及其他箭头标记仅近似普通连线预览，未知 XML 保留，精确图像导出暂拒绝。七种新增图形采用原生近似轮廓，支持旋转、不透明度、命中与连接锚点；单选直属图层的可编辑固定尺寸步骤、卡片、普通标注或尖角标注显示黄色控制点（拖动步骤缺口、卡片切角、标注基宽/左基与尾深、尖角标注尾尖，支持撤销重做）；其他控制点尚未实现，未知属性保留；基础通用图形的可编辑 SVG/PNG 已支持，复杂样式拒绝导出。点击搜索框使用 Winc 原生输入框，支持中英文别名、清空搜索；窄窗口可滚动图形列表。既可单击图形库图标在画布中心插入，也可直接拖放。快捷工具模式仍可拖绘。选择工具点选图形；Shift 多选、空白处框选、拖动选中的图形；拖任一边或角上的八个控制点改变尺寸；启用网格时支持吸附。
 4. 双击图形（或选中后在右侧文本 → 编辑文字），使用 Winc 原生输入框编辑文本。连接线工具依次点击源图形和目标图形，或直接拖动已选中/悬浮图形边外的箭头至另一图形。选中连接线后，可拖动起止端重新连接另一图形或断开为自由端点；拖动长的水平/竖直段中间蓝色控制点可平移该段，固定端点保持，已有折点仍可独立拖动。样式面板提供起点/终点箭头样式。仅支持图层直属连线的上述控制；复杂组内坐标、路由、曲线、跳线仍需后续实现。
@@ -79,7 +81,7 @@ Ctrl+左键按住拖动画布，Shift+滚轮横向平移，普通滚轮按原模
 重点：与原版图形库/样式和连接线的保真渲染；复杂分组、层布局、更完整的属性面板、编辑器同步；导出兼容和更多快捷键。不会用缺功能的第一版冒充 VS Code 插件全部功能。
 
 ## 构建
-源目录 src；可复现发布固定 Go 1.27.5。独立 Windows/Linux x64 与 ARM64 二进制包、源码 manifest、校验和及第三方声明用于未来插件市场审核，尚未提交注册，0.4.0 正式版继续使用 x64 合并 ZIP。参见 [BUILD.md](BUILD.md)。`go test ./...`；`CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o ../bin/drawio-native.exe .`（Linux 同理）。回到插件目录运行 `winc plugin check .` 与 `winc plugin pack .`。第三方许可证在 licenses/。独立 Git 历史另附 bundle。
+源目录 src；可复现发布固定 Go 1.27.5。独立 Windows/Linux x64 与 ARM64 二进制包、源码 manifest、校验和及第三方声明用于已注册的社区插件市场版本；0.4.0 正式版继续使用 x64 合并 ZIP。参见 [BUILD.md](BUILD.md)。`go test ./...`；`CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o ../bin/drawio-native.exe .`（Linux 同理）。回到插件目录运行 `winc plugin check .` 与 `winc plugin pack .`。第三方许可证在 licenses/。独立 Git 历史另附 bundle。
 
 ## 作者
 Ethan Dot。项目独立实现，与 draw.io Ltd 及 Winc 官方团队无关联或背书。draw.io 是 draw.io Ltd 的注册商标。

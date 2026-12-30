@@ -1,4 +1,4 @@
-# Build, verify and prepare registry release
+# Build, verify and maintain registry releases
 
 The canonical source manifest is `plugins/native-diagrams/plugin.json`
 and complete Go source lives in `src/`. The canonical registry folder
@@ -48,7 +48,7 @@ compare every ZIP byte-for-byte with the independently rebuilt local ZIPs
 and verify SHA256SUMS before publishing. A CLI/protocol test is not a
 full graphical application or DWM GUI validation.
 
-## Registry preparation only
+## Community registry listing and maintenance
 
 Official [plugin specification](https://github.com/DEEIX-AI/winc-registry/blob/main/docs/plugins/README.md)
 and [registration guide](https://github.com/DEEIX-AI/winc-registry/blob/main/.github/CONTRIBUTING.md)
@@ -60,10 +60,19 @@ the two official JSON schemas from immutable registry commit
 before validation, then locally validates both manifest and proposed TOML.
 It makes no external registry changes. The dry-run is attached to CI
 artifacts for review; do not submit a PR without separate authorization.
+Native Diagrams v1.0.1 is listed in the official [registry index](https://github.com/DEEIX-AI/winc-registry/blob/main/index.json) after [registration PR #157](https://github.com/DEEIX-AI/winc-registry/pull/157) was merged. It is a community plugin (`source.official=false`), pinned to source commit `bc5f13d7a930b7d064ec3c614df2515e34b9f3bb`.
 Community code plugins appear in Winc marketplace only on versions later
 than 0.4.0. Continue using the combined x64 ZIP on stable 0.4.0.
-Alternative ARM64 runtimes are prepared for later marketplace review,
-not claimed as a standalone install ZIP compatible with 0.4.0.
+The four architecture-specific runtime archives are registry packages,
+not standalone installation ZIPs for 0.4.0. On a later Winc client that
+shows community code plugins, look for Native Diagrams in Settings →
+Plugins → Browse. Marketplace installation, later Winc versions and
+automatic transition from an existing manual ZIP install to registry
+updates have not been independently verified.
+
+Reproduce an already-published release from its pinned source commit or
+release tag; subsequent documentation edits on main do not replace an
+existing release archive or registry source pin.
 
 GitHub's official [runner reference](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)
 lists the Linux/Windows x64 and ARM64 runners used by this workflow.
