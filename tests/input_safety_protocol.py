@@ -235,6 +235,15 @@ with tempfile.TemporaryDirectory() as td:
             h.no_change(original, h.prompt("label", expect=False))
             h.no_change(original, h.undo()); h.close()
 
+        # A draw.io HTML div label accepted unchanged must keep its markup,
+        # not flatten it to a plain-text label or create any history.
+        markup = 'Line one<div>第二行 🧪</div>'
+        original = h.load(model(markup))
+        assert label_value(original) == markup
+        p = h.prompt("label"); assert p["params"]["value"] == markup
+        h.no_change(original, h.reply(p, markup)); h.no_change(original, h.undo())
+        h.close()
+
         # Compressed pages must preserve the original payload, including
         # unknown metadata and an existing unsafe label. The label prompt is
         # refused, but safe serialized XML can be opened unchanged.
