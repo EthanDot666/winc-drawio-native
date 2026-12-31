@@ -83,13 +83,13 @@ func actorInk(r Rect, st map[string]string) []Pt {
 	return a
 }
 func generalLabelRect(r Rect, sh string, st map[string]string, size, scale float64) Rect {
-	box := Rect{r.X + 4, r.Y + 2, math.Max(1, r.W-8), math.Max(1, r.H-4)}
+	box := Rect{r.X + 4*scale, r.Y + 2*scale, math.Max(scale, r.W-8*scale), math.Max(scale, r.H-4*scale)}
 	if sh == "callout" {
-		box.H = math.Max(1, r.H-calloutDepth(r, st, scale)-4)
+		box.H = math.Max(scale, r.H-calloutDepth(r, st, scale)-4*scale)
 	}
 	if (sh == "actor" || isLibraryShape(sh)) && st["verticalLabelPosition"] == "bottom" {
 		w := math.Max(r.W, size*7)
-		box = Rect{r.X + (r.W-w)/2, r.Y + r.H + 2, w, size * 1.65}
+		box = Rect{r.X + (r.W-w)/2, r.Y + r.H + 2*scale, w, size * 1.65}
 	}
 	if sh == "callout" || sh == "actor" || libraryBottomLabel(sh, st) {
 		center := rotatePoint(Pt{box.X + box.W/2, box.Y + box.H/2}, r, rotationAngle(st))

@@ -223,7 +223,7 @@ func drawingBoundsGraph(g *graphIndex) Rect {
 				}
 			}
 			if len(path) > 1 && c.Value != "" {
-				lb := edgeLabelRect(path, flexCell(c), num(st["fontSize"], 12))
+				lb := edgeLabelRect(c, path, num(st["fontSize"], 12), st)
 				add(lb.X-2, lb.Y-2)
 				add(lb.X+lb.W+2, lb.Y+lb.H+2)
 			}
@@ -392,7 +392,7 @@ func canExportGraph(p *Page, g *graphIndex) error {
 			size := num(st["fontSize"], 12)
 			lb, angle := exportLabelBox(c, absRect(c, m), sh, st, size)
 			if c.Edge {
-				lb = edgeLabelRect(edgePath(c, m), flexCell(c), size)
+				lb = edgeLabelRect(c, edgePath(c, m), size, st)
 			}
 			if _, e := safeExportLabel(c.Value, st, lb, size, angle); e != nil {
 				return e
@@ -537,7 +537,7 @@ func exportSVG(g *graphIndex, data []byte, r Rect, bg color.NRGBA) ([]byte, erro
 				b.WriteString("/>")
 				if c.Value != "" {
 					size := num(st["fontSize"], 12)
-					if e := label(edgeLabelRect(q, true, size), size, c.Value, st, 0); e != nil {
+					if e := label(edgeLabelRect(c, q, size, st), size, c.Value, st, 0); e != nil {
 						return nil, e
 					}
 				}
@@ -569,7 +569,7 @@ func exportSVG(g *graphIndex, data []byte, r Rect, bg color.NRGBA) ([]byte, erro
 			}
 			if c.Value != "" {
 				size := num(st["fontSize"], 12)
-				if e := label(edgeLabelRect(q, false, size), size, c.Value, st, 0); e != nil {
+				if e := label(edgeLabelRect(c, q, size, st), size, c.Value, st, 0); e != nil {
 					return nil, e
 				}
 			}

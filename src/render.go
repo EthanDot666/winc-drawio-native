@@ -695,10 +695,16 @@ func drawGraph(p Painter, s *Session, logicalW, logicalH, minX, minY float64) {
 			if len(pts) < 2 {
 				continue
 			}
+			// Compute label geometry before converting the route to viewport pixels.
+			st := styleMap(c.Style)
+			labelBox := Rect{}
+			labelSize := limit(num(st["fontSize"], 12), 7, 65)
+			if c.Value != "" {
+				labelBox = s.screenRect(edgeLabelRect(c, pts, labelSize, st))
+			}
 			for i, q := range pts {
 				pts[i] = s.screen(q)
 			}
-			st := styleMap(c.Style)
 			col := parseColor(st["strokeColor"], ink)
 			if s.Selected[c.ID] && g.editable(c.ID) {
 				col = blue
@@ -721,8 +727,7 @@ func drawGraph(p Painter, s *Session, logicalW, logicalH, minX, minY float64) {
 						paint(p, overall)
 					}
 					if c.Value != "" {
-						size := limit(num(st["fontSize"], 12)*s.Zoom, 7, 65)
-						p.cellLabel(edgeLabelRect(pts, true, size), size, c.Value, st, 0)
+						p.cellLabel(labelBox, labelSize*s.Zoom, c.Value, st, 0)
 					}
 					continue
 				}
@@ -742,8 +747,7 @@ func drawGraph(p Painter, s *Session, logicalW, logicalH, minX, minY float64) {
 				paint(p, overall)
 			}
 			if c.Value != "" {
-				size := math.Max(7, math.Min(65, num(st["fontSize"], 12)*s.Zoom))
-				p.cellLabel(edgeLabelRect(pts, false, size), size, c.Value, st, 0)
+				p.cellLabel(labelBox, labelSize*s.Zoom, c.Value, st, 0)
 			}
 			continue
 		}

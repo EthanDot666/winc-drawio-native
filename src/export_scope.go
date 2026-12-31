@@ -310,7 +310,7 @@ func exportGeometry(c *Cell) bool {
 			return false
 		}
 	}
-	if c.Edge && c.Value != "" && (c.Rect.X != 0 || c.Rect.Y != 0) {
+	if c.Edge && c.Value != "" && c.Relative && (c.Rect.X < -1 || c.Rect.X > 1) {
 		return false
 	}
 	point := func(n *Node) bool {
@@ -327,7 +327,7 @@ func exportGeometry(c *Cell) bool {
 					return false
 				}
 			case "as":
-				if a.Value != "sourcePoint" && a.Value != "targetPoint" {
+				if a.Value != "sourcePoint" && a.Value != "targetPoint" && a.Value != "offset" {
 					return false
 				}
 			default:
@@ -357,7 +357,7 @@ func exportGeometry(c *Cell) bool {
 		if !c.Edge {
 			return false
 		}
-		if n.Name.Local == "mxPoint" && (key == "sourcePoint" || key == "targetPoint") && point(n) {
+		if n.Name.Local == "mxPoint" && (key == "sourcePoint" || key == "targetPoint" || key == "offset") && point(n) {
 			continue
 		}
 		if n.Name.Local == "Array" && key == "points" && len(n.Attr) == 1 {

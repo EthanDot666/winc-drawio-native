@@ -109,3 +109,10 @@ Use independent disposable shape models. Differently sized and colored rectangle
 ## 1.0.0 final Windows acceptance
 
 The Windows user confirmed 0.30.3 worked and explicitly requested the formal 1.0.0 GitHub release on 2026-12-29. Only release metadata and documentation change. Prior feedback reports and candidate retest steps are retained as history. This is overall user acceptance, not a claim that the original VS Code extension or Windows independent memory measurements have been separately verified; see QUALIFICATION.md. Preserve feature freeze and use synthetic/sanitized bug reports for maintenance.
+
+
+## v1.0.2 local candidate: connector caption geometry
+
+Use a disposable diagram copy. Reopen its last-saved SVG image and compare it with the drawing at a matching scale. For a simple straight or orthogonal connector, the caption follows cumulative routed length plus the relative x progress, signed y displacement normal to the segment, and any explicit mxPoint offset. Non-relative edge labels use the midpoint of the endpoints and its explicit offset. This placement is shared by canvas, native image export and image bounds. Longer ordinary edge labels are measured instead of forcing the previous fixed width; common vertex label margins scale with zoom.
+
+The candidate does not promise original draw.io's full HTML/CSS font shaping, all custom label styles or independent edge-child relative label geometry. Source models and unknown XML remain preserved. If a specific cell or caption is still visibly different, use a small anonymized copy of just the affected vertex/connector and its relevant relative geometry, offset and style, not an entire confidential diagram. Save before refreshing the read-only SVG preview. This is a local test build, not a published release or registry update.
