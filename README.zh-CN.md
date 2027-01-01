@@ -14,7 +14,7 @@
 
 社区插件市场提供 Windows/Linux x64 和 ARM64 运行包；支持社区代码插件的 Winc 版本可在 **设置 → 插件 → 浏览（Browse）** 搜索 **Native Diagrams**。Winc 0.4.0 不显示社区代码插件，请下载 [GitHub Releases](https://github.com/EthanDot666/winc-native-diagrams/releases) 的 Windows/Linux x64 合并 ZIP，在 **设置 → 插件 → 添加插件 → ZIP** 安装。启用插件，并批准清单声明的文件访问和自带程序启动权限。
 
-当前正式版为 [v1.0.2](https://github.com/EthanDot666/winc-native-diagrams/releases/tag/v1.0.2)；可选的 [v1.0.3 预览版](https://github.com/EthanDot666/winc-native-diagrams/releases/tag/v1.0.3) 具备 Winc 0.4.408 实时外观协议及旧版本回退。该预览版尚未独立实测真实桌面 GUI 或市场安装。已有 ZIP 安装是否自动迁移至市场更新渠道未验证。
+各版本变更参见 [GitHub Releases](https://github.com/EthanDot666/winc-native-diagrams/releases)。已有 ZIP 安装是否自动迁移至市场更新渠道未验证。
 
 ## 快速使用
 
@@ -32,7 +32,7 @@ Native Diagrams 实现 diagrams.net 的有界本地功能子集，并非原版�
 
 - 普通图纸支持多页；保存 `.drawio.svg` 限单页，PNG 可嵌入全部原始页面。可编辑图像可能包含隐藏或未选中的模型数据，不能用于脱敏。
 - 原生单行输入仅接受有效 UTF-8、最多 10,000 个 Unicode 标量值且无控制字符，源 XML 编辑框另有 16 KiB 限制。较大或格式化 XML 可在独立文本副本中编辑。
-- 工作区配色和界面字体支持跟随或手动设置。预览版使用 0.4.408 宿主实时配色和界面字号，UI 字体家族和字重仍取自限定本地配置或系统回退，不将编辑器字体当作 UI 字体。画纸与图像导出独立于工作区主题。
+- 工作区配色和界面字体支持跟随或手动设置。在提供实时外观协议的 Winc 版本（包括 0.4.408）中，插件跟随宿主实时配色和界面字号；旧版本回退至限定本地配置。UI 字体家族和字重仍取自限定本地配置或系统回退，不将编辑器字体当作 UI 字体。画纸与图像导出独立于工作区主题。
 
 ## 数据与权限
 

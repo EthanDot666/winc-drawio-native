@@ -14,7 +14,7 @@ A lightweight, native drawing editor embedded in Winc for block diagrams, flowch
 
 Windows and Linux x64/ARM64 are supported by the community registry packages. On Winc releases that offer community code plugins, open **Settings → Plugins → Browse** and find **Native Diagrams**. Winc 0.4.0 does not list community code plugins; use the combined Windows/Linux x64 installation ZIP from [GitHub Releases](https://github.com/EthanDot666/winc-native-diagrams/releases) with **Settings → Plugins → Add from ZIP**. Enable the plugin and approve its declared file and bundled-helper process permissions.
 
-The current formal release is [v1.0.2](https://github.com/EthanDot666/winc-native-diagrams/releases/tag/v1.0.2). The optional [v1.0.3 preview](https://github.com/EthanDot666/winc-native-diagrams/releases/tag/v1.0.3) adds the Winc 0.4.408 live appearance protocol, retaining backward compatibility. Its real desktop GUI and marketplace installation have not been independently verified. Existing manual ZIP installations are not assumed to migrate automatically to registry updates.
+For version-specific changes, refer to [GitHub Releases](https://github.com/EthanDot666/winc-native-diagrams/releases). Existing manual ZIP installations are not assumed to migrate automatically to registry updates.
 
 ## Quick start
 
@@ -32,7 +32,7 @@ Native Diagrams implements a bounded, local subset of diagrams.net, not the full
 
 - Ordinary diagrams may have multiple pages; saving `.drawio.svg` requires a single-page model. PNG can embed all original pages. Editable images can include hidden or unselected model data and must not be treated as redacted.
 - Native single-line input accepts valid UTF-8, at most 10,000 Unicode scalars, with no control characters; the source XML dialog also has a 16 KiB cap. Use an external text copy for larger/formatted XML.
-- Follow Winc or choose a manual palette/font. In the preview release, the stable 0.4.408 host supplies live palette and interface size; UI family/weight still come from scoped local configuration or fallback fonts, not the editor font. Document colors and export stay independent of chrome appearance.
+- Follow Winc or choose a manual palette/font. On Winc hosts that expose the live appearance protocol (including 0.4.408), the plugin follows the host palette and interface size; older hosts use the scoped local configuration fallback. UI font family/weight come from scoped local configuration or fallback fonts, not the editor font. Document colors and export stay independent of chrome appearance.
 
 ## Data and permissions
 
