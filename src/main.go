@@ -27,19 +27,21 @@ type Message struct {
 }
 type Fields map[string]any
 type Server struct {
-	Chinese        bool
-	Writer         *bufio.Writer
-	Tabs           map[int64]*Session
-	Frame          *image.NRGBA
-	Requests       map[int64]PendingRequest
-	Quality        string
-	ViewScale      float64
-	CompactUI      bool
-	WorkspaceTheme string
-	FollowFont     bool
-	Appearance     appearanceFollower
-	Scratch        *scratchStore
-	Next           int64
+	Chinese          bool
+	Writer           *bufio.Writer
+	Tabs             map[int64]*Session
+	Frame            *image.NRGBA
+	Requests         map[int64]PendingRequest
+	Quality          string
+	ViewScale        float64
+	CompactUI        bool
+	WorkspaceTheme   string
+	FollowFont       bool
+	Appearance       appearanceFollower
+	HostAppearance   hostAppearance
+	HostFallbackFont chromeTypography
+	Scratch          *scratchStore
+	Next             int64
 }
 
 func readMessage(r *bufio.Reader) (Message, error) {
@@ -561,12 +563,28 @@ func (s *Server) handle(m Message) bool {
 	switch m.Method {
 	case "winc/initialize":
 		s.Chinese = strings.HasPrefix(strings.ToLower(str(p, "locale")), "zh")
+		s.HostAppearance = hostAppearance{}
+		s.HostAppearance.update(obj(p, "appearance"))
 		s.settings(obj(p, "settings"))
 		if len(m.ID) > 0 {
 			s.reply(m.ID, Fields{})
 		}
 	case "winc/settingsChanged":
 		s.settings(obj(p, "settings"))
+	case "winc/appearanceChanged":
+		if s.HostAppearance.update(p) {
+			// Refresh fallback font family/weight if needed, but use the
+			// live native palette and UI size in every diagram tab.
+			s.refreshAppearance(true)
+			for _, tab := range s.Tabs {
+				if !tab.Preview {
+					s.applyAppearance(tab)
+					if !tab.InlinePreview {
+						s.redraw(tab)
+					}
+				}
+			}
+		}
 	case "winc/action":
 		// Legacy v0.27.1 menu action intentionally has no handler.
 		// Use the host's built-in Open With → Text Editor instead.
@@ -959,37 +977,53 @@ func (s *Server) applyAppearance(t *Session) {
 	t.ChromeFont = nil
 	t.AppearanceStatus = ""
 	t.FontStatus = ""
-	if s.WorkspaceTheme == "follow" && s.Appearance.hasPalette {
-		t.FollowPalette = &s.Appearance.palette
-	}
-	if s.FollowFont {
-		t.ChromeFont = s.Appearance.font
-	}
 	if s.WorkspaceTheme == "follow" {
-		if s.Appearance.hasPalette {
+		switch {
+		case s.HostAppearance.hasPalette:
+			t.FollowPalette = &s.HostAppearance.palette
+			t.AppearanceStatus = t.tr("Theme: Winc live palette", "主题：Winc 实时配色")
+		case s.Appearance.hasPalette:
+			t.FollowPalette = &s.Appearance.palette
 			t.AppearanceStatus = "Theme: " + s.Appearance.themeID
-		} else {
+		default:
 			t.AppearanceStatus = t.tr("Theme fallback (host not resolved)", "主题回退（未识别宿主主题）")
 		}
 	} else {
 		t.AppearanceStatus = t.tr("Manual theme", "手动主题")
 	}
-	if s.FollowFont && s.Appearance.font != nil {
-		t.AppearanceStatus += fmt.Sprintf(" · %.0fpx", s.Appearance.font.size)
-		if len(s.Appearance.font.fonts) == 0 {
-			t.FontStatus = fmt.Sprintf("%s %.0fpx", t.tr("System fallback", "系统回退字体"), s.Appearance.font.size)
-			t.AppearanceStatus += t.tr(" (font fallback)", "（字体回退）")
-		} else {
-			f := s.Appearance.font.fonts[0]
-			t.FontStatus = fmt.Sprintf("%s %.0fpx · %d", fontName(f, 4), s.Appearance.font.size, staticFontWeight(f))
+	if s.FollowFont {
+		t.ChromeFont = s.Appearance.font
+		if s.HostAppearance.uiSize > 0 {
+			if t.ChromeFont == nil {
+				// The host doesn't provide UI family/weight. A missing old
+				// config therefore uses the normal fallback faces, at the
+				// exact live UI size rather than the editor's code size.
+				s.HostFallbackFont.size = s.HostAppearance.uiSize
+				t.ChromeFont = &s.HostFallbackFont
+			} else {
+				t.ChromeFont.size = s.HostAppearance.uiSize
+			}
 		}
-	} else if s.FollowFont {
-		t.AppearanceStatus += t.tr(" · font fallback", " · 字体回退")
+		if t.ChromeFont != nil {
+			t.AppearanceStatus += fmt.Sprintf(" · %.0fpx", t.ChromeFont.size)
+			if s.HostAppearance.uiSize > 0 {
+				t.AppearanceStatus += t.tr(" (live UI size)", "（实时界面字号）")
+			}
+			if len(t.ChromeFont.fonts) == 0 {
+				t.FontStatus = fmt.Sprintf("%s %.0fpx", t.tr("System fallback", "系统回退字体"), t.ChromeFont.size)
+				t.AppearanceStatus += t.tr(" (font fallback)", "（字体回退）")
+			} else {
+				f := t.ChromeFont.fonts[0]
+				t.FontStatus = fmt.Sprintf("%s %.0fpx · %d", fontName(f, 4), t.ChromeFont.size, staticFontWeight(f))
+			}
+		} else {
+			t.AppearanceStatus += t.tr(" · font fallback", " · 字体回退")
+		}
 	}
-
 }
+
 func (s *Server) refreshAppearance(force bool) {
-	if s.Appearance.refresh(force, s.WorkspaceTheme == "follow", s.FollowFont) {
+	if s.Appearance.refresh(force, s.WorkspaceTheme == "follow" && !s.HostAppearance.hasPalette, s.FollowFont) {
 		for _, t := range s.Tabs {
 			if !t.Preview {
 				s.applyAppearance(t)

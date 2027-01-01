@@ -37,6 +37,8 @@ jobs:
           diff -rq dist/registry dist/rebuild
       - name: Compile exact stable host geometry, association and theme API checks
         run: python3 scripts/stable_host_source_check.py
+      - name: Verify exact stable Winc 0.4.408 appearance contract
+        run: python3 scripts/stable_0408_appearance_check.py
       - name: Validate official pinned Registry schemas
         run: |
           python3 -m venv "$RUNNER_TEMP/registry-check"
@@ -98,7 +100,11 @@ jobs:
         run: python -X utf8 scripts/verify_packages.py dist/ci
       - name: Actual native archive protocol tests
         run: python -X utf8 scripts/run_protocol_tests.py dist/ci ${{ matrix.target }}
-      - name: Actual official stable Winc CLI
+      - name: Actual official stable Winc 0.4.0 CLI
+        run: python -X utf8 scripts/check_winc.py dist/ci ${{ matrix.target }}
+      - name: Actual official stable Winc 0.4.408 CLI
+        env:
+          WINC_CHECK_RELEASE: "0.4.408"
         run: python -X utf8 scripts/check_winc.py dist/ci ${{ matrix.target }}
   stable-host-gui:
     if: github.event_name == 'workflow_dispatch' && inputs.gui_smoke

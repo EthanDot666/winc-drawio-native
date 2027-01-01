@@ -390,7 +390,11 @@ func (f *appearanceFollower) refresh(force, wantPalette, wantFont bool) bool {
 			return false
 		}
 	}
-	return f.refreshRoot(force, wantPalette, wantFont, systemAppearance())
+	system := ""
+	if wantPalette {
+		system = systemAppearance()
+	}
+	return f.refreshRoot(force, wantPalette, wantFont, system)
 }
 func (f *appearanceFollower) refreshRoot(force, wantPalette, wantFont bool, system string) bool {
 	changed := false
