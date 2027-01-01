@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.0.3 (preview)
+- Follow the stable Winc 0.4.408 live palette and UI size; update open drawing tabs on appearance notifications, retain 0.4.0 configuration fallback and manual settings.
+- Keep interface font family/weight separate from editor font, preserve drawing model, exports and opaque raster.
+- [Release and verification](https://github.com/EthanDot666/winc-native-diagrams/releases/tag/v1.0.3). Prerelease; registry remains v1.0.2.
+
+## 1.0.2 (stable)
+- Compute connector caption placement along the routed polyline, respecting relative progress, normal displacement and explicit offset.
+- Share geometry across canvas, SVG/PNG and crop bounds; measure long edge labels and scale vertex-label padding with zoom.
+- [Release and verification](https://github.com/EthanDot666/winc-native-diagrams/releases/tag/v1.0.2).
+
+## 1.0.1 (stable)
+- Reject lossy single-line prefill/response for controls, invalid Unicode and excessive scalar count; preserve unchanged model/history. Source XML retains separate byte cap.
+- Remove upper Winc compatibility bound; restrict SVG preview to editable diagram suffix; document bounded data access.
+- [Release and verification](https://github.com/EthanDot666/winc-native-diagrams/releases/tag/v1.0.1).
+
 ## 1.0.0 (stable)
 - User accepted 0.30.3 on Windows and explicitly authorized stable release. No functional changes or executable source changes versus that accepted candidate.
 - Bounded true native 58-shape palette, local Scratchpad, geometry-family reuse with safe composite/interior path structure, resizable workspace, followed theme/font, classic local menus, SVG preview, editable source/images, standard table, bounded Freehand and four finite flow/tree layouts.

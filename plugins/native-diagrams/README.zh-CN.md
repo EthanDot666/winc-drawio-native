@@ -1,49 +1,53 @@
 # Native Diagrams
 
-**1.0.1 维护版**：用户已接受 Windows Winc 0.4.0 上的 0.30.3 作为 1.0.0 基础；本次按审核反馈调整文件关联、XML 输入边界和数据访问披露，功能冻结。官网原版反向打开使用独立合成样例验证；原 VS Code 扩展以及后续 Winc 版本未专项验收。
+内嵌于 Winc 的轻量原生绘图编辑器，适用于模块框图、流程图、架构图和常见 draw.io 文件。绘图画布、图形库与属性面板由原生 Go 程序实现，不依赖 Electron、WebView 或独立浏览器。
 
-纯原生 Winc 标签页绘图编辑器，兼容基本 diagrams.net XML 图纸。支持普通/压缩
-.drawio、.dio、.drawio.xml 和带可编辑图纸模型的 .drawio.svg/.drawio.png。
-独立实现，不嵌入 diagrams.net 网页、Electron、WebView 或独立浏览器。
+## 功能
 
-提供 58 项图形库（含步骤、纸带、卡片、标注、尖角标注、参与者、数据存储、OR/AND、单向/双向粗箭头、普通/纵向/横向容器、列表和列表项）和搜索、拖绘与选择、基本连接线、图层和组合、对齐分布、旋转翻转、
-基本文本格式与富文本预览、自定义颜色和不透明度、四种通用图形独立黄色控制点、网格/纸张/背景、兼容容器折叠/展开、已验证列表行重排/尺寸/安全删除、页面复制
-排序和撤销重做。复杂图纸不保证完全保真。参见 [完整功能说明和截图](https://github.com/EthanDot666/winc-native-diagrams)。
+- **绘图与连线：** 通用、高级、基本、箭头和流程图五类共 58 种原生图形，支持中英文搜索、拖放、尺寸与位置调整、连线端点及折点编辑。
+- **组织与排版：** 左右栏可拖动调整或收起，支持缩放和平移、对齐分布、图层管理、兼容图形分组、普通图纸多页管理、撤销重做及标签页内受保护的图形复制剪切粘贴。
+- **样式与文字：** 填充、线条、透明度、文字格式、基本富文本预览、旋转翻转、网格、纸张及背景。
+- **复用与辅助绘图：** 本地便笺本、当前图中图形类型复用、矩形表格（1–12 行列）、有限手绘路径、四种基础水平/垂直流程和树形排列。
+- **保存与导出：** 兼容普通或压缩的 `.drawio`、`.dio`、`.drawio.xml`，以及带模型的可编辑 `.drawio.svg`、`.drawio.png`；支持兼容图形的普通 SVG/PNG 导出。
 
-原生 Go helper 通过 Winc 的 stdio 画布和暂存文件协议运行。Windows/Linux
-x64 与 ARM64 版本由项目源代码生成。Winc 0.4.0 正式版使用 Release 的 x64
-合并安装 ZIP；官方插件市场中的社区代码插件需要高于 0.4.0 的正式版本。
-本目录目前是市场注册准备，不表示已经注册或通过审核。普通 `*.svg` 不再与本插件关联，保留 Winc 正常文本/宿主打开方式；本插件仅为可编辑图纸 `.drawio.svg` 提供绘图和【打开方式 → Open SVG (Image Preview)】预览。旧手动默认关联可在 Winc 重置。
+## 安装
 
-## Winc 0.4.408 外观适配（v1.0.3 候选）
+社区插件市场提供 Windows/Linux x64 和 ARM64 运行包；支持社区代码插件的 Winc 版本可在 **设置 → 插件 → 浏览（Browse）** 搜索 **Native Diagrams**。Winc 0.4.0 不显示社区代码插件，请下载 [GitHub Releases](https://github.com/EthanDot666/winc-native-diagrams/releases) 的 Windows/Linux x64 合并 ZIP，在 **设置 → 插件 → 添加插件 → ZIP** 安装。启用插件，并批准清单声明的文件访问和自带程序启动权限。
 
-正式稳定版 Winc 0.4.408 通过 `winc/initialize.appearance` 和 `winc/appearanceChanged` 提供真实实时配色与界面字号。跟随 Winc 时优先使用已校验的宿主值，打开的多标签可实时切换。半透明颜色在宿主背景上合成不透明工作区。宿主的 `appearance.font` 是编辑器字体，并未提供 UI 字体家族及字重；仍使用旧的限定读取界面字体设置或系统回退，不将编辑器字体误用为界面字体。有有效宿主配色时不读取主题文件或查询系统主题；旧 Winc 0.4.0 继续使用原有只读回退。手动设置仍优先，画纸及图纸数据、导出不改动。保持已验收布局；尚未独立实测真实桌面 GUI。
+当前正式版为 [v1.0.2](https://github.com/EthanDot666/winc-native-diagrams/releases/tag/v1.0.2)；可选的 [v1.0.3 预览版](https://github.com/EthanDot666/winc-native-diagrams/releases/tag/v1.0.3) 具备 Winc 0.4.408 实时外观协议及旧版本回退。该预览版尚未独立实测真实桌面 GUI 或市场安装。已有 ZIP 安装是否自动迁移至市场更新渠道未验证。
+
+## 快速使用
+
+1. 在工程中新建一个空的 `.drawio` 文件并打开。如果显示为文本，右键选择 **打开方式 → Open draw.io**。
+2. 从左侧图形库拖入图形，双击编辑文字，然后在右侧属性面板调整样式或几何尺寸。
+3. 拖动图形连接点创建连线；选中连线调整端点或折点。Ctrl+左键拖动平移，Shift+滚轮横向滚动。
+4. 通过 Winc 的保存命令保留可编辑图纸。无选区时打开 **导出** 调整图形/纸张范围、透明背景和边距，再选择合适的格式。
+5. `.drawio.svg` 右键 **打开方式 → Open SVG (Image Preview)** 可预览上次成功保存的 SVG；保存并刷新后显示变更。普通 `*.svg` 保留 Winc 原有打开方式。
+
+编辑重要图纸前建议保留一份源文件副本。
+
+## 兼容范围
+
+Native Diagrams 实现 diagrams.net 的有界本地功能子集，并非原版编辑器或 VS Code 扩展的完整替代。未知 XML 保留；不支持的图像导出会明确拒绝。复杂图形库、嵌套变换、任意 HTML/CSS 与完整字体整形、复杂表格或布线、在线模板及多人协作不在支持范围内。
+
+- 普通图纸支持多页；保存 `.drawio.svg` 限单页，PNG 可嵌入全部原始页面。可编辑图像可能包含隐藏或未选中的模型数据，不能用于脱敏。
+- 原生单行输入仅接受有效 UTF-8、最多 10,000 个 Unicode 标量值且无控制字符，源 XML 编辑框另有 16 KiB 限制。较大或格式化 XML 可在独立文本副本中编辑。
+- 工作区配色和界面字体支持跟随或手动设置。预览版使用 0.4.408 宿主实时配色和界面字号，UI 字体家族和字重仍取自限定本地配置或系统回退，不将编辑器字体当作 UI 字体。画纸与图像导出独立于工作区主题。
 
 ## 数据与权限
-- **Winc 协议：** 清单声明 `file` 和两个限定程序路径的进程权限，用于启动插件自带 `drawio-native.exe` 或 `drawio-native`。读取 Winc 为打开图纸或主动选择的 `.drawio.svg` 预览提供的暂存快照（显式 Reload 同理），将 RGBA 画布和保存结果写入 Winc 提供的暂存路径，正式提交图纸由 Winc 管理。打开模型、有限撤销历史、帧缓冲存于内存，不另建文档数据库。
-- **只读外观：** 仅按当前工作目录 `<Winc 数据根>/plugins/dot.drawio-native`、其 `bin` 或 `.winc-bin` 内的可执行文件和该安装目录的 `plugin.json`（64 KiB 上限）核实插件 ID 与数据根。跟随开启时读取确切 `<Winc 数据根>/config.json`（1 MiB 上限），仅解析 `theme`、`lightTheme`、`darkTheme`、`ui.font`、`ui.size`、`ui.fontWeight`。无有效实时宿主配色且跟随主题时，若选中自定义主题，只读取对应 `themes/<id>.json`（128 KiB 上限），使用 `base`、`dark`、`colors.frame/card/popup/text/textMuted/accent/accentFill/error`。为解析这些字段会读取有限的整个文件，但不持久化、不记录原配置。不扫描配置目录、不写入主题或配置，拒绝符号链接和重解析点穿越。自动外观使用 `WINC_THEME` 环境变量，Windows 读取 `HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize` 下的 `AppsUseLightTheme` 外观值。
-- **本地字体：** 跟随界面字体只解析配置的家族或明确指定的绝对本地 `.ttf`、`.otf`、`.ttc`、`.otc` 字体文件，候选须为已验证路径下的普通文件（单文件不超过 128 MiB），文件及字体 face 数量均有上限。Windows 枚举 `HKCU` 和 `HKLM` 中 `SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts` 键的已安装字体数值元数据，筛选指定家族，打开注册的绝对文件或 `%WINDIR%/Fonts` 下匹配文件。Linux 如存在 `/usr/bin/fc-match`，可选地直接调用该固定程序通过本地 fontconfig 解析所选家族（一秒超时、不使用 shell、不接受图纸传入的命令字符串）；不可用或不匹配时回退。图纸文字另外尝试固定本机字体 `%WINDIR%/Fonts/msyh.ttc`、`simsun.ttc`、`segoeui.ttf`（Windows）或 `/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc`、`/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc`、`/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf`（Linux），以及内置 Go 字体。若 `WINDIR` 不可用，则使用固定 Windows 回退目录 `C:\Windows`。不下载字体，helper 不任意扫描字体目录。
-- **便笺本（Scratchpad）：** 只有用户主动添加选区才会将允许的条目名及选中图形（可能包含原始标签文字和内部连线）写入同一已验证数据根下的本地明文 JSON `dot.drawio-native-data/scratchpad.json`。在同目录使用 `scratchpad.lock` 及独立临时文件安全更新。最多 32 条目、单项 100 个单元（含连线）/128 KiB、总序列化大小 1 MiB。无法核实数据根则仅保存在会话内存。不自动捕获完整图纸；【在此图表中】图形类型模板不持久化。请只将有意长期本地留存的选区放入便笺本。
-- **主动导出：** 独立于 Winc 的暂存另存为，导出面板要求提供源文件所在本地目录中的新文件名和相应扩展名。在同目录唯一临时文件生成图像，以硬链接方式在目标不存在时发布并清理自己的临时文件；不支持远程路径/任意路径或覆盖，不支持硬链接的文件系统等情况安全拒绝。可编辑图像可能含隐藏/未选中图形，不是脱敏。
-- **不对外传输：** 无联网、云同步、遥测、外部服务器、浏览器或 shell 命令，图纸不向外部服务发送。上述固定本地 `fc-match` 为可选字体解析例外，并非 shell 或不限范围的进程授权。未知样式仍保留在源模型，不可靠图片导出拒绝。
 
+插件本地运行，无联网、遥测或云同步。清单的 `file` 与限定进程权限用于启动自带原生程序，通过 Winc 的暂存机制处理打开的图纸、画布和保存结果；独立导出在本地源文件所在目录新建文件，不覆盖已有文件。
 
-作者 Ethan Dot，项目许可证 LicenseRef-MITNC-1.0；第三方原许可证及声明见
-licenses/。draw.io 是 draw.io Ltd 的注册商标；本项目独立开发，与该公司及
-Winc 官方无关联或背书。
+跟随外观时，可读取已核实的 Winc 安装清单、有限 `config.json`（theme、lightTheme、darkTheme、ui.font、ui.size、ui.fontWeight），无实时配色时读取选定的 `themes/<id>.json`。Windows 回退可读取系统主题及已安装字体注册表项，Linux 可选调用固定的 `/usr/bin/fc-match` 解析指定字体家族。不执行任意 shell 命令、不下载字体、不写配置文件。便笺本仅在主动添加时将受限选区（可能含原标签及内部连线）保存为本地明文 `dot.drawio-native-data/scratchpad.json`；如不希望长期保留敏感内容，请勿加入。
 
-已验证的基础通用图形及直线粗箭头可另存为内嵌完整多页 XML 的可编辑 PNG/SVG；复杂样式、几何、复杂内联富文本仍保守拒绝。
+## 使用截图与文档
 
-已验证直属图形的旋转/镜像、独立与局部组透明度支持可编辑图像导出，超限和复杂样式拒绝。
+[图形库和画布](https://github.com/EthanDot666/winc-native-diagrams/blob/06ab9ee80d867df3fd0a555008fd23b71bbe50c9/docs/screenshots/shape-library.png) · [连线编辑](https://github.com/EthanDot666/winc-native-diagrams/blob/06ab9ee80d867df3fd0a555008fd23b71bbe50c9/docs/screenshots/connector-controls.png) · [样式控件](https://github.com/EthanDot666/winc-native-diagrams/blob/06ab9ee80d867df3fd0a555008fd23b71bbe50c9/docs/screenshots/style-opacity.png)
 
-无选择时【导出】页支持图形/整张纸范围、透明背景、边距；只影响标签页图像保存，不修改源模型。
+截图为合成示例绘图实际原生插件画布，不是完整 Winc 桌面截图。
 
-同层基础图形/内部连线支持当前标签内复制/剪切/粘贴，新 ID、路径点、撤销重做，保护或复杂选择拒绝。
+[详细使用指南](https://github.com/EthanDot666/winc-native-diagrams/blob/main/GUIDE.zh-CN.md) · [兼容性范围](https://github.com/EthanDot666/winc-native-diagrams/blob/main/QUALIFICATION.md) · [更新日志](https://github.com/EthanDot666/winc-native-diagrams/blob/main/plugins/native-diagrams/CHANGELOG.md) · [构建说明](https://github.com/EthanDot666/winc-native-diagrams/blob/main/BUILD.md)
 
-小型单行源 XML 输入框（有效 UTF-8、最多 10,000 个 Unicode 标量值且不超过 16 KiB、无控制字符；初始内容和提交替换均须满足，超限拒绝而非截断）；其他原生单行输入框同样要求有效 UTF-8、最多 10,000 个 Unicode 标量值且无控制字符。干净标签显式校验重载，普通换行及整标签 B/I/U/S、颜色、字号、对齐的 SVG/PNG 导出；复杂内联标记保留源文件，拒绝不可靠图片导出。不做实时 XML 同步，详见完整 README。
+## 许可证
 
-最终功能冻结候选 v0.26：选区图像、可见多层、简单直属组/容器及规范列表。所有可编辑图像含完整多页/隐藏/未选中内容，非脱敏；仅 .drawio.svg/.drawio.png。官网实际反向已验，Windows Winc GUI 和原版 VS Code 待验。
-
-0.29.0 验收候选增加通用/高级/基本/箭头/流程图分类，新增 25 个已验证常用原生图形，便笺本选区本地持久化与当前页样式复用；不宣称完整 stencil。Ctrl+左键拖动平移、Shift+滚轮横向。导出栏按真实界面字体换行和滚动。详情见 [路线图](https://github.com/EthanDot666/winc-native-diagrams/blob/main/ROADMAP.md)。
-
-0.30.0 验收候选新增标准矩形可编辑表格（1–12 行列）、有限开放手绘路径及安全横纵流/树布局。该历史候选为最后一轮有限功能开发，随后进行了真实反馈修复；复杂表格、自定义 stencil、完整排版及联网生成不支持。
+作者 Ethan Dot。项目采用 [MITNC-1.0](https://github.com/EthanDot666/winc-native-diagrams/blob/main/LICENSE) 源代码可用许可证；第三方原许可证及声明见 `licenses/`。Native Diagrams 为独立开发项目，与 Winc 或 draw.io Ltd 无关联或背书。draw.io 是 draw.io Ltd 的注册商标。
